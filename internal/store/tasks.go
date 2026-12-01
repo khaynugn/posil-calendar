@@ -67,10 +67,10 @@ func (s *Store) UpdateTask(ctx context.Context, t domain.Task, statusLog string,
 	err := s.withTx(ctx, func(tx *sql.Tx) error {
 		res, err := tx.ExecContext(ctx,
 			`UPDATE tasks SET title = ?, start_date = ?, due_date = ?, time = ?, status = ?, priority = ?,
-			        hold_reason = ?, done_at = ?, updated_at = ?
+			        hold_reason = ?, repeat = ?, done_at = ?, updated_at = ?
 			  WHERE id = ?`,
 			t.Title, nullable(t.Start), nullable(t.Due), t.Time, t.Status, t.Priority,
-			t.HoldReason, nullable(t.DoneAt), stamp(now), t.ID)
+			t.HoldReason, t.Repeat, nullable(t.DoneAt), stamp(now), t.ID)
 		if err != nil {
 			return err
 		}
@@ -98,6 +98,51 @@ func (s *Store) UpdateTask(ctx context.Context, t domain.Task, statusLog string,
 		return fmt.Errorf("업무 %d 고치기: %w", t.ID, err)
 	}
 	return nil
+}
+
+// SpawnNext 는 반복 업무의 다음 건(next)을 저장하고, 앞 건(prevID)의 반복 표시를 끈다.
+// 둘은 한 트랜잭션이다. 반복 표시가 두 건에 남으면 다음 건이 두 번 생기기 때문이다.
+// 앞 건의 반복이 이미 꺼져 있으면(다른 요청이 먼저 만들었으면) 아무것도 하지 않고 created = false 를 돌려준다.
+func (s *Store) SpawnNext(ctx context.Context, prevID int64, next domain.Task, now time.Time) (created bool, err error) {
+	err = s.withTx(ctx, func(tx *sql.Tx) error {
+		res, err := tx.ExecContext(ctx, `UPDATE tasks SET repeat = '', updated_at = ? WHERE id = ? AND repeat <> ''`, stamp(now), prevID)
+		if err != nil {
+			return err
+		}
+		if n, err := res.RowsAffected(); err != nil || n == 0 {
+			return err
+		}
+		res, err = tx.ExecContext(ctx,
+			`INSERT INTO tasks (kind, title, start_date, due_date, time, status, priority, repeat, created_at, updated_at)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			next.Kind, next.Title, nullable(next.Start), nullable(next.Due), next.Time, next.Status, next.Priority, next.Repeat,
+			stamp(now), stamp(now))
+		if err != nil {
+			return err
+		}
+		id, err := res.LastInsertId()
+		if err != nil {
+			return err
+		}
+		for pos, chipID := range next.ChipIDs {
+			if _, err := tx.ExecContext(ctx,
+				`INSERT INTO task_chips (task_id, chip_id, pos) VALUES (?, ?, ?)`, id, chipID, pos); err != nil {
+				return err
+			}
+		}
+		for pos, check := range next.Checks {
+			if _, err := tx.ExecContext(ctx,
+				`INSERT INTO checks (task_id, text, done, pos) VALUES (?, ?, 0, ?)`, id, check.Text, pos+1); err != nil {
+				return err
+			}
+		}
+		created = true
+		return nil
+	})
+	if err != nil {
+		return false, fmt.Errorf("반복 업무의 다음 건 만들기 (앞 건 %d): %w", prevID, err)
+	}
+	return created, nil
 }
 
 // DeleteTask 는 업무와 딸린 칩 연결 · 체크리스트 · 메모를 지운다.

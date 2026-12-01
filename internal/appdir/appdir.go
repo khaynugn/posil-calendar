@@ -13,11 +13,16 @@ const maxLogBytes = 1 << 20
 
 // DataFile 은 실행 파일 옆 data 폴더 안의 파일 경로를 돌려준다.
 func DataFile(name string) (string, error) {
+	return Dir(filepath.Join("data", name))
+}
+
+// Dir 은 실행 파일 옆의 폴더(또는 파일) 경로를 돌려준다. 예: Dir("backup")
+func Dir(name string) (string, error) {
 	exe, err := os.Executable()
 	if err != nil {
 		return "", fmt.Errorf("실행 파일 위치 찾기: %w", err)
 	}
-	return filepath.Join(filepath.Dir(exe), "data", name), nil
+	return filepath.Join(filepath.Dir(exe), name), nil
 }
 
 // OpenLog 는 data 폴더의 로그 파일을 이어 쓰기로 연다.

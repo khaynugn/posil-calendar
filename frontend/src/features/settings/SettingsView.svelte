@@ -1,0 +1,216 @@
+<!-- 백업 · 설정. 값을 바꾸면 바로 저장된다 -->
+<script lang="ts">
+  import { hotkeyFromEvent, hotkeyKeys } from "$lib/core/hotkey";
+  import { actions } from "$lib/state/actions";
+  import { prefs } from "$lib/state/prefs.svelte";
+  import { toast } from "$lib/state/toast.svelte";
+  import Button from "$lib/ui/Button.svelte";
+  import Segmented from "$lib/ui/Segmented.svelte";
+  import Switch from "$lib/ui/Switch.svelte";
+
+  const WEEK_FIRST = [
+    { value: 0, label: "일" },
+    { value: 1, label: "월" },
+  ];
+
+  /** 단축키를 바꾸는 중: 다음에 누르는 조합을 새 단축키로 삼는다. */
+  let recording = $state(false);
+
+  async function onkeydown(e: KeyboardEvent) {
+    if (!recording) return;
+    // 누른 키가 검색(Ctrl K) 같은 다른 단축키로 새지 않게 한다.
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.key === "Escape") {
+      recording = false;
+      return;
+    }
+    const result = hotkeyFromEvent(e);
+    if (!result.ok) {
+      if (result.reason === "need-modifier") toast.show("Ctrl · Alt · Win 중 하나와 함께 눌러 주세요", true);
+      if (result.reason === "too-common") toast.show("다른 프로그램이 흔히 쓰는 조합입니다. 보조 키를 두 개 눌러 주세요 (예: Ctrl + Alt + K)", true);
+      if (result.reason === "unsupported") toast.show("글자 · 숫자 · F1~F12 · Space 만 쓸 수 있습니다", true);
+      return;
+    }
+    recording = false;
+    if (result.hotkey === prefs.settings.hotkey) return;
+    if (await prefs.update({ hotkey: result.hotkey })) toast.show("단축키를 바꿨습니다");
+  }
+</script>
+
+<svelte:window onkeydowncapture={onkeydown} />
+
+<section class="view">
+  <header class="head"><h2>백업 · 설정</h2></header>
+
+  <div class="scroll">
+    <div class="settings">
+      <h3>데이터</h3>
+      <div class="box">
+        <div class="row">
+          <span>백업</span>
+          <span class="push"><Button primary onclick={() => actions.backupNow()}>새 파일로 저장</Button></span>
+        </div>
+        <div class="row">
+          <span>백업 폴더</span>
+          <span class="value path" title={prefs.backup.dir}>{prefs.backup.dir}</span>
+          <Button onclick={() => actions.openBackupFolder()}>폴더 열기</Button>
+          <Button onclick={() => actions.chooseBackupFolder()}>변경</Button>
+        </div>
+        <div class="row">
+          <span>복원</span>
+          <span class="push"><Button onclick={() => actions.restore()}>백업 파일 선택</Button></span>
+        </div>
+        <div class="row">
+          <span>매일 자동 백업</span>
+          <span class="value">18:00</span>
+          <Switch label="매일 자동 백업" checked={prefs.settings.autoBackup} onchange={(autoBackup) => prefs.update({ autoBackup })} />
+        </div>
+        <div class="row">
+          <span>내보내기</span>
+          <span class="push"><Button onclick={() => actions.exportTasks("csv")}>CSV</Button></span>
+          <Button onclick={() => actions.exportTasks("json")}>JSON</Button>
+        </div>
+      </div>
+
+      <h3>일반</h3>
+      <div class="box">
+        <div class="row">
+          <span>주 시작</span>
+          <span class="push"><Segmented options={WEEK_FIRST} value={prefs.weekFirst} onchange={(weekFirst) => prefs.update({ weekFirst })} /></span>
+        </div>
+        <div class="row">
+          <span>막대에서 주말 · 공휴일 비우기</span>
+          <span class="push">
+            <Switch label="막대에서 주말 · 공휴일 비우기" checked={prefs.settings.skipOffDays} onchange={(skipOffDays) => prefs.update({ skipOffDays })} />
+          </span>
+        </div>
+        <div class="row">
+          <span>빠른 입력 단축키</span>
+          <span class="value">
+            {#if recording}
+              <span class="recording">새 단축키를 누르세요</span>
+            {:else}
+              {#each hotkeyKeys(prefs.settings.hotkey) as key (key)}<kbd>{key}</kbd>{/each}
+            {/if}
+          </span>
+          <Button onclick={() => (recording = !recording)}>{recording ? "취소" : "변경"}</Button>
+        </div>
+        <div class="row">
+          <span>기한 알림</span>
+          <span class="value">09:00</span>
+          <Switch label="기한 알림" checked={prefs.settings.dueReminder} onchange={(dueReminder) => prefs.update({ dueReminder })} />
+        </div>
+        <div class="row">
+          <span>창을 닫으면 트레이로</span>
+          <span class="push">
+            <Switch label="창을 닫으면 트레이로" checked={prefs.settings.closeToTray} onchange={(closeToTray) => prefs.update({ closeToTray })} />
+          </span>
+        </div>
+        <div class="row">
+          <span>Windows 시작 시 실행</span>
+          <span class="push">
+            <Switch label="Windows 시작 시 실행" checked={prefs.settings.autoStart} onchange={(autoStart) => prefs.update({ autoStart })} />
+          </span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .view {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+  }
+  .head {
+    flex: none;
+    display: flex;
+    align-items: center;
+    height: 88px;
+    padding: 0 32px;
+  }
+  h2 {
+    margin: 0;
+    font-size: 24px;
+    font-weight: 700;
+  }
+  .scroll {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    padding: 0 18px 24px;
+  }
+  .settings {
+    max-width: 700px;
+    margin: 0 auto;
+    padding: 0 10px 40px;
+  }
+  h3 {
+    margin: 34px 8px 10px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--tx-3);
+  }
+  h3:first-child {
+    margin-top: 4px;
+  }
+  .box {
+    border-radius: var(--r-lg);
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+  /* 한 줄: 왼쪽에 이름, 오른쪽 끝에 값과 버튼 */
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 58px;
+    padding: 0 16px 0 22px;
+    border-top: 1px solid var(--line);
+  }
+  .row:first-child {
+    border-top: 0;
+  }
+  .row > :first-child {
+    flex: none;
+  }
+  /* 값(또는 값이 없을 때의 첫 버튼)부터 오른쪽으로 밀어 붙인다 */
+  .value,
+  .push {
+    margin-left: auto;
+  }
+  .push {
+    display: inline-flex;
+  }
+  .value {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    padding-right: 6px;
+    font-size: 14px;
+    color: var(--tx-2);
+    white-space: nowrap;
+  }
+  .path {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-family: Consolas, "Malgun Gothic", monospace;
+    font-size: 13px;
+  }
+  kbd {
+    padding: 5px 7px;
+    border-radius: 6px;
+    background: var(--fill);
+    font: inherit;
+    font-size: 12px;
+    line-height: 1;
+  }
+  .recording {
+    color: var(--ac);
+    font-weight: 600;
+  }
+</style>

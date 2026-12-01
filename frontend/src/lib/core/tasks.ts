@@ -4,7 +4,7 @@ import { isActiveOn } from "./layout";
 
 // 종류 · 상태 값. Go 쪽 internal/domain/task.go 와 같아야 한다 (DB 의 CHECK 제약으로도 고정되어 있다).
 const EVENT = "event";
-const DONE = "done";
+export const STATUS = { todo: "todo", doing: "doing", hold: "hold", done: "done" } as const;
 
 export const STATUS_LABEL: Record<string, string> = { todo: "대기", doing: "진행중", hold: "멈춤", done: "완료" };
 
@@ -34,7 +34,7 @@ const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 export const isEvent = (t: TaskLike): boolean => t.kind === EVENT;
 
 /** 끝낸 업무인지. 일정에는 상태가 없으므로 항상 false */
-export const isDone = (t: TaskLike): boolean => !isEvent(t) && t.status === DONE;
+export const isDone = (t: TaskLike): boolean => !isEvent(t) && t.status === STATUS.done;
 
 /** 우선순위 높은 순, 같으면 마감이 빠른 순 (날짜 미정은 뒤로) */
 export const byPriority = (a: TaskLike, b: TaskLike): number =>

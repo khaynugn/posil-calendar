@@ -1,8 +1,8 @@
 // 사용자가 데이터를 바꾸는 동작 모음. 화면 조각은 api 를 직접 부르지 않고 여기를 거친다.
 // 실패하면 알림을 띄우고 false(또는 undefined)를 돌려주므로, 화면 조각은 try/catch 를 쓰지 않는다.
 // 저장이 끝나면 Go 가 변경 이벤트를 보내고 목록은 그때 다시 읽힌다 (data.svelte.ts).
-import { api, Kind, Priority, Status, type Chip, type Task, type TaskPatch } from "$lib/api";
-import type { ISODate } from "$lib/core/dates";
+import { api, Kind, Priority, Status, type Chip, type ExportFormat, type Task, type TaskPatch } from "$lib/api";
+import { mdw, type ISODate } from "$lib/core/dates";
 import { nextChipHue } from "$lib/core/palette";
 import type { DateRange } from "$lib/core/tasks";
 import { data } from "./data.svelte";
@@ -39,6 +39,16 @@ const ok = (work: Promise<unknown>): Promise<boolean> =>
     },
   );
 
+/** 일이 끝나면 message 가 돌려준 글을 알림으로 띄운다 (글이 없으면 띄우지 않는다). 실패하면 오류를 알린다. */
+async function told<T>(work: Promise<T>, message: (result: T) => string | false): Promise<void> {
+  try {
+    const text = message(await work);
+    if (text) toast.show(text);
+  } catch (e) {
+    toast.error(e);
+  }
+}
+
 /** 이름으로 칩을 찾고, 없는 것은 만든다. 한 번에 여러 개를 만들 때 색이 겹치지 않게 순서대로 고른다. */
 async function chipIdsFor(names: string[]): Promise<number[]> {
   const ids: number[] = [];
@@ -72,7 +82,17 @@ export const actions = {
     ui.openTask(task.id, true);
   },
 
-  update: (id: number, patch: TaskPatch) => ok(api.tasks.update(id, patch)),
+  /** 업무의 일부를 고친다. 반복 업무를 끝내서 다음 건이 생겼으면 언제 것인지 알려 준다. */
+  async update(id: number, patch: TaskPatch): Promise<boolean> {
+    try {
+      const nextStart = await api.tasks.update(id, patch);
+      if (nextStart) toast.show(`다음 건을 ${mdw(nextStart)}에 만들었습니다`);
+      return true;
+    } catch (e) {
+      toast.error(e);
+      return false;
+    }
+  },
 
   /** 기간을 바꾼다. 둘 다 빈 글자면 날짜 미정으로 보낸다. */
   setRange: (id: number, range: DateRange) => actions.update(id, { start: range.start, due: range.due }),
@@ -122,5 +142,33 @@ export const actions = {
     if (!(await ok(api.chips.delete(chip.id)))) return;
     if (ui.chipId === chip.id) ui.chipId = null;
     toast.show(`「${chip.name}」 칩을 지웠습니다`);
+  },
+
+  /* 백업 · 내보내기. 사용자가 대화상자에서 취소한 것은 실패가 아니므로 아무 알림도 띄우지 않는다. */
+
+  async backupNow() {
+    await told(api.backup.now(), (name) => `${name} 로 저장했습니다`);
+  },
+  openBackupFolder: () => ok(api.backup.openFolder()),
+  async chooseBackupFolder() {
+    await told(api.backup.chooseFolder(), (done) => done && "백업 폴더를 바꿨습니다");
+  },
+  async restore() {
+    await told(api.backup.restore(), (done) => {
+      if (!done) return false;
+      // 복원한 데이터에는 걸러 보던 칩이나 열어 둔 업무가 없을 수 있다. 그대로 두면 달력이 비어 보인다.
+      ui.chipId = null;
+      ui.closeTask();
+      return "백업의 내용으로 바꿨습니다";
+    });
+  },
+  async exportTasks(format: ExportFormat) {
+    await told(api.export.tasks(format), (done) => done && "내보냈습니다");
+  },
+  async saveText(name: string, text: string) {
+    await told(api.export.text(name, text), (done) => done && "저장했습니다");
+  },
+  async copyText(text: string) {
+    await told(api.clipboard.setText(text), () => "복사했습니다");
   },
 };

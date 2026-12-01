@@ -3,11 +3,15 @@ import { addMonths, monthStart, type ISODate } from "$lib/core/dates";
 import { clock } from "./clock.svelte";
 import { data } from "./data.svelte";
 
+/** 본 창의 화면 (왼쪽 메뉴의 항목) */
+export type Screen = "calendar" | "report" | "settings";
+
 /**
- * 본 창에서 사용자가 지금 보고 있는 것: 어느 달, 어느 날짜, 어느 업무, 어떤 걸러 보기.
+ * 본 창에서 사용자가 지금 보고 있는 것: 어느 화면, 어느 달, 어느 날짜, 어느 업무, 어떤 걸러 보기.
  * 화면 조각끼리 직접 말하지 않고 이 상태를 읽고 바꾼다.
  */
 class UiState {
+  screen = $state<Screen>("calendar");
   /** 보고 있는 달 (그 달의 1일) */
   month = $state(monthStart(clock.today));
   /** 고른 날짜. null 이면 오른쪽 칸에 날짜 미정 목록이 나온다. 처음에는 오늘을 골라 둔다. */
@@ -35,8 +39,9 @@ class UiState {
     this.taskId = null;
   }
 
-  /** 그 날짜가 든 달로 옮겨 가서 그 날짜를 고른다. 빈 글자면 날짜 미정 목록을 보여 준다. */
+  /** 달력 화면에서 그 날짜가 든 달로 옮겨 가 그 날짜를 고른다. 빈 글자면 날짜 미정 목록을 보여 준다. */
   showDay(day: ISODate | "") {
+    this.screen = "calendar";
     this.day = day || null;
     if (day) this.month = monthStart(day);
     this.taskId = null;

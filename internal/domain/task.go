@@ -188,6 +188,7 @@ type TaskPatch struct {
 	Status     *Status   `json:"status"`
 	Priority   *Priority `json:"priority"`
 	HoldReason *string   `json:"holdReason"`
+	Repeat     *Repeat   `json:"repeat"`
 	ChipIDs    []int64   `json:"chipIds"` // nil 이면 그대로, 빈 목록이면 모두 뗀다
 }
 
@@ -211,6 +212,16 @@ func (t Task) Apply(p TaskPatch, today string) (next Task, statusLog string, err
 	}
 	if t.Kind == KindEvent && t.Start == "" {
 		return Task{}, "", errors.New("일정에는 날짜가 필요합니다")
+	}
+	if p.Repeat != nil {
+		if !p.Repeat.Valid() {
+			return Task{}, "", fmt.Errorf("알 수 없는 반복: %q", *p.Repeat)
+		}
+		t.Repeat = *p.Repeat
+	}
+	// 다음 건의 날짜는 이 건의 날짜에서 계산하므로, 반복하는 건에는 날짜가 있어야 한다.
+	if t.Repeat != RepeatNone && t.Start == "" {
+		return Task{}, "", errors.New("반복하는 업무에는 날짜가 필요합니다")
 	}
 	if p.Time != nil {
 		if err := validateTime(*p.Time); err != nil {

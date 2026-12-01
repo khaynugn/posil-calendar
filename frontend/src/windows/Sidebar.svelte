@@ -1,13 +1,23 @@
-<!-- 왼쪽 메뉴: 화면 이름과 칩 목록. 칩을 누르면 그 칩이 붙은 것만 보고, 여기서 칩을 만들고 지운다 -->
+<!-- 왼쪽 메뉴: 화면 고르기, 칩 목록(만들기 · 걸러 보기 · 지우기), 마지막 백업 시각 -->
 <script lang="ts">
   import { Kind, Status } from "$lib/api";
+  import { dayAndTime } from "$lib/core/dates";
   import { CHIP_HUES } from "$lib/core/palette";
   import { actions } from "$lib/state/actions";
+  import { clock } from "$lib/state/clock.svelte";
   import { data } from "$lib/state/data.svelte";
-  import { ui } from "$lib/state/ui.svelte";
+  import { prefs } from "$lib/state/prefs.svelte";
+  import { ui, type Screen } from "$lib/state/ui.svelte";
   import ConfirmButton from "$lib/ui/ConfirmButton.svelte";
   import Icon from "$lib/ui/Icon.svelte";
   import IconButton from "$lib/ui/IconButton.svelte";
+  import type { IconName } from "$lib/ui/icons";
+
+  const SCREENS: { screen: Screen; label: string; icon: IconName; hue: number }[] = [
+    { screen: "calendar", label: "달력", icon: "calendar", hue: 250 },
+    { screen: "report", label: "업무 보고", icon: "report", hue: 295 },
+    { screen: "settings", label: "백업 · 설정", icon: "database", hue: 160 },
+  ];
 
   let formOpen = $state(false);
   let name = $state("");
@@ -22,6 +32,13 @@
     }
     return counts;
   });
+  const lastBackup = $derived(dayAndTime(prefs.backup.lastAt, clock.today));
+
+  /** 칩을 누르면 그 칩이 붙은 것만 본다. 걸러 보기는 달력 화면에 있으므로 달력으로 간다. */
+  function filterBy(chipId: number) {
+    ui.toggleChip(chipId);
+    ui.screen = "calendar";
+  }
 
   function toggleForm() {
     formOpen = !formOpen;
@@ -45,7 +62,11 @@
 </script>
 
 <nav class="side">
-  <div class="item current"><span class="tile hue-soft" style:--h={250}><Icon name="calendar" size={16} /></span>달력</div>
+  {#each SCREENS as item (item.screen)}
+    <button type="button" class="item" class:current={ui.screen === item.screen} aria-current={ui.screen === item.screen} onclick={() => (ui.screen = item.screen)}>
+      <span class="tile hue-soft" style:--h={item.hue}><Icon name={item.icon} size={16} /></span>{item.label}
+    </button>
+  {/each}
 
   <div class="label">
     칩
@@ -54,7 +75,7 @@
 
   {#each data.chips as chip (chip.id)}
     <div class="chip-row" class:current={ui.chipId === chip.id}>
-      <button type="button" class="item" title="이 칩만 보기" aria-pressed={ui.chipId === chip.id} onclick={() => ui.toggleChip(chip.id)}>
+      <button type="button" class="item" title="이 칩만 보기" aria-pressed={ui.chipId === chip.id} onclick={() => filterBy(chip.id)}>
         <i class="dot hue-dot" style:--h={chip.hue}></i>
         <span class="name">{chip.name}</span>
         <span class="count">{openCount.get(chip.id) ?? ""}</span>
@@ -73,6 +94,11 @@
       </div>
     </div>
   {/if}
+
+  <!-- 마지막으로 백업한 때. 누르면 백업 · 설정 화면으로 간다 -->
+  <button type="button" class="backup" title="마지막 백업" onclick={() => (ui.screen = "settings")}>
+    <Icon name="checkCircle" size={15} />{lastBackup ? `백업 ${lastBackup}` : "백업 없음"}
+  </button>
 </nav>
 
 <style>
@@ -97,7 +123,7 @@
     font-size: 14.5px;
     text-align: left;
   }
-  button.item:hover {
+  .item:hover {
     background: rgb(255 255 255 / 0.5);
   }
   .current.item,
@@ -117,6 +143,7 @@
     border-radius: var(--r-sm);
   }
   .label {
+    flex: none;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -166,6 +193,7 @@
 
   /* 칩 만들기: 이름을 적고 색을 고른 뒤 Enter */
   .form {
+    flex: none;
     padding: 8px 2px 4px;
   }
   .form input {
@@ -193,5 +221,23 @@
   .swatches .picked {
     outline: 2px solid oklch(0.76 0.13 var(--h));
     outline-offset: 2px;
+  }
+
+  .backup {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: auto;
+    padding: 14px 12px 8px;
+    font-size: 12.5px;
+    color: var(--tx-2);
+    text-align: left;
+  }
+  .backup :global(svg) {
+    color: var(--green);
+  }
+  .backup:hover {
+    color: var(--tx);
   }
 </style>

@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
   import { onMount } from "svelte";
-  import { Kind, Status, type Task, type TaskPatch } from "$lib/api";
+  import { Kind, Repeat, Status, type Task, type TaskPatch } from "$lib/api";
   import { md, toDate } from "$lib/core/dates";
   import { checkProgress, editedRange, STATUS_LABEL } from "$lib/core/tasks";
   import { actions } from "$lib/state/actions";
@@ -27,6 +27,14 @@
     value,
     label: STATUS_LABEL[value] ?? "",
   }));
+
+  // 반복이 켜진 건을 끝내거나 그 기한이 지나면 다음 건이 생기고, 반복 표시는 그 건으로 넘어간다 (internal/domain/repeat.go).
+  const REPEAT_OPTIONS = [
+    { value: Repeat.RepeatNone, label: "없음" },
+    { value: Repeat.RepeatDaily, label: "매일" },
+    { value: Repeat.RepeatWeekly, label: "매주" },
+    { value: Repeat.RepeatMonthly, label: "매월" },
+  ];
 
   let titleInput: HTMLInputElement | undefined = $state();
   let newChip = $state("");
@@ -63,6 +71,11 @@
   /** 글 칸에서 Enter 를 누르면 칸을 벗어나 저장되게 한다. */
   function blurOnEnter(e: KeyboardEvent & { currentTarget: HTMLInputElement }) {
     if (e.key === "Enter" && !e.isComposing) e.currentTarget.blur();
+  }
+
+  /** 단계를 끝냄 · 안 끝냄으로 바꾼다. 저장이 안 되면 체크 칸을 원래대로 돌린다. */
+  async function toggleCheck(input: HTMLInputElement, check: { id: number; done: boolean }) {
+    if (!(await actions.setCheckDone(check.id, input.checked))) input.checked = check.done;
   }
 
   async function addChip(e: KeyboardEvent) {
@@ -143,6 +156,11 @@
   {/if}
 
   <div class="prop">
+    <Icon name="repeat" />
+    <Segmented options={REPEAT_OPTIONS} value={task.repeat} onchange={(repeat) => actions.update(task.id, { repeat })} />
+  </div>
+
+  <div class="prop">
     <Icon name="tag" />
     <div class="chips">
       {#each data.chips as chip (chip.id)}
@@ -164,7 +182,7 @@
       {#each task.checks as check (check.id)}
         <li>
           <label>
-            <input type="checkbox" checked={check.done} onchange={(e) => actions.setCheckDone(check.id, e.currentTarget.checked)} />
+            <input type="checkbox" checked={check.done} onchange={(e) => toggleCheck(e.currentTarget, check)} />
             <span class:checked={check.done}>{check.text}</span>
           </label>
           <button type="button" class="remove" title="단계 지우기" aria-label="단계 지우기" onclick={() => actions.removeCheck(check.id)}>

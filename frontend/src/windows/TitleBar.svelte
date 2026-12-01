@@ -4,6 +4,7 @@
 -->
 <script lang="ts">
   import { api } from "$lib/api";
+  import { prefs } from "$lib/state/prefs.svelte";
   import { toast } from "$lib/state/toast.svelte";
   import Icon from "$lib/ui/Icon.svelte";
   import IconButton from "$lib/ui/IconButton.svelte";
@@ -38,7 +39,7 @@
   <div class="window-buttons">
     <button type="button" title="최소화" aria-label="최소화" onclick={() => run(api.windows.minimise())}><Icon name="minimise" size={14} /></button>
     <button type="button" title="최대화" aria-label="최대화" onclick={() => run(api.windows.toggleMaximise())}><Icon name="maximise" size={12} /></button>
-    <button type="button" class="close" title="닫기 (트레이로)" aria-label="닫기" onclick={() => run(api.windows.close())}><Icon name="x" size={14} /></button>
+    <button type="button" class="close" title={prefs.settings.closeToTray ? "닫기 (트레이로 숨김)" : "닫기 (프로그램 끝내기)"} aria-label="닫기" onclick={() => run(api.windows.close())}><Icon name="x" size={14} /></button>
   </div>
 </header>
 

@@ -72,3 +72,18 @@ export function monthWeeks(month: ISODate, weekFirst: WeekFirst): ISODate[] {
 /** 한 주의 요일 머리글 순서. 예: 일요일 시작이면 [0,1,2,3,4,5,6] */
 export const weekdayOrder = (weekFirst: WeekFirst): number[] =>
   Array.from({ length: 7 }, (_, i) => (i + weekFirst) % 7);
+
+/**
+ * 시각(RFC3339)을 오늘 기준으로 짧게 적는다: "오늘 18:00", "어제 18:00", "11/28 18:00".
+ * 읽을 수 없는 값이면 빈 글자를 돌려준다.
+ */
+export function dayAndTime(at: string, today: ISODate): string {
+  const when = new Date(at);
+  if (Number.isNaN(when.getTime())) return "";
+  const day = fmt(when);
+  const label = day === today ? "오늘" : day === addDays(today, -1) ? "어제" : md(day);
+  return `${label} ${pad2(when.getHours())}:${pad2(when.getMinutes())}`;
+}
+
+/** 파일 이름에 넣는 날짜: 2026-12-01 → 261201 */
+export const yymmdd = (s: ISODate): string => s.slice(2).replaceAll("-", "");

@@ -7,6 +7,7 @@
   import { api } from "$lib/api";
   import { EVENTS, onEvent } from "$lib/api/events";
   import { data } from "$lib/state/data.svelte";
+  import { prefs } from "$lib/state/prefs.svelte";
   import { toast } from "$lib/state/toast.svelte";
   import Toast from "$lib/ui/Toast.svelte";
   import QuickAdd from "$features/quickadd/QuickAdd.svelte";
@@ -17,6 +18,7 @@
 
   onMount(() => {
     data.start();
+    prefs.start(); // "다음주 수요일" 같은 말을 풀 때 주 시작 요일 설정이 필요하다
     // 창은 숨겼다 다시 보여 주는 방식이라, 나타날 때마다 지난 글과 고른 값을 지우고 커서를 둔다.
     return onEvent(EVENTS.quickShown, () => {
       quickAdd?.reset();

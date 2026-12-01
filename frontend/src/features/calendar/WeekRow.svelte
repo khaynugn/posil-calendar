@@ -2,7 +2,6 @@
 <script lang="ts">
   import type { Task } from "$lib/api";
   import { md, toDate, weekday, type ISODate } from "$lib/core/dates";
-  import { holidayName } from "$lib/core/holidays";
   import { actions } from "$lib/state/actions";
   import { data } from "$lib/state/data.svelte";
   import { drag } from "$lib/state/drag.svelte";
@@ -29,7 +28,7 @@
 <div class="week" data-ws={week.ws}>
   <div class="days">
     {#each week.days as day (day.date)}
-      {@const holiday = holidayName(day.date)}
+      {@const holiday = data.holidayName(day.date)}
       <button
         type="button"
         class="day"

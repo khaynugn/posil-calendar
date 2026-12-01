@@ -5,7 +5,6 @@
 <script lang="ts">
   import type { Task } from "$lib/api";
   import { addDays, monthWeeks, weekdayOrder, WEEKDAYS, type ISODate } from "$lib/core/dates";
-  import { isOffDay } from "$lib/core/holidays";
   import { movedRange, resizedRange } from "$lib/core/tasks";
   import { actions } from "$lib/state/actions";
   import { clock } from "$lib/state/clock.svelte";
@@ -26,7 +25,7 @@
   let grid: HTMLDivElement | undefined = $state();
   let gridHeight = $state(0);
 
-  const isOff = $derived(prefs.skipOffDays ? isOffDay : () => false);
+  const isOff = $derived(prefs.skipOffDays ? data.isOffDay : () => false);
   const weekStarts = $derived(monthWeeks(month, prefs.weekFirst));
   // 창 높이에 따라 한 주에 그릴 수 있는 줄 수가 달라진다. 넘치는 것은 날짜 옆 "+N" 으로 표시된다.
   const maxLanes = $derived(lanesThatFit(gridHeight / weekStarts.length));

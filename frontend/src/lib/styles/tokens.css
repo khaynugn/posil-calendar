@@ -9,6 +9,7 @@
   --line-soft: oklch(0.966 0.004 285);
   --hover: oklch(0.985 0.004 285);
   --dot-plain: #c3c8d1;
+  --switch-off: #d6dae1;
   /* 색 바탕(메뉴 · 제목 줄) 위에 올리는 반투명 흰색 */
   --glass: rgb(255 255 255 / 0.6);
 

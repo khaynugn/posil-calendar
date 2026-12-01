@@ -4,7 +4,6 @@
 -->
 <script lang="ts">
   import { addDays, addMonths, monthStart, monthWeeks, toDate, weekday, weekdayOrder, WEEKDAYS, type ISODate, type WeekFirst } from "$lib/core/dates";
-  import { holidayName } from "$lib/core/holidays";
   import ChipPill from "./ChipPill.svelte";
   import IconButton from "./IconButton.svelte";
 
@@ -13,10 +12,12 @@
     value: ISODate | "";
     today: ISODate;
     weekFirst: WeekFirst;
+    /** 공휴일 이름을 돌려준다. 공휴일이 아니면 빈 글자 */
+    holidayName: (date: ISODate) => string;
     /** 날짜를 골랐을 때. 「지우기」를 누르면 빈 글자가 온다 */
     onpick: (date: ISODate | "") => void;
   }
-  let { value, today, weekFirst, onpick }: Props = $props();
+  let { value, today, weekFirst, holidayName, onpick }: Props = $props();
 
   // 처음에는 골라 둔 날짜(없으면 오늘)가 든 달을 보여 준다. 그 뒤로는 화살표로만 바뀐다.
   // svelte-ignore state_referenced_locally

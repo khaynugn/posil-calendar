@@ -3,9 +3,13 @@ version: '3'
 # 실행: wails3 task <이름>  (예: wails3 task build)
 # 이 프로그램은 Windows 전용이라 다른 운영체제용 작업은 두지 않았다.
 
+# 실행 중인 프로그램은 덮어쓸 수 없다. 그럴 때는 다른 이름이나 폴더로 만든다:
+#   wails3 task build APP_NAME=work-planner.new
+#   wails3 task build BIN_DIR=C:/Temp/out
+
 vars:
-  APP_NAME: "work-planner"
-  BIN_DIR: "bin"
+  APP_NAME: '{{.APP_NAME | default "work-planner"}}'
+  BIN_DIR: '{{.BIN_DIR | default "bin"}}'
   PACKAGE_MANAGER: '{{.PACKAGE_MANAGER | default "npm"}}'
   VITE_PORT: '{{.WAILS_VITE_PORT | default 9245}}'
 

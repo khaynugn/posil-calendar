@@ -19,8 +19,11 @@
   let { icon, title, confirmLabel = "삭제", size = 36, iconSize = 17, onconfirm }: Props = $props();
 
   const DISARM_MS = 3000;
+  /** 확인 글로 바뀐 직후의 클릭은 무시한다. 무심코 두 번 누른 것(더블클릭)이 곧바로 실행되지 않게 한다. */
+  const SETTLE_MS = 400;
 
   let armed = $state(false);
+  let armedAt = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   function disarm() {
@@ -31,11 +34,13 @@
   function onclick(e: MouseEvent) {
     e.stopPropagation();
     if (armed) {
+      if (performance.now() - armedAt < SETTLE_MS) return;
       disarm();
       onconfirm();
       return;
     }
     armed = true;
+    armedAt = performance.now();
     timer = setTimeout(disarm, DISARM_MS);
   }
 </script>

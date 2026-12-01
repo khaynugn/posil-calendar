@@ -142,6 +142,7 @@
             value={pickedDate}
             today={clock.today}
             weekFirst={prefs.weekFirst}
+            holidayName={(date) => data.holidayName(date)}
             onpick={(date) => {
               pickedDate = date;
               closePopover();

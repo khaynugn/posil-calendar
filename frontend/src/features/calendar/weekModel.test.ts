@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { isOffDay } from "$lib/core/holidays";
+import { offDayChecker } from "$lib/core/holidays";
+
+const isOffDay = offDayChecker({ "2026-12-25": "성탄절" });
 import type { Span } from "$lib/core/layout";
 import { buildWeek, lanesThatFit } from "./weekModel";
 

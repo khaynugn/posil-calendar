@@ -23,7 +23,8 @@ var migrationFiles embed.FS
 
 // Store 는 열려 있는 데이터 파일이다.
 type Store struct {
-	db *sql.DB
+	db   *sql.DB
+	file string
 }
 
 // Open 은 데이터 파일을 열고(없으면 만들고) 스키마를 최신 판으로 올린다.
@@ -38,7 +39,7 @@ func Open(file string) (*Store, error) {
 	// 혼자 쓰는 프로그램이라 연결 하나면 충분하다. 연결이 하나면 쓰기끼리 잠금으로 부딪칠 일도 없다.
 	db.SetMaxOpenConns(1)
 
-	s := &Store{db: db}
+	s := &Store{db: db, file: file}
 	if err := s.migrate(context.Background()); err != nil {
 		db.Close()
 		return nil, err
@@ -48,6 +49,9 @@ func Open(file string) (*Store, error) {
 
 // Close 는 데이터 파일을 닫는다.
 func (s *Store) Close() error { return s.db.Close() }
+
+// File 은 데이터 파일의 경로다.
+func (s *Store) File() string { return s.file }
 
 // migrate 는 migrations 폴더의 SQL 을 번호순으로, 아직 적용하지 않은 것만 실행한다.
 // 적용한 번호는 PRAGMA user_version 에 남긴다.

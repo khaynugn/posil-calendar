@@ -66,7 +66,7 @@ func TestUpdateFlow(t *testing.T) {
 	rec.events = nil
 
 	done := domain.StatusDone
-	if err := tasks.Update(ctx, task.ID, domain.TaskPatch{Status: &done, ChipIDs: []int64{chip.ID}}); err != nil {
+	if _, err := tasks.Update(ctx, task.ID, domain.TaskPatch{Status: &done, ChipIDs: []int64{chip.ID}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := tasks.AddCheck(ctx, task.ID, " 금액표 "); err != nil {
@@ -93,10 +93,10 @@ func TestUpdateFlow(t *testing.T) {
 	// 거절된 요청은 저장도 알림도 없다.
 	rec.events = nil
 	empty := " "
-	if err := tasks.Update(ctx, task.ID, domain.TaskPatch{Title: &empty}); err == nil {
+	if _, err := tasks.Update(ctx, task.ID, domain.TaskPatch{Title: &empty}); err == nil {
 		t.Fatal("빈 제목은 거절해야 한다")
 	}
-	if err := tasks.Update(ctx, 999, domain.TaskPatch{}); !errors.Is(err, store.ErrNotFound) {
+	if _, err := tasks.Update(ctx, 999, domain.TaskPatch{}); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("없는 업무 = %v", err)
 	}
 	if err := tasks.AddCheck(ctx, task.ID, "  "); err == nil {

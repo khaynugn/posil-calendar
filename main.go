@@ -5,12 +5,16 @@
 package main
 
 import (
+	"context"
 	"embed"
 	"log/slog"
 	"os"
+	"slices"
 	"strconv"
+	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
 
 	"work-planner/internal/appdir"
 	"work-planner/internal/service"
@@ -27,9 +31,10 @@ var assets embed.FS
 var appIcon []byte
 
 const (
-	appID         = "com.workplanner.app"
-	defaultHotkey = "Ctrl+Alt+Space"
-	settingHotkey = "hotkey"
+	appID = "com.workplanner.app"
+
+	// 반복 업무 · 기한 알림 · 자동 백업을 살피는 간격
+	maintenanceEvery = time.Minute
 )
 
 func main() {
@@ -56,6 +61,10 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	backupDir, err := appdir.Dir("backup")
+	if err != nil {
+		return err
+	}
 	st, err := store.Open(dbFile)
 	if err != nil {
 		return err
@@ -65,14 +74,24 @@ func run() error {
 	bus := &shell.Bus{}
 	sh := shell.New()
 
+	tasks := service.NewTaskService(st, bus)
+	settings := service.NewSettingsService(st, bus, sh)
+	backup := service.NewBackupService(st, settings, bus, sh, backupDir)
+	keeper := service.NewMaintenance(st, tasks, backup, settings, sh)
+
 	app := application.New(application.Options{
 		Name:        "Work Planner",
 		Description: "개인 업무 관리 도구",
 		Logger:      wailsLogger,
 		Services: []application.Service{
-			application.NewService(service.NewTaskService(st, bus)),
+			application.NewService(tasks),
 			application.NewService(service.NewChipService(st, bus)),
+			application.NewService(settings),
+			application.NewService(backup),
+			application.NewService(service.NewExportService(st, sh)),
+			application.NewService(service.NewCalendarService()),
 			application.NewService(sh.Service()),
+			application.NewService(sh.Notices()),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
@@ -80,23 +99,70 @@ func run() error {
 		Windows: debugBrowserOptions(),
 		// 이미 떠 있는데 다시 실행하면 새로 띄우지 않고 기존 창을 앞으로 가져온다.
 		SingleInstance: &application.SingleInstanceOptions{
-			UniqueID:               appID,
+			UniqueID:               instanceID(),
 			OnSecondInstanceLaunch: func(application.SecondInstanceData) { sh.ShowMain() },
 		},
 	})
 	bus.Attach(app)
 
-	hotkey, err := st.GetSetting(app.Context(), settingHotkey, defaultHotkey)
+	current, err := settings.Get(app.Context())
 	if err != nil {
 		return err
 	}
-	if err := sh.Start(app, appIcon, hotkey); err != nil {
-		// 단축키를 못 잡아도 프로그램은 쓸 수 있다. 기록만 남기고 계속한다.
+	err = sh.Start(app, appIcon, shell.StartOptions{
+		Hotkey:      current.Hotkey,
+		CloseToTray: current.CloseToTray,
+		// Windows 가 켜지면서 실행한 경우: 창을 띄우지 않고 트레이에서 기다린다.
+		Hidden: slices.Contains(os.Args[1:], shell.HiddenFlag),
+	})
+	if err != nil {
+		// 단축키 표기가 잘못된 경우다. 프로그램은 쓸 수 있으므로 기록만 남기고 계속한다.
 		slog.Warn("전역 단축키 없이 시작합니다", "error", err)
-	} else {
-		slog.Info("시작", "data", dbFile, "hotkey", hotkey)
 	}
+	slog.Info("시작", "data", dbFile, "hotkey", current.Hotkey)
+	if current.AutoStart {
+		// 실행 파일을 다른 폴더로 옮겼을 수 있으므로, 켤 때마다 지금 위치로 다시 적는다.
+		if err := sh.SetAutoStart(true); err != nil {
+			slog.Warn("시작 프로그램 등록을 고치지 못했습니다", "error", err)
+		}
+	}
+
+	app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
+		// 단축키는 프로그램이 뜬 뒤에야 Windows 에 요청된다. 다른 프로그램이 이미 쓰는 조합이면 여기서 드러난다.
+		if !sh.HotkeyActive(current.Hotkey) {
+			slog.Warn("전역 단축키를 잡지 못했습니다", "hotkey", current.Hotkey)
+			message := current.Hotkey + " 는 다른 프로그램이 쓰고 있습니다. 백업 · 설정에서 다른 조합으로 바꿔 주세요."
+			if err := sh.Notify("빠른 입력 단축키를 쓸 수 없습니다", message); err != nil {
+				slog.Warn("단축키 문제를 알리지 못했습니다", "error", err)
+			}
+		}
+		go runMaintenance(app.Context(), keeper)
+	})
 	return app.Run()
+}
+
+// runMaintenance 는 프로그램이 떠 있는 동안 때가 되면 하는 일(반복 업무 · 기한 알림 · 자동 백업)을 살핀다.
+// 켜자마자 한 번 살피고, 그 뒤로는 일정한 간격으로 살핀다.
+func runMaintenance(ctx context.Context, keeper *service.Maintenance) {
+	ticker := time.NewTicker(maintenanceEvery)
+	defer ticker.Stop()
+	for {
+		keeper.Tick(ctx)
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+	}
+}
+
+// instanceID 는 "이미 떠 있는지"를 가리는 이름이다.
+// 점검용으로 띄운 것은 이름을 달리해서, 평소 쓰는 프로그램이 떠 있어도 따로 뜨고 그 창을 건드리지 않는다.
+func instanceID() string {
+	if os.Getenv("WORKPLANNER_DEBUG_PORT") != "" {
+		return appID + ".debug"
+	}
+	return appID
 }
 
 // debugBrowserOptions 는 개발 · 점검용이다. 환경 변수 WORKPLANNER_DEBUG_PORT 에 포트 번호를 주고 실행하면
@@ -106,7 +172,11 @@ func debugBrowserOptions() application.WindowsOptions {
 	if _, err := strconv.Atoi(port); err != nil {
 		return application.WindowsOptions{}
 	}
+	// 평소 쓰는 프로그램이 떠 있을 때도 점검용을 띄울 수 있어야 한다. 화면 엔진(WebView2)은 같은 저장 폴더를
+	// 서로 다른 옵션으로 함께 쓸 수 없으므로, 점검용은 저장 폴더를 따로 둔다. (위치를 못 구하면 기본 폴더를 쓴다.)
+	userData, _ := appdir.DataFile("webview-debug")
 	return application.WindowsOptions{
+		WebviewUserDataPath: userData,
 		AdditionalBrowserArgs: []string{
 			"--remote-debugging-port=" + port,
 			"--disable-backgrounding-occluded-windows",

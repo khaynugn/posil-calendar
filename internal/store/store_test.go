@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -261,5 +262,136 @@ func TestChecksAndLogs(t *testing.T) {
 	}
 	if err := s.DeleteLog(ctx, 999); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("없는 메모 = %v", err)
+	}
+}
+
+func TestSpawnNext(t *testing.T) {
+	s, _ := open(t)
+	ctx := context.Background()
+	now := time.Date(2026, 12, 4, 9, 0, 0, 0, time.Local)
+	doc, _, _ := s.EnsureChip(ctx, "문서", 150)
+	prev, err := s.CreateTask(ctx, domain.TaskInput{
+		Kind: domain.KindTask, Title: "주간보고 작성", Start: "2026-12-04", Due: "2026-12-04",
+		Priority: domain.PriorityNormal, ChipIDs: []int64{doc.ID},
+	}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prev.Repeat = domain.RepeatWeekly
+	if err := s.UpdateTask(ctx, prev, "", now); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.AddCheck(ctx, prev.ID, "초안"); err != nil {
+		t.Fatal(err)
+	}
+	prev, _ = s.GetTask(ctx, prev.ID)
+	next, ok := prev.NextOccurrence("2026-12-05")
+	if !ok {
+		t.Fatal("다음 건이 있어야 한다")
+	}
+
+	created, err := s.SpawnNext(ctx, prev.ID, next, now)
+	if err != nil || !created {
+		t.Fatalf("SpawnNext = %v, %v", created, err)
+	}
+	// 같은 요청이 한 번 더 와도 두 번 만들지 않는다.
+	if again, err := s.SpawnNext(ctx, prev.ID, next, now); err != nil || again {
+		t.Fatalf("두 번째 SpawnNext = %v, %v", again, err)
+	}
+
+	tasks, _ := s.ListTasks(ctx)
+	if len(tasks) != 2 {
+		t.Fatalf("업무 %d건", len(tasks))
+	}
+	old, fresh := tasks[0], tasks[1]
+	if old.Repeat != domain.RepeatNone || fresh.Repeat != domain.RepeatWeekly {
+		t.Fatalf("반복 표시는 다음 건으로 넘어가야 한다: %q / %q", old.Repeat, fresh.Repeat)
+	}
+	if fresh.Start != "2026-12-11" || len(fresh.ChipIDs) != 1 || len(fresh.Checks) != 1 || fresh.Checks[0].Done || fresh.Status != domain.StatusTodo {
+		t.Fatalf("다음 건 = %+v", fresh)
+	}
+}
+
+func TestBackupAndRestore(t *testing.T) {
+	s, file := open(t)
+	ctx := context.Background()
+	now := time.Date(2026, 12, 1, 18, 0, 0, 0, time.Local)
+	chip, _, _ := s.EnsureChip(ctx, "구매", 250)
+	kept, err := s.CreateTask(ctx, domain.TaskInput{
+		Kind: domain.KindTask, Title: "견적 비교", Start: "2026-12-03", Due: "2026-12-08",
+		Priority: domain.PriorityHigh, ChipIDs: []int64{chip.ID},
+	}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.AddCheck(ctx, kept.ID, "금액표"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.AddLog(ctx, kept.ID, "두 곳 견적 받음", now); err != nil {
+		t.Fatal(err)
+	}
+
+	backup := filepath.Join(filepath.Dir(file), "backup", "work_261201_1800.db")
+	if err := s.BackupTo(ctx, backup); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.BackupTo(ctx, backup); err == nil {
+		t.Fatal("같은 이름의 백업을 덮어쓰면 안 된다")
+	}
+
+	// 백업 뒤에 데이터를 바꾸고 설정도 바꾼다.
+	if err := s.DeleteTask(ctx, kept.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.CreateTask(ctx, domain.TaskInput{Kind: domain.KindTask, Title: "백업 뒤에 만든 업무", Priority: 2}, now); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := s.EnsureChip(ctx, "문서", 150); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetSetting(ctx, "settings", "지금 설정"); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.RestoreFrom(ctx, backup); err != nil {
+		t.Fatal(err)
+	}
+	tasks, _ := s.ListTasks(ctx)
+	chips, _ := s.ListChips(ctx)
+	if len(tasks) != 1 || tasks[0].Title != "견적 비교" || len(tasks[0].ChipIDs) != 1 || len(tasks[0].Checks) != 1 || len(tasks[0].Logs) != 1 {
+		t.Fatalf("복원한 업무 = %+v", tasks)
+	}
+	if len(chips) != 1 || chips[0].Name != "구매" {
+		t.Fatalf("복원한 칩 = %+v", chips)
+	}
+	// 설정은 복원 대상이 아니다.
+	if v, _ := s.GetSetting(ctx, "settings", ""); v != "지금 설정" {
+		t.Fatalf("설정이 바뀌었다: %q", v)
+	}
+	// 복원에 쓴 임시 파일은 남기지 않는다.
+	if left, _ := filepath.Glob(filepath.Join(filepath.Dir(file), "restore-*")); len(left) != 0 {
+		t.Fatalf("임시 파일이 남았다: %v", left)
+	}
+	// 복원한 뒤에도 평소처럼 쓸 수 있어야 한다.
+	if _, err := s.CreateTask(ctx, domain.TaskInput{Kind: domain.KindTask, Title: "복원 뒤 업무", Priority: 2}, now); err != nil {
+		t.Fatal(err)
+	}
+
+	// 이 프로그램의 백업이 아닌 파일은 거절하고, 지금 데이터는 그대로 둔다.
+	garbage := filepath.Join(t.TempDir(), "garbage.db")
+	if err := os.WriteFile(garbage, []byte("이건 데이터 파일이 아닙니다"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	empty := filepath.Join(t.TempDir(), "empty.db")
+	if err := os.WriteFile(empty, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range []string{garbage, empty, filepath.Join(t.TempDir(), "없는 파일.db")} {
+		if err := s.RestoreFrom(ctx, bad); err == nil {
+			t.Errorf("%s 를 받아들였다", filepath.Base(bad))
+		}
+	}
+	if tasks, _ := s.ListTasks(ctx); len(tasks) != 2 {
+		t.Fatalf("거절한 복원이 데이터를 바꿨다: %d건", len(tasks))
 	}
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { dow, monthWeeks, weekStart, weekdayOrder } from "./dates";
-import { holidayName, isOffDay } from "./holidays";
+import { offDayChecker } from "./holidays";
 import { isActiveOn, layoutWeek, runsOf, type Span } from "./layout";
 import { parseQuick } from "./parseQuick";
 
@@ -12,6 +12,9 @@ describe("parseQuick", () => {
 
   it("기한 · 우선순위 · 칩을 한 줄에서 나눈다", () => {
     expect(q("금요일까지 견적 비교 !높음 #구매")).toEqual({ title: "견적 비교", start: "2026-12-04", due: "2026-12-04", prio: 1, chips: ["구매"] });
+  });
+  it("같은 칩을 두 번 적어도 한 번만 붙인다", () => {
+    expect(q("회의록 정리 #문서 #회의 #문서").chips).toEqual(["문서", "회의"]);
   });
   it("기간을 읽는다", () => {
     expect(q("12/8~12/10 VM 테스트 #기획회의")).toEqual({ title: "VM 테스트", start: "2026-12-08", due: "2026-12-10", prio: 2, chips: ["기획회의"] });
@@ -66,6 +69,7 @@ describe("layoutWeek", () => {
 });
 
 describe("쉬는 날 비우기", () => {
+  const isOffDay = offDayChecker({ "2026-12-25": "성탄절" });
   const runs = (item: Span, ws: string) => runsOf(layoutWeek([item], ws)[0]!, ws, isOffDay);
 
   it("성탄절과 주말은 비우고 평일만 칠한다", () => {
@@ -84,6 +88,5 @@ describe("쉬는 날 비우기", () => {
     expect(isActiveOn(report, "2026-12-24", isOffDay)).toBe(true);
     expect(isActiveOn(report, "2026-12-25", isOffDay)).toBe(false);
     expect(isActiveOn(report, "2026-12-29", isOffDay)).toBe(false);
-    expect(holidayName("2026-12-25")).toBe("성탄절");
   });
 });

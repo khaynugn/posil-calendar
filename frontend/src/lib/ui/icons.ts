@@ -17,6 +17,13 @@ export const ICON_PATHS = {
   bolt: "M13 3L5 13h6l-1 8 8-10h-6z",
   eye: "M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 9a3 3 0 100 6 3 3 0 000-6z",
   eyeOff: "M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM4 4l16 16",
+  report: "M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7",
+  database:
+    "M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3",
+  copy: "M9 9h11v11H9zM5 15V4h11",
+  download: "M12 4v11M7 11l5 5 5-5M5 20h14",
+  hash: "M9 4L7 20M17 4l-2 16M4 9h16M3 15h16",
+  repeat: "M4 11a8 8 0 0114-4l2 2M20 4v5h-5M20 13a8 8 0 01-14 4l-2-2M4 20v-5h5",
   minimise: "M6 12h12",
   maximise: "M6 6h12v12H6z",
 } as const;

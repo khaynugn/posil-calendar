@@ -46,20 +46,70 @@ func (s *TaskService) Create(ctx context.Context, in domain.TaskInput) (domain.T
 }
 
 // Update 는 업무의 일부(제목 · 기간 · 상태 · 우선순위 · 칩 등)를 고친다. patch 에서 비운 항목은 그대로 둔다.
-func (s *TaskService) Update(ctx context.Context, id int64, patch domain.TaskPatch) error {
+// 반복 업무를 끝내서 다음 건이 생겼으면 그 건의 시작일(YYYY-MM-DD)을 돌려준다. 화면이 알려 주는 데 쓴다. 안 생겼으면 빈 글자다.
+func (s *TaskService) Update(ctx context.Context, id int64, patch domain.TaskPatch) (nextStart string, err error) {
 	s.updating.Lock()
 	defer s.updating.Unlock()
 
 	current, err := s.store.GetTask(ctx, id)
 	if err != nil {
-		return err
+		return "", err
 	}
 	now := s.now()
-	next, statusLog, err := current.Apply(patch, now.Format(domain.DateLayout))
+	today := now.Format(domain.DateLayout)
+	next, statusLog, err := current.Apply(patch, today)
+	if err != nil {
+		return "", err
+	}
+	if err := s.store.UpdateTask(ctx, next, statusLog, now); err != nil {
+		return "", err
+	}
+	// 고친 내용은 이미 저장됐으므로, 다음 건 만들기가 실패해도 화면은 다시 읽게 알린다.
+	nextStart, err = s.spawnNext(ctx, next, today, now)
+	s.notify.Emit(EventTasksChanged)
+	return nextStart, err
+}
+
+// spawnNext 는 task 가 반복 업무이고 다음 건을 만들 때가 됐으면 만든다. 만들었으면 그 건의 시작일을, 아니면 빈 글자를 돌려준다.
+func (s *TaskService) spawnNext(ctx context.Context, task domain.Task, today string, now time.Time) (string, error) {
+	next, ok := task.NextOccurrence(today)
+	if !ok {
+		return "", nil
+	}
+	created, err := s.store.SpawnNext(ctx, task.ID, next, now)
+	if err != nil || !created {
+		return "", err
+	}
+	return next.Start, nil
+}
+
+// spawnDue 는 모든 반복 업무를 살펴, 기한이 지난 건의 다음 건을 만든다 (하루에 한 번, Maintenance 가 부른다).
+func (s *TaskService) spawnDue(ctx context.Context) error {
+	// Update 와 겹치면 고치기 전의 제목 · 날짜로 다음 건을 만들 수 있다. 같은 잠금을 쓴다.
+	s.updating.Lock()
+	defer s.updating.Unlock()
+
+	now := s.now()
+	today := now.Format(domain.DateLayout)
+	created := false
+	defer func() {
+		if created {
+			s.notify.Emit(EventTasksChanged)
+		}
+	}()
+	// 새로 생긴 건은 시작일이 오늘 이후라서 다시 살필 필요가 없다. 한 바퀴면 된다.
+	tasks, err := s.store.ListTasks(ctx)
 	if err != nil {
 		return err
 	}
-	return s.changed(s.store.UpdateTask(ctx, next, statusLog, now))
+	for _, task := range tasks {
+		nextStart, err := s.spawnNext(ctx, task, today, now)
+		if err != nil {
+			return err
+		}
+		created = created || nextStart != ""
+	}
+	return nil
 }
 
 // Delete 는 업무를 딸린 체크리스트 · 메모와 함께 지운다.

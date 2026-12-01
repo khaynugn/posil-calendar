@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isOffDay } from "./holidays";
+import { offDayChecker } from "./holidays";
 import {
   calendarItems,
   checkProgress,
@@ -16,6 +16,7 @@ import {
 } from "./tasks";
 
 const T = "2026-12-04"; // 금요일
+const isOffDay = offDayChecker({});
 
 let seq = 0;
 const task = (title: string, start: string, due: string, over: Partial<TaskLike> = {}): TaskLike => ({

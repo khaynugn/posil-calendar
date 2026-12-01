@@ -31,7 +31,7 @@ export function parseQuick(text: string, today: ISODate, weekFirst: WeekFirst): 
   let rest = ` ${text} `;
 
   rest = rest.replace(/\s#([^\s#!]+)/g, (_, chip: string) => {
-    out.chips.push(chip);
+    if (!out.chips.includes(chip)) out.chips.push(chip);
     return " ";
   });
   rest = rest.replace(/\s!(높음|보통|낮음)?(?=\s)/g, (_, word?: keyof typeof PRIO) => {

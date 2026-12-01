@@ -1,19 +1,22 @@
-// Package shell 은 Windows 와 맞닿는 부분을 맡는다: 본 창, 빠른 입력 창, 트레이, 전역 단축키.
+// Package shell 은 Windows 와 맞닿는 부분을 맡는다: 본 창, 빠른 입력 창, 트레이, 전역 단축키, 대화상자, 알림.
 // 업무 규칙은 모른다.
 package shell
 
 import (
 	"fmt"
 	"log/slog"
+	"sync/atomic"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
+	"github.com/wailsapp/wails/v3/pkg/services/notifications"
 )
 
 // 창에 보내는 이벤트 이름. 화면 쪽 frontend/src/lib/api/events.ts 와 같은 값이어야 한다.
 const (
-	EventQuickFocus = "quick:focus" // 본 창에게: 위쪽 입력 칸에 커서를 둬라
+	EventQuickFocus = "quick:focus" // 본 창에게: 빠른 입력을 받아라 (달력 화면이면 위쪽 입력 칸, 아니면 빠른 입력 창)
 	EventQuickShown = "quick:shown" // 빠른 입력 창에게: 방금 화면에 나타났다
+	EventShowToday  = "show:today"  // 본 창에게: 달력의 오늘을 보여라 (기한 알림을 눌렀을 때)
 )
 
 const (
@@ -29,31 +32,52 @@ const (
 	quickTopPercent         = 11 // 화면 위에서 몇 % 지점에 띄울지
 )
 
+// StartOptions 는 프로그램을 띄울 때의 사용자 설정이다.
+type StartOptions struct {
+	// 빠른 입력 전역 단축키
+	Hotkey string
+	// 창을 닫으면 끝내지 않고 트레이로 숨길지
+	CloseToTray bool
+	// 본 창을 띄우지 않고 트레이에서 시작할지 (Windows 시작 시 실행된 경우)
+	Hidden bool
+}
+
 // Shell 은 창과 트레이를 쥐고 있다.
 type Shell struct {
 	app   *application.App
 	main  *application.WebviewWindow
 	quick *application.WebviewWindow
+
+	closeToTray atomic.Bool
+	notices     *Notices
 }
 
 // New 는 빈 Shell 을 만든다. 창은 Start 에서 만든다.
 // (서비스 목록을 application.New 에 넘겨야 해서, 앱이 생기기 전에 Shell 이 먼저 있어야 한다.)
-func New() *Shell { return &Shell{} }
+func New() *Shell {
+	s := &Shell{}
+	s.notices = &Notices{inner: notifications.New(), onClick: s.showToday}
+	return s
+}
+
+// Notices 는 Windows 알림을 준비하는 서비스다. application.New 의 서비스 목록에 넣는다.
+func (s *Shell) Notices() *Notices { return s.notices }
 
 // Start 는 창 · 트레이 · 전역 단축키를 만든다. application.New 직후, app.Run 전에 부른다.
-func (s *Shell) Start(app *application.App, trayIcon []byte, hotkey string) error {
+func (s *Shell) Start(app *application.App, trayIcon []byte, options StartOptions) error {
 	s.app = app
-	s.createMainWindow()
+	s.closeToTray.Store(options.CloseToTray)
+	s.createMainWindow(options.Hidden)
 	s.createQuickWindow()
 	s.createTray(trayIcon)
-	if err := app.GlobalShortcut.Register(hotkey, s.onHotkey); err != nil {
+	if err := app.GlobalShortcut.Register(options.Hotkey, s.onHotkey); err != nil {
 		// 다른 프로그램이 이미 쓰는 조합이면 등록이 거절된다. 프로그램은 계속 쓸 수 있어야 하므로 멈추지 않는다.
-		return fmt.Errorf("전역 단축키 %s 등록: %w", hotkey, err)
+		return fmt.Errorf("전역 단축키 %s 등록: %w", options.Hotkey, err)
 	}
 	return nil
 }
 
-func (s *Shell) createMainWindow() {
+func (s *Shell) createMainWindow(hidden bool) {
 	s.main = s.app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Name:      "main",
 		Title:     appTitle,
@@ -61,15 +85,21 @@ func (s *Shell) createMainWindow() {
 		Height:    mainHeight,
 		MinWidth:  mainMinWidth,
 		MinHeight: mainMinHeight,
+		Hidden:    hidden,
 		// 제목 줄(검색 · 창 버튼)을 화면에서 직접 그린다. 끌어 옮기기와 가장자리 크기 조절은 Wails 런타임이 맡는다.
 		Frameless:        true,
 		BackgroundColour: application.NewRGB(242, 243, 245),
 		URL:              "/",
 	})
-	// 창을 닫으면 끝내지 않고 트레이로 숨긴다. 끝내기는 트레이 메뉴에서 한다.
 	s.main.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
-		s.main.Hide()
-		e.Cancel()
+		if s.closeToTray.Load() {
+			// 끝내지 않고 트레이로 숨긴다. 끝내기는 트레이 메뉴에서 한다.
+			s.main.Hide()
+			e.Cancel()
+			return
+		}
+		// 빠른 입력 창이 숨어 있어서, 본 창만 닫으면 프로그램이 트레이에 남는다. 그래서 직접 끝낸다.
+		go s.app.Quit()
 	})
 }
 
@@ -108,7 +138,7 @@ func (s *Shell) createTray(icon []byte) {
 }
 
 // onHotkey 는 전역 단축키가 눌렸을 때 불린다.
-// 본 창을 보고 있으면 그 창의 입력 칸을 쓰고, 아니면(다른 프로그램을 쓰는 중이면) 빠른 입력 창을 띄운다.
+// 본 창을 보고 있으면 본 창에 맡기고(달력 화면이면 위쪽 입력 칸을 쓴다), 아니면 빠른 입력 창을 띄운다.
 func (s *Shell) onHotkey() {
 	if s.main.IsVisible() && s.main.IsFocused() {
 		s.main.EmitEvent(EventQuickFocus)
@@ -124,6 +154,12 @@ func (s *Shell) ShowMain() {
 		s.main.UnMinimise()
 	}
 	s.main.Focus()
+}
+
+// showToday 는 본 창을 앞으로 가져와 달력의 오늘을 보여 준다 (기한 알림을 눌렀을 때).
+func (s *Shell) showToday() {
+	s.ShowMain()
+	s.main.EmitEvent(EventShowToday)
 }
 
 // ShowQuick 은 빠른 입력 창을 화면 위쪽 가운데에 띄운다.

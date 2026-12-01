@@ -1,7 +1,6 @@
 <!-- 고른 날짜의 정리: 일정, 기한 지남(오늘만), 할 일, 완료 -->
 <script lang="ts">
   import { toDate, weekdayName, type ISODate } from "$lib/core/dates";
-  import { isOffDay } from "$lib/core/holidays";
   import { summarizeDay, withChip } from "$lib/core/tasks";
   import { actions } from "$lib/state/actions";
   import { clock } from "$lib/state/clock.svelte";
@@ -20,7 +19,7 @@
   let { day }: Props = $props();
 
   const date = $derived(toDate(day));
-  const isOff = $derived(prefs.skipOffDays ? isOffDay : () => false);
+  const isOff = $derived(prefs.skipOffDays ? data.isOffDay : () => false);
   const summary = $derived(summarizeDay(withChip(data.tasks, ui.chipId), day, clock.today, isOff));
   const groups = $derived(
     [
