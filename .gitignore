@@ -1,0 +1,7 @@
+.task
+.wails
+bin
+frontend/dist
+frontend/node_modules
+# Go 코드에서 자동으로 만들어지는 화면용 호출 코드 (wails3 task common:generate:bindings)
+frontend/bindings

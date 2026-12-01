@@ -1,0 +1,4 @@
+# 줄 끝은 LF 로 통일한다 (gofmt 와 화면 도구가 모두 LF 기준).
+* text=auto eol=lf
+*.png binary
+*.ico binary

@@ -1,0 +1,40 @@
+version: '3'
+
+# 실행: wails3 task <이름>  (예: wails3 task build)
+# 이 프로그램은 Windows 전용이라 다른 운영체제용 작업은 두지 않았다.
+
+vars:
+  APP_NAME: "my-work"
+  BIN_DIR: "bin"
+  PACKAGE_MANAGER: '{{.PACKAGE_MANAGER | default "npm"}}'
+  VITE_PORT: '{{.WAILS_VITE_PORT | default 9245}}'
+
+includes:
+  common: ./build/Taskfile.yml
+  windows: ./build/windows/Taskfile.yml
+
+tasks:
+  build:
+    summary: 실행 파일을 만든다 (bin/my-work.exe)
+    cmds:
+      - task: windows:build
+
+  run:
+    summary: 만들어 둔 실행 파일을 실행한다
+    cmds:
+      - task: windows:run
+
+  dev:
+    summary: 고치면 바로 다시 뜨는 개발 모드로 실행한다
+    cmds:
+      - wails3 dev -config ./build/config.yml -port {{.VITE_PORT}}
+
+  test:
+    summary: Go 와 화면 쪽 검사 · 테스트를 모두 돌린다
+    deps:
+      # main.go 가 frontend/dist 를 실행 파일에 넣기 때문에, Go 검사 전에 화면을 먼저 만들어 둔다.
+      - task: common:build:frontend
+    cmds:
+      - go vet ./...
+      - go test ./...
+      - cd frontend && npm run check && npm test

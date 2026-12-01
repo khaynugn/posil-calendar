@@ -1,0 +1,41 @@
+package service
+
+import (
+	"context"
+	"strings"
+
+	"my-work/internal/domain"
+	"my-work/internal/store"
+)
+
+// ChipService 는 칩을 다루는 API 다.
+type ChipService struct {
+	store  *store.Store
+	notify Notifier
+}
+
+func NewChipService(st *store.Store, notify Notifier) *ChipService {
+	return &ChipService{store: st, notify: notify}
+}
+
+// List 는 모든 칩을 돌려준다.
+func (s *ChipService) List(ctx context.Context) ([]domain.Chip, error) {
+	return s.store.ListChips(ctx)
+}
+
+// Ensure 는 같은 이름의 칩이 있으면 그것을, 없으면 새로 만들어 돌려준다.
+// 입력 칸에 "#새칩" 이라고 적었을 때 쓴다.
+func (s *ChipService) Ensure(ctx context.Context, name string, hue int) (domain.Chip, error) {
+	name = strings.TrimSpace(name)
+	if err := domain.ValidateChip(name, hue); err != nil {
+		return domain.Chip{}, err
+	}
+	chip, created, err := s.store.EnsureChip(ctx, name, hue)
+	if err != nil {
+		return domain.Chip{}, err
+	}
+	if created {
+		s.notify.Emit(EventChipsChanged)
+	}
+	return chip, nil
+}

@@ -1,0 +1,49 @@
+/* 색 · 간격 · 글자의 기준값. 화면 조각에는 색 값을 직접 적지 않고 이 변수만 쓴다. */
+:root {
+  /* 바탕 */
+  --canvas-gradient: linear-gradient(135deg, oklch(0.945 0.035 300), oklch(0.95 0.03 235) 50%, oklch(0.955 0.035 170));
+  --surface: #fff;
+  --fill: oklch(0.968 0.005 285);
+  --fill-strong: oklch(0.938 0.008 285);
+  --line: oklch(0.936 0.006 285);
+  --line-soft: oklch(0.966 0.004 285);
+
+  /* 글자 */
+  --tx: #1b1d24;
+  --tx-2: #5e6573;
+  --tx-3: #9aa1ae;
+
+  /* 강조 */
+  --ac: oklch(0.6 0.19 285);
+  --ac-soft: oklch(0.955 0.03 285);
+  --ring: linear-gradient(120deg, oklch(0.72 0.17 300), oklch(0.75 0.13 235), oklch(0.8 0.13 170));
+
+  /* 상태 · 뜻이 있는 색 */
+  --blue: oklch(0.7 0.13 250);
+  --green: oklch(0.72 0.15 155);
+  --amber: oklch(0.79 0.14 75);
+  --red: oklch(0.66 0.19 22);
+  --sat: oklch(0.6 0.12 250);
+  --sun: oklch(0.64 0.17 22);
+
+  /* 모서리 · 그림자 */
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 16px;
+  --shadow-card: 0 0 0 1px rgb(0 0 0 / 0.05), 0 2px 8px rgb(40 40 90 / 0.05);
+  --shadow-pop: 0 0 0 1px rgb(0 0 0 / 0.07), 0 10px 28px rgb(16 24 40 / 0.14);
+
+  --font: "Pretendard", "Noto Sans KR", "Malgun Gothic", sans-serif;
+}
+
+/*
+ * 칩 색: 색상 각도(--h)만 다르고 밝기 · 채도는 같아서 어떤 칩을 만들어도 서로 어울린다.
+ * 쓰는 쪽: style="--h: 250"
+ */
+.hue-soft {
+  background: oklch(0.93 0.05 var(--h));
+  color: oklch(0.36 0.09 var(--h));
+}
+.hue-dot {
+  background: oklch(0.76 0.13 var(--h));
+}

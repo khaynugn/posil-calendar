@@ -1,0 +1,89 @@
+import { describe, expect, it } from "vitest";
+import { dow, monthWeeks, weekStart, weekdayOrder } from "./dates";
+import { holidayName, isOffDay } from "./holidays";
+import { isActiveOn, layoutWeek, runsOf, type Span } from "./layout";
+import { parseQuick } from "./parseQuick";
+
+const T = "2026-12-01"; // 화요일
+const span = (id: number, start: string, due: string): Span => ({ id, start, due });
+
+describe("parseQuick", () => {
+  const q = (s: string) => parseQuick(s, T, 0);
+
+  it("기한 · 우선순위 · 칩을 한 줄에서 나눈다", () => {
+    expect(q("금요일까지 견적 비교 !높음 #구매")).toEqual({ title: "견적 비교", start: "2026-12-04", due: "2026-12-04", prio: 1, chips: ["구매"] });
+  });
+  it("기간을 읽는다", () => {
+    expect(q("12/8~12/10 VM 테스트 #기획회의")).toEqual({ title: "VM 테스트", start: "2026-12-08", due: "2026-12-10", prio: 2, chips: ["기획회의"] });
+    expect(q("내일 3일간 가이드 보완 !낮음")).toEqual({ title: "가이드 보완", start: "2026-12-02", due: "2026-12-04", prio: 3, chips: [] });
+    expect(q("12월 24일부터 12월 26일까지 휴가").due).toBe("2026-12-26");
+  });
+  it("요일은 오늘을 포함해 가장 가까운 날로 본다", () => {
+    expect(q("화요일 점검").start).toBe(T);
+    expect(q("다음주 수요일 회의").start).toBe("2026-12-09");
+  });
+  it("반년 넘게 지난 날짜는 내년으로 본다", () => {
+    expect(q("1/5 신년 계획").start).toBe("2027-01-05");
+  });
+  it("날짜처럼 보이는 낱말을 날짜로 오해하지 않는다", () => {
+    expect(q("오늘의집 견적 확인")).toEqual({ title: "오늘의집 견적 확인", start: "", due: "", prio: 2, chips: [] });
+    expect(q("메모리 1.5배 증설 검토").start).toBe("");
+    expect(q("   ").title).toBe("");
+  });
+  it("'다음주' 는 주 시작 요일 설정을 따른다", () => {
+    const sunday = "2026-12-06";
+    expect(parseQuick("다음주 수요일 회의", sunday, 0).start).toBe("2026-12-16"); // 일요일 시작: 일요일은 새 주의 첫날
+    expect(parseQuick("다음주 수요일 회의", sunday, 1).start).toBe("2026-12-09"); // 월요일 시작: 일요일은 그 주의 마지막 날
+  });
+});
+
+describe("주 계산", () => {
+  it("주 시작 요일에 따라 주의 첫날이 달라진다", () => {
+    expect(weekStart(T, 0)).toBe("2026-11-29");
+    expect(weekStart(T, 1)).toBe("2026-11-30");
+    expect(dow("2026-12-06", 0)).toBe(0);
+    expect(dow("2026-12-06", 1)).toBe(6);
+    expect(weekdayOrder(1)).toEqual([1, 2, 3, 4, 5, 6, 0]);
+  });
+  it("달력에 그릴 주를 구한다", () => {
+    expect(monthWeeks("2026-12-15", 0)).toEqual(["2026-11-29", "2026-12-06", "2026-12-13", "2026-12-20", "2026-12-27"]);
+    expect(monthWeeks("2026-11-01", 0)).toHaveLength(5);
+    expect(monthWeeks("2026-08-01", 1)).toHaveLength(6);
+  });
+});
+
+describe("layoutWeek", () => {
+  it("겹치지 않게 줄을 배정하고 주를 넘는 막대를 표시한다", () => {
+    const segs = layoutWeek([span(1, "2026-11-30", "2026-12-02"), span(2, "2026-12-01", "2026-12-01"), span(3, "2026-12-03", "2026-12-08"), span(4, "", "")], "2026-11-30");
+    expect(segs.map((s) => [s.item.id, s.col, s.span, s.lane, s.contL, s.contR])).toEqual([
+      [1, 0, 3, 0, false, false],
+      [2, 1, 1, 1, false, false],
+      [3, 3, 4, 0, false, true],
+    ]);
+    const [next] = layoutWeek([span(3, "2026-12-03", "2026-12-08")], "2026-12-07");
+    expect([next?.col, next?.span, next?.contL, next?.contR]).toEqual([0, 2, true, false]);
+  });
+});
+
+describe("쉬는 날 비우기", () => {
+  const runs = (item: Span, ws: string) => runsOf(layoutWeek([item], ws)[0]!, ws, isOffDay);
+
+  it("성탄절과 주말은 비우고 평일만 칠한다", () => {
+    const report = span(9, "2026-12-23", "2026-12-28");
+    expect(runs(report, "2026-12-20")).toEqual([[3, 2]]); // 수 · 목
+    expect(runs(report, "2026-12-27")).toEqual([[1, 1]]); // 일요일은 비우고 월요일만
+    expect(runs(span(11, "2026-12-21", "2026-12-31"), "2026-12-20")).toEqual([[1, 4]]);
+    expect(runs(span(12, "2026-12-21", "2026-12-23"), "2026-12-20")).toEqual([[1, 3]]);
+  });
+  it("시작일 · 마감일은 쉬는 날이어도 칠한다", () => {
+    expect(runs(span(10, "2026-12-24", "2026-12-25"), "2026-12-20")).toEqual([[4, 2]]);
+    expect(isActiveOn(span(10, "2026-12-24", "2026-12-25"), "2026-12-25", isOffDay)).toBe(true);
+  });
+  it("건너뛴 날에는 그 업무가 없는 것으로 본다", () => {
+    const report = span(9, "2026-12-23", "2026-12-28");
+    expect(isActiveOn(report, "2026-12-24", isOffDay)).toBe(true);
+    expect(isActiveOn(report, "2026-12-25", isOffDay)).toBe(false);
+    expect(isActiveOn(report, "2026-12-29", isOffDay)).toBe(false);
+    expect(holidayName("2026-12-25")).toBe("성탄절");
+  });
+});
