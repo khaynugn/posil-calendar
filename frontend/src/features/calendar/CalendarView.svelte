@@ -19,12 +19,17 @@
 </script>
 
 <section class="view">
+  <!-- 머리 줄은 왼쪽 · 가운데 · 오른쪽 세 칸이다. 양옆 칸의 너비가 같아서 입력 칸이 정확히 가운데에 온다. -->
   <header class="head">
-    <h2>{shown.getMonth() + 1}월<span>{shown.getFullYear()}</span></h2>
-    <button class="icon-button" title="이전 달" onclick={() => (month = addMonths(month, -1))}><Icon name="chevronLeft" /></button>
-    <button class="icon-button" title="다음 달" onclick={() => (month = addMonths(month, 1))}><Icon name="chevronRight" /></button>
-    <button class="text-button" onclick={() => (month = monthStart(clock.today))}>오늘</button>
+    <div class="side left">
+      <h2>{shown.getMonth() + 1}월<span>{shown.getFullYear()}</span></h2>
+      <button class="icon-button" title="이전 달" onclick={() => (month = addMonths(month, -1))}><Icon name="chevronLeft" /></button>
+      <button class="icon-button" title="다음 달" onclick={() => (month = addMonths(month, 1))}><Icon name="chevronRight" /></button>
+    </div>
     <div class="add"><QuickAdd bind:this={quickAdd} /></div>
+    <div class="side right">
+      <button class="text-button" onclick={() => (month = monthStart(clock.today))}>오늘</button>
+    </div>
   </header>
   <MonthGrid {month} tasks={data.tasks} />
 </section>
@@ -39,11 +44,21 @@
   }
   .head {
     flex: none;
+    display: grid;
+    /* 양옆은 같은 비율(1fr)로 남는 공간을 나눠 가진다. 창이 좁아 내용이 안 들어가면 그 칸만 내용 너비로 버틴다. */
+    grid-template-columns: minmax(max-content, 1fr) minmax(280px, 560px) minmax(max-content, 1fr);
+    align-items: center;
+    gap: 16px;
+    height: 88px;
+    padding: 0 28px;
+  }
+  .side {
     display: flex;
     align-items: center;
     gap: 8px;
-    height: 88px;
-    padding: 0 24px 0 32px;
+  }
+  .right {
+    justify-content: flex-end;
   }
   h2 {
     margin: 0 12px 0 0;
@@ -79,10 +94,7 @@
     color: var(--tx);
   }
   .add {
-    flex: 1;
     display: flex;
-    min-width: 400px;
-    max-width: 620px;
-    margin: 0 auto;
+    min-width: 0;
   }
 </style>
