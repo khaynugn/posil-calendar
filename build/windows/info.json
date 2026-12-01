@@ -7,10 +7,10 @@
 		"0409": {
 			"FileVersion": "0.1.0",
 			"ProductVersion": "0.1.0",
-			"CompanyName": "my-work",
+			"CompanyName": "work-planner",
 			"FileDescription": "개인 업무 관리 도구",
 			"LegalCopyright": "",
-			"ProductName": "내 업무",
+			"ProductName": "Work Planner",
 			"Comments": ""
 		}
 	}

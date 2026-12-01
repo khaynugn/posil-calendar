@@ -1,4 +1,4 @@
-module my-work
+module work-planner
 
 go 1.26.0
 

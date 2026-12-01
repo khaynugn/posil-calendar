@@ -5,8 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"my-work/internal/domain"
-	"my-work/internal/store"
+	"work-planner/internal/domain"
+	"work-planner/internal/store"
 )
 
 type recorder struct{ events []string }

@@ -4,8 +4,8 @@ import (
 	"context"
 	"strings"
 
-	"my-work/internal/domain"
-	"my-work/internal/store"
+	"work-planner/internal/domain"
+	"work-planner/internal/store"
 )
 
 // ChipService 는 칩을 다루는 API 다.

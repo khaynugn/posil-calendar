@@ -1,4 +1,4 @@
-# 내 업무
+# Work Planner
 
 개인용 업무 관리 도구. Windows 실행 파일 하나로 동작하고, 데이터는 실행 파일 옆 SQLite 파일 하나에 저장한다.
 
@@ -10,7 +10,7 @@ VS Code 에서 `Tasks: Run Task` 로 고른다. 터미널에서는 아래 명령
 
 | 하려는 일 | 명령 | 결과 |
 |---|---|---|
-| 실행 파일 만들기 | `wails3 task build` | `bin\my-work.exe` |
+| 실행 파일 만들기 | `wails3 task build` | `bin\work-planner.exe` |
 | 개발 모드 | `wails3 task dev` | 고치면 바로 다시 뜸 |
 | 검사 · 테스트 | `wails3 task test` | Go 검사 · 테스트, 화면 타입 검사 · 테스트 |
 
@@ -60,7 +60,7 @@ frontend/src/
 
 ## 점검용 옵션
 
-환경 변수 `MYWORK_DEBUG_PORT` 에 포트 번호를 주고 실행하면 그 포트로 화면에 개발자 도구를 붙일 수 있다 (예: Edge 에서 `edge://inspect`).
+환경 변수 `WORKPLANNER_DEBUG_PORT` 에 포트 번호를 주고 실행하면 그 포트로 화면에 개발자 도구를 붙일 수 있다 (예: Edge 에서 `edge://inspect`).
 
 ## 진행 단계
 

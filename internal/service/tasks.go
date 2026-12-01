@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	"my-work/internal/domain"
-	"my-work/internal/store"
+	"work-planner/internal/domain"
+	"work-planner/internal/store"
 )
 
 // TaskService 는 업무 · 일정을 다루는 API 다.

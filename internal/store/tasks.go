@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"time"
 
-	"my-work/internal/domain"
+	"work-planner/internal/domain"
 )
 
 // ErrNotFound 는 찾는 대상이 없을 때 돌려준다.

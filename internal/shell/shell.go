@@ -17,7 +17,7 @@ const (
 )
 
 const (
-	appTitle = "내 업무"
+	appTitle = "Work Planner"
 
 	mainWidth, mainHeight       = 1440, 900
 	mainMinWidth, mainMinHeight = 1180, 720

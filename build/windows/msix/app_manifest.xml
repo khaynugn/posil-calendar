@@ -8,14 +8,14 @@
   IgnorableNamespaces="uap3">
   
   <Identity 
-    Name="com.mywork.app"
-    Publisher="CN=my-work"
+    Name="com.workplanner.app"
+    Publisher="CN=work-planner"
     Version="0.1.0.0"
     ProcessorArchitecture="x64" />
   
   <Properties>
-    <DisplayName>내 업무</DisplayName>
-    <PublisherDisplayName>my-work</PublisherDisplayName>
+    <DisplayName>Work Planner</DisplayName>
+    <PublisherDisplayName>work-planner</PublisherDisplayName>
     <Description>개인 업무 관리 도구</Description>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
@@ -29,9 +29,9 @@
   </Resources>
   
   <Applications>
-    <Application Id="com.mywork.app" Executable="my-work.exe" EntryPoint="Windows.FullTrustApplication">
+    <Application Id="com.workplanner.app" Executable="work-planner.exe" EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements
-        DisplayName="내 업무"
+        DisplayName="Work Planner"
         Description="개인 업무 관리 도구"
         BackgroundColor="transparent"
         Square150x150Logo="Assets\Square150x150Logo.png"
@@ -41,7 +41,7 @@
       </uap:VisualElements>
       
       <Extensions>
-        <desktop:Extension Category="windows.fullTrustProcess" Executable="my-work.exe" />
+        <desktop:Extension Category="windows.fullTrustProcess" Executable="work-planner.exe" />
         
         
       </Extensions>

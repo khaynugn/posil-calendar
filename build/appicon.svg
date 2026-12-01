@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- Work Planner 아이콘 원본. 프로그램 바탕과 같은 연보라 → 하늘 → 민트 그라데이션 위에 유리 카드와 체크 표시. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#a78bfa"/>
+      <stop offset="0.52" stop-color="#56b9f2"/>
+      <stop offset="1" stop-color="#4fd9b0"/>
+    </linearGradient>
+    <radialGradient id="shine" cx="0.22" cy="0.12" r="0.95">
+      <stop offset="0" stop-color="#fff" stop-opacity="0.42"/>
+      <stop offset="0.6" stop-color="#fff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="card" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity="0.34"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0.14"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="40" y="40" width="944" height="944" rx="236" fill="url(#bg)"/>
+  <rect x="40" y="40" width="944" height="944" rx="236" fill="url(#shine)"/>
+
+  <!-- 유리 카드: 플래너의 한 장 -->
+  <rect x="208" y="232" width="608" height="580" rx="132" fill="url(#card)" stroke="#fff" stroke-opacity="0.5" stroke-width="10"/>
+
+  <!-- 체크: 짧은 획은 살짝 비치게 해서 두 겹으로 보이게 한다 -->
+  <g fill="none" stroke="#fff" stroke-width="104" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M330 540 L458 668" stroke-opacity="0.72"/>
+    <path d="M458 668 L702 396"/>
+  </g>
+</svg>

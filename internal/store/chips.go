@@ -6,7 +6,7 @@ import (
 	"errors"
 	"fmt"
 
-	"my-work/internal/domain"
+	"work-planner/internal/domain"
 )
 
 // ListChips 는 칩을 만든 순서대로 돌려준다.

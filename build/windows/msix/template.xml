@@ -8,15 +8,15 @@
         AllowPromptForPassword="false">
     </Settings>
     <Installer
-        Path="my-work.exe"
+        Path="work-planner.exe"
         Arguments=""
-        InstallLocation="C:\Program Files\my-work\내 업무">
+        InstallLocation="C:\Program Files\work-planner\Work Planner">
     </Installer>
     <PackageInformation
-        PackageName="내 업무"
-        PackageDisplayName="내 업무"
-        PublisherName="CN=my-work"
-        PublisherDisplayName="my-work"
+        PackageName="Work Planner"
+        PackageDisplayName="Work Planner"
+        PublisherName="CN=work-planner"
+        PublisherDisplayName="work-planner"
         Version="0.1.0.0"
         PackageDescription="개인 업무 관리 도구">
         <Capabilities>
@@ -25,10 +25,10 @@
         </Capabilities>
         <Applications>
             <Application
-                Id="com.mywork.app"
+                Id="com.workplanner.app"
                 Description="개인 업무 관리 도구"
-                DisplayName="내 업무"
-                ExecutableName="my-work.exe"
+                DisplayName="Work Planner"
+                ExecutableName="work-planner.exe"
                 EntryPoint="Windows.FullTrustApplication">
                 
             </Application>
@@ -41,13 +41,13 @@
         </Dependencies>
         <Properties>
             <Framework>false</Framework>
-            <DisplayName>내 업무</DisplayName>
-            <PublisherDisplayName>my-work</PublisherDisplayName>
+            <DisplayName>Work Planner</DisplayName>
+            <PublisherDisplayName>work-planner</PublisherDisplayName>
             <Description>개인 업무 관리 도구</Description>
             <Logo>Assets\AppIcon.png</Logo>
         </Properties>
     </PackageInformation>
-    <SaveLocation PackagePath="my-work.msix" />
+    <SaveLocation PackagePath="work-planner.msix" />
     <PackageIntegrity>
         <CertificatePath></CertificatePath>
     </PackageIntegrity>

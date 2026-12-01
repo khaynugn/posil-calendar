@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"my-work/internal/domain"
+	"work-planner/internal/domain"
 )
 
 // 실제 SQLite 파일에 대해 테스트한다 (임시 폴더).
