@@ -7,6 +7,10 @@
   --fill-strong: oklch(0.938 0.008 285);
   --line: oklch(0.936 0.006 285);
   --line-soft: oklch(0.966 0.004 285);
+  --hover: oklch(0.985 0.004 285);
+  --dot-plain: #c3c8d1;
+  /* 색 바탕(메뉴 · 제목 줄) 위에 올리는 반투명 흰색 */
+  --glass: rgb(255 255 255 / 0.6);
 
   /* 글자 */
   --tx: #1b1d24;
@@ -16,6 +20,7 @@
   /* 강조 */
   --ac: oklch(0.6 0.19 285);
   --ac-soft: oklch(0.955 0.03 285);
+  --ac-drop: oklch(0.92 0.055 285);
   --ring: linear-gradient(120deg, oklch(0.72 0.17 300), oklch(0.75 0.13 235), oklch(0.8 0.13 170));
 
   /* 상태 · 뜻이 있는 색 */
@@ -23,6 +28,9 @@
   --green: oklch(0.72 0.15 155);
   --amber: oklch(0.79 0.14 75);
   --red: oklch(0.66 0.19 22);
+  --green-tx: oklch(0.58 0.14 155);
+  --yellow-soft: oklch(0.94 0.085 97);
+  --yellow-tx: oklch(0.46 0.1 80);
   --sat: oklch(0.6 0.12 250);
   --sun: oklch(0.64 0.17 22);
 

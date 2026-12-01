@@ -1,5 +1,15 @@
 @import "./tokens.css";
 
+/* 글꼴은 프로그램 안에 넣어 둔다. PC 에 Pretendard 가 없어도 같은 모양으로 보인다. */
+@font-face {
+  font-family: "Pretendard";
+  font-weight: 45 920;
+  font-display: swap;
+  src:
+    local("Pretendard Variable"),
+    url("./PretendardVariable.woff2") format("woff2");
+}
+
 *,
 *::before,
 *::after {
@@ -34,4 +44,8 @@ button {
   border: 0;
   background: none;
   padding: 0;
+}
+
+[hidden] {
+  display: none !important;
 }

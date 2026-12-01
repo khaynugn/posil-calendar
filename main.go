@@ -77,9 +77,7 @@ func run() error {
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
 		},
-		Windows: application.WindowsOptions{
-			AdditionalBrowserArgs: debugBrowserArgs(),
-		},
+		Windows: debugBrowserOptions(),
 		// 이미 떠 있는데 다시 실행하면 새로 띄우지 않고 기존 창을 앞으로 가져온다.
 		SingleInstance: &application.SingleInstanceOptions{
 			UniqueID:               appID,
@@ -101,12 +99,21 @@ func run() error {
 	return app.Run()
 }
 
-// debugBrowserArgs 는 개발 · 점검용이다. 환경 변수 WORKPLANNER_DEBUG_PORT 에 포트 번호를 주고 실행하면
+// debugBrowserOptions 는 개발 · 점검용이다. 환경 변수 WORKPLANNER_DEBUG_PORT 에 포트 번호를 주고 실행하면
 // 그 포트로 화면에 개발자 도구나 자동 점검 스크립트를 붙일 수 있다. 평소 실행에는 영향이 없다.
-func debugBrowserArgs() []string {
+func debugBrowserOptions() application.WindowsOptions {
 	port := os.Getenv("WORKPLANNER_DEBUG_PORT")
 	if _, err := strconv.Atoi(port); err != nil {
-		return nil
+		return application.WindowsOptions{}
 	}
-	return []string{"--remote-debugging-port=" + port}
+	return application.WindowsOptions{
+		AdditionalBrowserArgs: []string{
+			"--remote-debugging-port=" + port,
+			"--disable-backgrounding-occluded-windows",
+			"--disable-renderer-backgrounding",
+		},
+		// 창이 다른 창에 가려지면 WebView2 가 화면 갱신을 멈춘다. 그러면 점검 스크립트의 클릭이 끝없이 기다리므로,
+		// 점검할 때만 "가려졌는지 계산"을 끈다.
+		DisabledFeatures: []string{"CalculateNativeWinOcclusion"},
+	}
 }

@@ -19,7 +19,8 @@ const (
 const (
 	appTitle = "Work Planner"
 
-	mainWidth, mainHeight       = 1440, 900
+	// 달력 옆에 오른쪽 칸(348px)이 있어서, 이 너비부터 머리 줄의 입력 칸이 한 줄에 들어간다.
+	mainWidth, mainHeight       = 1600, 960
 	mainMinWidth, mainMinHeight = 1180, 720
 
 	// 빠른 입력 창은 투명한 창이고 그 안에 카드를 그린다.
@@ -54,12 +55,14 @@ func (s *Shell) Start(app *application.App, trayIcon []byte, hotkey string) erro
 
 func (s *Shell) createMainWindow() {
 	s.main = s.app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Name:             "main",
-		Title:            appTitle,
-		Width:            mainWidth,
-		Height:           mainHeight,
-		MinWidth:         mainMinWidth,
-		MinHeight:        mainMinHeight,
+		Name:      "main",
+		Title:     appTitle,
+		Width:     mainWidth,
+		Height:    mainHeight,
+		MinWidth:  mainMinWidth,
+		MinHeight: mainMinHeight,
+		// 제목 줄(검색 · 창 버튼)을 화면에서 직접 그린다. 끌어 옮기기와 가장자리 크기 조절은 Wails 런타임이 맡는다.
+		Frameless:        true,
 		BackgroundColour: application.NewRGB(242, 243, 245),
 		URL:              "/",
 	})

@@ -13,6 +13,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	_ "modernc.org/sqlite" // 순수 Go SQLite 드라이버 (C 컴파일러 불필요)
 )
@@ -98,6 +99,33 @@ func (s *Store) withTx(ctx context.Context, fn func(tx *sql.Tx) error) error {
 	}
 	return tx.Commit()
 }
+
+// execOne 은 줄 하나를 바꾸는 문장을 실행한다. 바뀐 줄이 없으면 ErrNotFound 를 돌려준다.
+// what 은 오류 글 앞에 붙는 설명이다 (예: "업무 지우기").
+func (s *Store) execOne(ctx context.Context, what, query string, args ...any) error {
+	res, err := s.db.ExecContext(ctx, query, args...)
+	if err == nil {
+		err = mustAffect(res)
+	}
+	if err != nil {
+		return fmt.Errorf("%s: %w", what, err)
+	}
+	return nil
+}
+
+func mustAffect(res sql.Result) error {
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// stamp 는 만든 · 고친 시각을 DB 에 적는 글자다 (UTC).
+func stamp(t time.Time) string { return t.UTC().Format(time.RFC3339) }
 
 // nullable 은 빈 글자를 NULL 로 바꾼다 (날짜 미정 저장용).
 func nullable(s string) any {

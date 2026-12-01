@@ -145,3 +145,121 @@ func TestSettings(t *testing.T) {
 		t.Fatalf("덮어쓴 값 = %q, %v", v, err)
 	}
 }
+
+func TestUpdateAndDeleteTask(t *testing.T) {
+	s, _ := open(t)
+	ctx := context.Background()
+	now := time.Date(2026, 12, 4, 9, 0, 0, 0, time.Local)
+	buy, _, _ := s.EnsureChip(ctx, "구매", 250)
+	doc, _, _ := s.EnsureChip(ctx, "문서", 150)
+	task, err := s.CreateTask(ctx, domain.TaskInput{
+		Kind: domain.KindTask, Title: "견적 비교", Start: "2026-12-03", Due: "2026-12-08",
+		Priority: domain.PriorityNormal, ChipIDs: []int64{buy.ID},
+	}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	task.Title, task.Start, task.Due = "금액표 갱신", "", ""
+	task.Status, task.DoneAt, task.HoldReason = domain.StatusDone, "2026-12-04", "회신 대기"
+	task.ChipIDs = []int64{doc.ID, buy.ID}
+	if err := s.UpdateTask(ctx, task, "상태 대기 → 완료", now); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.GetTask(ctx, task.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Title != "금액표 갱신" || got.Start != "" || got.Status != domain.StatusDone || got.DoneAt != "2026-12-04" || got.HoldReason != "회신 대기" {
+		t.Fatalf("고친 업무 = %+v", got)
+	}
+	if len(got.ChipIDs) != 2 || got.ChipIDs[0] != doc.ID {
+		t.Fatalf("칩 = %v", got.ChipIDs)
+	}
+	if len(got.Logs) != 1 || !got.Logs[0].Auto || got.Logs[0].Date != "2026-12-04" {
+		t.Fatalf("자동 기록 = %+v", got.Logs)
+	}
+
+	// 없는 칩을 붙이려는 수정은 통째로 되돌려진다.
+	broken := got
+	broken.Title, broken.ChipIDs = "깨진 수정", []int64{999}
+	if err := s.UpdateTask(ctx, broken, "", now); err == nil {
+		t.Fatal("없는 칩을 받아들였다")
+	}
+	if after, _ := s.GetTask(ctx, task.ID); after.Title != "금액표 갱신" || len(after.ChipIDs) != 2 {
+		t.Fatalf("실패한 수정이 남았다: %+v", after)
+	}
+	if err := s.UpdateTask(ctx, domain.Task{ID: 999, Title: "x", Status: domain.StatusTodo, Priority: 2}, "", now); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("없는 업무 수정 = %v", err)
+	}
+
+	// 칩을 지우면 업무에서 칩만 떨어진다.
+	if err := s.DeleteChip(ctx, doc.ID); err != nil {
+		t.Fatal(err)
+	}
+	if after, _ := s.GetTask(ctx, task.ID); len(after.ChipIDs) != 1 || after.ChipIDs[0] != buy.ID {
+		t.Fatalf("칩 삭제 뒤 = %v", after.ChipIDs)
+	}
+
+	if err := s.DeleteTask(ctx, task.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DeleteTask(ctx, task.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("두 번 지우기 = %v", err)
+	}
+	// 딸린 줄도 함께 지워져야 한다.
+	var left int
+	if err := s.db.QueryRow(`SELECT (SELECT COUNT(*) FROM logs) + (SELECT COUNT(*) FROM task_chips)`).Scan(&left); err != nil || left != 0 {
+		t.Fatalf("딸린 줄이 남았다: %d, %v", left, err)
+	}
+}
+
+func TestChecksAndLogs(t *testing.T) {
+	s, _ := open(t)
+	ctx := context.Background()
+	now := time.Date(2026, 12, 4, 9, 0, 0, 0, time.Local)
+	task, err := s.CreateTask(ctx, domain.TaskInput{Kind: domain.KindTask, Title: "설계서 갱신", Priority: 2}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, text := range []string{"초안", "검토"} {
+		if err := s.AddCheck(ctx, task.ID, text); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.AddLog(ctx, task.ID, "초안 작성", now); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := s.GetTask(ctx, task.ID)
+	if len(got.Checks) != 2 || got.Checks[0].Text != "초안" || got.Checks[1].Done {
+		t.Fatalf("체크리스트 = %+v", got.Checks)
+	}
+	if len(got.Logs) != 1 || got.Logs[0].Auto || got.Logs[0].Date != "2026-12-04" {
+		t.Fatalf("메모 = %+v", got.Logs)
+	}
+
+	if err := s.SetCheckDone(ctx, got.Checks[1].ID, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DeleteCheck(ctx, got.Checks[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DeleteLog(ctx, got.Logs[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	got, _ = s.GetTask(ctx, task.ID)
+	if len(got.Checks) != 1 || !got.Checks[0].Done || len(got.Logs) != 0 {
+		t.Fatalf("고친 뒤 = %+v / %+v", got.Checks, got.Logs)
+	}
+
+	// 없는 대상은 조용히 넘어가지 않는다.
+	if err := s.AddCheck(ctx, 999, "x"); err == nil {
+		t.Fatal("없는 업무에 단계를 달았다")
+	}
+	if err := s.SetCheckDone(ctx, 999, true); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("없는 단계 = %v", err)
+	}
+	if err := s.DeleteLog(ctx, 999); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("없는 메모 = %v", err)
+	}
+}

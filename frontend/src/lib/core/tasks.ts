@@ -1,0 +1,125 @@
+// 업무 목록에서 화면에 보여 줄 것을 골라내는 계산. 화면 틀도 Go 도 모르는 순수 함수다.
+import { addDays, diffDays, md, weekdayName, type ISODate } from "./dates";
+import { isActiveOn } from "./layout";
+
+// 종류 · 상태 값. Go 쪽 internal/domain/task.go 와 같아야 한다 (DB 의 CHECK 제약으로도 고정되어 있다).
+const EVENT = "event";
+const DONE = "done";
+
+export const STATUS_LABEL: Record<string, string> = { todo: "대기", doing: "진행중", hold: "멈춤", done: "완료" };
+
+/** 이 파일의 계산에 필요한 업무의 모양. 화면의 Task 가 그대로 들어온다. */
+export interface TaskLike {
+  id: number;
+  kind: string;
+  title: string;
+  /** 날짜 미정이면 start · due 가 빈 글자 */
+  start: ISODate | "";
+  due: ISODate | "";
+  time: string;
+  status: string;
+  priority: number;
+  doneAt: string;
+  chipIds: number[];
+  checks: { done: boolean }[];
+}
+
+export interface DateRange {
+  start: ISODate | "";
+  due: ISODate | "";
+}
+
+const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
+export const isEvent = (t: TaskLike): boolean => t.kind === EVENT;
+
+/** 끝낸 업무인지. 일정에는 상태가 없으므로 항상 false */
+export const isDone = (t: TaskLike): boolean => !isEvent(t) && t.status === DONE;
+
+/** 우선순위 높은 순, 같으면 마감이 빠른 순 (날짜 미정은 뒤로) */
+export const byPriority = (a: TaskLike, b: TaskLike): number =>
+  a.priority - b.priority || compare(a.due || "9", b.due || "9") || a.id - b.id;
+
+/** chipId 가 null 이면 전부, 아니면 그 칩이 붙은 것만 */
+export const withChip = <T extends TaskLike>(tasks: T[], chipId: number | null): T[] =>
+  chipId === null ? tasks : tasks.filter((t) => t.chipIds.includes(chipId));
+
+/** 달력에 막대로 그릴 것: 날짜가 있고, 완료 숨기기를 켰으면 끝낸 업무는 뺀다. */
+export const calendarItems = <T extends TaskLike>(tasks: T[], hideDone: boolean): T[] =>
+  tasks.filter((t) => t.start !== "" && !(hideDone && isDone(t)));
+
+export interface DaySummary<T> {
+  events: T[];
+  /** 기한이 지난 업무. 오늘을 볼 때만 채운다 */
+  overdue: T[];
+  todo: T[];
+  done: T[];
+}
+
+/** 고른 날짜의 정리: 일정, 기한 지남, 할 일, 완료 */
+export function summarizeDay<T extends TaskLike>(tasks: T[], day: ISODate, today: ISODate, isOff: (d: ISODate) => boolean): DaySummary<T> {
+  const on = (t: T) => isActiveOn(t, day, isOff);
+  const work = tasks.filter((t) => !isEvent(t));
+  return {
+    events: tasks.filter((t) => isEvent(t) && on(t)).sort((a, b) => compare(a.time, b.time) || a.id - b.id),
+    overdue: day === today ? work.filter((t) => !isDone(t) && t.due !== "" && t.due < day).sort(byPriority) : [],
+    todo: work.filter((t) => !isDone(t) && on(t)).sort(byPriority),
+    // 그날 끝낸 일은 기간이 그날에 걸치지 않아도 보여 준다 (날짜 미정이던 업무, 일찍 끝낸 업무).
+    done: work.filter((t) => isDone(t) && (on(t) || t.doneAt === day)),
+  };
+}
+
+/** 날짜 미정: 날짜가 없고 아직 끝내지 않은 업무 */
+export const undatedTasks = <T extends TaskLike>(tasks: T[]): T[] =>
+  tasks.filter((t) => !isEvent(t) && t.start === "" && !isDone(t)).sort(byPriority);
+
+/** 제목으로 찾는다 (대소문자 무시). 찾는 말이 비어 있으면 결과도 비어 있다. */
+export function searchTasks<T extends TaskLike>(tasks: T[], query: string, limit = 7): T[] {
+  const q = query.trim().toLowerCase();
+  return q ? tasks.filter((t) => t.title.toLowerCase().includes(q)).slice(0, limit) : [];
+}
+
+/** 체크리스트 진행: 끝낸 수, 전체 수, 백분율 */
+export function checkProgress(t: TaskLike): { done: number; total: number; percent: number } {
+  const done = t.checks.filter((c) => c.done).length;
+  const total = t.checks.length;
+  return { done, total, percent: total ? Math.round((done / total) * 100) : 0 };
+}
+
+/** 목록 한 줄의 오른쪽에 적는 짧은 글. late 는 기한이 지났다는 뜻이다. */
+export function rowNote(t: TaskLike, today: ISODate): { text: string; late: boolean } {
+  if (isEvent(t)) return { text: t.time, late: false };
+  if (isDone(t)) return { text: "", late: false };
+  if (t.due !== "" && t.due < today) return { text: `${diffDays(t.due, today)}일 지남`, late: true };
+  if (t.start !== "" && t.start !== t.due) return { text: `~${md(t.due)}`, late: false };
+  const { done, total } = checkProgress(t);
+  return { text: total ? `${done}/${total}` : "", late: false };
+}
+
+/** 기간을 짧게 적는다: "12/4 금", "12/3~12/8". 날짜 미정이면 빈 글자 */
+export const periodLabel = (t: DateRange): string =>
+  t.start === "" ? "" : t.start === t.due ? `${md(t.start)} ${weekdayName(t.start)}` : `${md(t.start)}~${md(t.due)}`;
+
+/**
+ * 막대를 끌어 옮겼을 때의 새 기간. 길이는 그대로 두고, 잡은 칸이 놓은 날짜에 오게 한다.
+ * grab 은 잡은 칸이 시작일에서 며칠째인지(0부터)이다. 날짜 미정 업무를 놓으면 그날 하루짜리가 된다.
+ */
+export function movedRange(t: DateRange, grab: number, dropDate: ISODate): DateRange {
+  const start = addDays(dropDate, -grab);
+  return { start, due: addDays(start, t.start === "" ? 0 : diffDays(t.start, t.due)) };
+}
+
+/** 막대의 한쪽 끝을 date 까지 끌었을 때의 새 기간. 반대쪽 끝을 넘어가지 않는다. */
+export function resizedRange(t: DateRange, edge: "start" | "due", date: ISODate): DateRange {
+  return edge === "due" ? { start: t.start, due: date < t.start ? t.start : date } : { start: date > t.due ? t.due : date, due: t.due };
+}
+
+/**
+ * 날짜 칸 하나를 고쳤을 때의 새 기간.
+ * 비우면 날짜 미정이 되고, 반대쪽이 비어 있거나 앞뒤가 뒤집히면 그날 하루짜리가 된다.
+ */
+export function editedRange(t: DateRange, field: "start" | "due", value: ISODate | ""): DateRange {
+  if (value === "") return { start: "", due: "" };
+  const next = { ...t, [field]: value };
+  return next.start === "" || next.due === "" || next.start > next.due ? { start: value, due: value } : next;
+}

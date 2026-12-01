@@ -36,12 +36,11 @@ func (s *Store) GetTask(ctx context.Context, id int64) (domain.Task, error) {
 // CreateTask 는 업무와 칩 연결을 한 트랜잭션으로 저장한다.
 func (s *Store) CreateTask(ctx context.Context, in domain.TaskInput, now time.Time) (domain.Task, error) {
 	var id int64
-	stamp := now.UTC().Format(time.RFC3339)
 	err := s.withTx(ctx, func(tx *sql.Tx) error {
 		res, err := tx.ExecContext(ctx,
 			`INSERT INTO tasks (kind, title, start_date, due_date, time, priority, created_at, updated_at)
 			 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-			in.Kind, in.Title, nullable(in.Start), nullable(in.Due), in.Time, in.Priority, stamp, stamp)
+			in.Kind, in.Title, nullable(in.Start), nullable(in.Due), in.Time, in.Priority, stamp(now), stamp(now))
 		if err != nil {
 			return err
 		}
@@ -60,6 +59,79 @@ func (s *Store) CreateTask(ctx context.Context, in domain.TaskInput, now time.Ti
 		return domain.Task{}, fmt.Errorf("업무 저장: %w", err)
 	}
 	return s.GetTask(ctx, id)
+}
+
+// UpdateTask 는 업무의 값과 칩 연결을 t 대로 고쳐 쓴다. 체크리스트 · 메모는 건드리지 않는다.
+// statusLog 가 있으면 같은 트랜잭션에서 자동 기록으로 남긴다.
+func (s *Store) UpdateTask(ctx context.Context, t domain.Task, statusLog string, now time.Time) error {
+	err := s.withTx(ctx, func(tx *sql.Tx) error {
+		res, err := tx.ExecContext(ctx,
+			`UPDATE tasks SET title = ?, start_date = ?, due_date = ?, time = ?, status = ?, priority = ?,
+			        hold_reason = ?, done_at = ?, updated_at = ?
+			  WHERE id = ?`,
+			t.Title, nullable(t.Start), nullable(t.Due), t.Time, t.Status, t.Priority,
+			t.HoldReason, nullable(t.DoneAt), stamp(now), t.ID)
+		if err != nil {
+			return err
+		}
+		if err := mustAffect(res); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM task_chips WHERE task_id = ?`, t.ID); err != nil {
+			return err
+		}
+		for pos, chipID := range t.ChipIDs {
+			if _, err := tx.ExecContext(ctx,
+				`INSERT INTO task_chips (task_id, chip_id, pos) VALUES (?, ?, ?)`, t.ID, chipID, pos); err != nil {
+				return err
+			}
+		}
+		if statusLog == "" {
+			return nil
+		}
+		_, err = tx.ExecContext(ctx,
+			`INSERT INTO logs (task_id, date, text, auto, created_at) VALUES (?, ?, ?, 1, ?)`,
+			t.ID, now.Format(domain.DateLayout), statusLog, stamp(now))
+		return err
+	})
+	if err != nil {
+		return fmt.Errorf("업무 %d 고치기: %w", t.ID, err)
+	}
+	return nil
+}
+
+// DeleteTask 는 업무와 딸린 칩 연결 · 체크리스트 · 메모를 지운다.
+func (s *Store) DeleteTask(ctx context.Context, id int64) error {
+	return s.execOne(ctx, "업무 지우기", `DELETE FROM tasks WHERE id = ?`, id)
+}
+
+// AddCheck 는 체크리스트 맨 아래에 단계를 더한다.
+func (s *Store) AddCheck(ctx context.Context, taskID int64, text string) error {
+	return s.execOne(ctx, "단계 추가",
+		`INSERT INTO checks (task_id, text, pos) VALUES (?, ?, (SELECT COALESCE(MAX(pos), 0) + 1 FROM checks WHERE task_id = ?))`,
+		taskID, text, taskID)
+}
+
+// SetCheckDone 은 단계를 끝냄 · 안 끝냄으로 바꾼다.
+func (s *Store) SetCheckDone(ctx context.Context, checkID int64, done bool) error {
+	return s.execOne(ctx, "단계 고치기", `UPDATE checks SET done = ? WHERE id = ?`, done, checkID)
+}
+
+// DeleteCheck 는 단계 하나를 지운다.
+func (s *Store) DeleteCheck(ctx context.Context, checkID int64) error {
+	return s.execOne(ctx, "단계 지우기", `DELETE FROM checks WHERE id = ?`, checkID)
+}
+
+// AddLog 는 사용자가 적은 메모를 그 날짜로 남긴다.
+func (s *Store) AddLog(ctx context.Context, taskID int64, text string, now time.Time) error {
+	return s.execOne(ctx, "메모 추가",
+		`INSERT INTO logs (task_id, date, text, auto, created_at) VALUES (?, ?, ?, 0, ?)`,
+		taskID, now.Format(domain.DateLayout), text, stamp(now))
+}
+
+// DeleteLog 는 메모 하나를 지운다.
+func (s *Store) DeleteLog(ctx context.Context, logID int64) error {
+	return s.execOne(ctx, "메모 지우기", `DELETE FROM logs WHERE id = ?`, logID)
 }
 
 // queryTasks 는 업무와 딸린 것들을 읽는다. only 가 0 이면 전부, 아니면 그 업무만.

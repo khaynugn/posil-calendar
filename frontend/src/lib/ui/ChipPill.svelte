@@ -4,12 +4,14 @@
   interface Props {
     /** 색상 각도. 없으면 회색 */
     hue?: number;
+    /** 노란 칩 (우선순위 「보통」). 노랑은 같은 밝기에서 탁해 보여서 따로 맞춘 색을 쓴다 */
+    yellow?: boolean;
     children: Snippet;
   }
-  let { hue, children }: Props = $props();
+  let { hue, yellow = false, children }: Props = $props();
 </script>
 
-<span class="chip" class:hue-soft={hue !== undefined} class:plain={hue === undefined} style:--h={hue}>
+<span class="chip" class:hue-soft={hue !== undefined && !yellow} class:yellow class:plain={hue === undefined && !yellow} style:--h={hue}>
   {@render children()}
 </span>
 
@@ -29,5 +31,9 @@
   .plain {
     background: var(--fill);
     color: var(--tx-2);
+  }
+  .yellow {
+    background: var(--yellow-soft);
+    color: var(--yellow-tx);
   }
 </style>

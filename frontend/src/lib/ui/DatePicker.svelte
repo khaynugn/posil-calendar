@@ -1,0 +1,157 @@
+<!--
+  버튼 바로 아래에 뜨는 작은 달력. 날짜 하나를 고른다.
+  부모는 position: relative 인 자리에 이 부품을 넣는다.
+-->
+<script lang="ts">
+  import { addDays, addMonths, monthStart, monthWeeks, toDate, weekday, weekdayOrder, WEEKDAYS, type ISODate, type WeekFirst } from "$lib/core/dates";
+  import { holidayName } from "$lib/core/holidays";
+  import ChipPill from "./ChipPill.svelte";
+  import IconButton from "./IconButton.svelte";
+
+  interface Props {
+    /** 지금 골라져 있는 날짜. 없으면 빈 글자 */
+    value: ISODate | "";
+    today: ISODate;
+    weekFirst: WeekFirst;
+    /** 날짜를 골랐을 때. 「지우기」를 누르면 빈 글자가 온다 */
+    onpick: (date: ISODate | "") => void;
+  }
+  let { value, today, weekFirst, onpick }: Props = $props();
+
+  // 처음에는 골라 둔 날짜(없으면 오늘)가 든 달을 보여 준다. 그 뒤로는 화살표로만 바뀐다.
+  // svelte-ignore state_referenced_locally
+  let month = $state(monthStart(value || today));
+
+  const shown = $derived(toDate(month));
+  const days = $derived(monthWeeks(month, weekFirst).flatMap((ws) => Array.from({ length: 7 }, (_, i) => addDays(ws, i))));
+</script>
+
+<div class="picker" role="dialog" aria-label="기한 고르기">
+  <div class="head">
+    <b>{shown.getFullYear()}년 {shown.getMonth() + 1}월</b>
+    <IconButton icon="chevronLeft" title="이전 달" size={32} iconSize={15} onclick={() => (month = addMonths(month, -1))} />
+    <IconButton icon="chevronRight" title="다음 달" size={32} iconSize={15} onclick={() => (month = addMonths(month, 1))} />
+  </div>
+
+  <div class="grid">
+    {#each weekdayOrder(weekFirst) as day (day)}
+      <span class:sat={day === 6} class:sun={day === 0}>{WEEKDAYS[day]}</span>
+    {/each}
+    {#each days as d (d)}
+      {@const holiday = holidayName(d)}
+      <button
+        type="button"
+        class:out={d.slice(0, 7) !== month.slice(0, 7)}
+        class:sat={weekday(d) === 6}
+        class:sun={weekday(d) === 0 || holiday !== ""}
+        class:today={d === today}
+        class:selected={d === value}
+        title={holiday || undefined}
+        onclick={() => onpick(d)}
+      >
+        {toDate(d).getDate()}
+      </button>
+    {/each}
+  </div>
+
+  <div class="foot">
+    <button type="button" onclick={() => onpick(today)}><ChipPill hue={285}>오늘</ChipPill></button>
+    <button type="button" onclick={() => onpick(addDays(today, 1))}><ChipPill hue={285}>내일</ChipPill></button>
+    {#if value}<button type="button" class="clear" onclick={() => onpick("")}><ChipPill>지우기</ChipPill></button>{/if}
+  </div>
+</div>
+
+<style>
+  .picker {
+    position: absolute;
+    top: calc(100% + 12px);
+    left: 50%;
+    z-index: 8;
+    width: 300px;
+    padding: 14px 14px 12px;
+    border-radius: 20px;
+    background: var(--surface);
+    box-shadow:
+      0 0 0 1px rgb(0 0 0 / 0.06),
+      0 18px 44px rgb(16 24 40 / 0.18);
+    transform: translateX(-50%);
+    animation: drop 0.24s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+    color: var(--tx);
+    cursor: default;
+  }
+  @keyframes drop {
+    from {
+      opacity: 0;
+      transform: translateX(-50%) translateY(-8px) scale(0.96);
+    }
+  }
+  .head {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    margin-bottom: 6px;
+  }
+  .head b {
+    flex: 1;
+    padding-left: 8px;
+    font-size: 15px;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    row-gap: 2px;
+    justify-items: center;
+  }
+  .grid span {
+    height: 28px;
+    font-size: 12px;
+    line-height: 28px;
+    color: var(--tx-3);
+  }
+  .grid button {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    font-size: 13.5px;
+  }
+  .grid button:hover {
+    background: var(--fill);
+  }
+  .grid .sat {
+    color: var(--sat);
+  }
+  .grid .sun {
+    color: var(--sun);
+  }
+  .grid .out {
+    opacity: 0.35;
+  }
+  .grid .today {
+    box-shadow: inset 0 0 0 1.5px var(--ac);
+    font-weight: 700;
+  }
+  .grid .selected,
+  .grid .selected:hover {
+    background: var(--ring);
+    color: #fff;
+    font-weight: 700;
+    box-shadow: 0 4px 12px oklch(0.6 0.16 285 / 0.3);
+  }
+  .foot {
+    display: flex;
+    gap: 6px;
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+  }
+  .foot .clear {
+    margin-left: auto;
+  }
+  .foot :global(.chip) {
+    height: 28px;
+    padding: 0 12px;
+  }
+  .foot button:hover :global(.chip) {
+    filter: brightness(0.96);
+  }
+</style>

@@ -1,6 +1,6 @@
 <!--
   빠른 입력 창: 다른 프로그램을 쓰는 중에 전역 단축키로 뜨는 작은 창.
-  창 자체는 투명하고, 그 안에 살짝 비치는 흰 카드를 그린다.
+  창 자체는 투명하고, 그 안에 살짝 비치는 흰 카드를 그린다. 기한 달력 같은 팝업은 카드 아래의 투명한 자리에 뜬다.
 -->
 <script lang="ts">
   import { onMount } from "svelte";
@@ -8,6 +8,7 @@
   import { EVENTS, onEvent } from "$lib/api/events";
   import { data } from "$lib/state/data.svelte";
   import { toast } from "$lib/state/toast.svelte";
+  import Toast from "$lib/ui/Toast.svelte";
   import QuickAdd from "$features/quickadd/QuickAdd.svelte";
 
   let quickAdd: ReturnType<typeof QuickAdd> | undefined = $state();
@@ -16,7 +17,7 @@
 
   onMount(() => {
     data.start();
-    // 창은 숨겼다 다시 보여 주는 방식이라, 나타날 때마다 지난 글을 지우고 커서를 둔다.
+    // 창은 숨겼다 다시 보여 주는 방식이라, 나타날 때마다 지난 글과 고른 값을 지우고 커서를 둔다.
     return onEvent(EVENTS.quickShown, () => {
       quickAdd?.reset();
       quickAdd?.focus();
@@ -24,18 +25,25 @@
   });
 
   function onkeydown(e: KeyboardEvent) {
-    if (e.key === "Escape") hide();
+    // 팝업이 열려 있을 때의 Esc 는 입력 칸이 먼저 받아 팝업만 닫는다.
+    if (e.key === "Escape" && !e.defaultPrevented) hide();
+  }
+
+  /** 카드와 팝업 바깥(투명한 부분)을 누르면 닫는다. */
+  function onclick(e: MouseEvent) {
+    if (e.target === e.currentTarget) hide();
   }
 </script>
 
 <svelte:window {onkeydown} />
 
-<!-- 카드 바깥(투명한 부분)을 누르면 닫는다 -->
-<div class="backdrop" role="presentation" onclick={hide}>
-  <div class="card" role="presentation" onclick={(e) => e.stopPropagation()}>
+<div class="backdrop" role="presentation" {onclick}>
+  <div class="card">
     <QuickAdd bind:this={quickAdd} variant="window" onadded={hide} />
   </div>
 </div>
+<!-- 저장에 실패하면 창이 닫히지 않고 여기에 이유가 뜬다 -->
+<Toast />
 
 <style>
   :global(html),

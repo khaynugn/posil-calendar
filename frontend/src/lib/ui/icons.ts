@@ -1,13 +1,24 @@
 // 선으로 그린 아이콘의 경로 (24x24 기준). 아이콘을 추가할 때는 여기에만 넣는다.
 export const ICON_PATHS = {
   check: "M5 12l5 5 9-10",
+  checkCircle: "M12 3a9 9 0 100 18 9 9 0 000-18zM8 12l3 3 5-6",
   pause: "M9 6v12M15 6v12",
   play: "M9 7l8.5 5L9 17z",
   plus: "M12 5v14M5 12h14",
+  x: "M6 6l12 12M18 6L6 18",
   chevronLeft: "M15 6l-6 6 6 6",
   chevronRight: "M9 6l6 6-6 6",
   calendar: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",
+  clock: "M12 4a8 8 0 100 16 8 8 0 000-16zM12 8v4l3 2",
   flag: "M5 21V4M5 4h11l-2 4 2 4H5",
+  tag: "M4 4h7l9 9-7 7-9-9zM8 8h.01",
+  search: "M11 4a7 7 0 100 14 7 7 0 000-14zM20 20l-4-4",
+  trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",
+  bolt: "M13 3L5 13h6l-1 8 8-10h-6z",
+  eye: "M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 9a3 3 0 100 6 3 3 0 000-6z",
+  eyeOff: "M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM4 4l16 16",
+  minimise: "M6 12h12",
+  maximise: "M6 6h12v12H6z",
 } as const;
 
 export type IconName = keyof typeof ICON_PATHS;

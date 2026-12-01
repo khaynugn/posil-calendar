@@ -1,14 +1,24 @@
+<!--
+  달력 막대의 한 덩어리. 누르면 상세가 열리고, 끌면 날짜가 옮겨지고, 양 끝을 끌면 기간이 바뀐다.
+  상태 동그라미를 누르면 다음 상태로 넘어간다.
+-->
 <script lang="ts">
   import { Kind, Priority, Status, type Task } from "$lib/api";
+  import { addDays, diffDays, type ISODate } from "$lib/core/dates";
+  import { actions } from "$lib/state/actions";
   import { data } from "$lib/state/data.svelte";
+  import { drag } from "$lib/state/drag.svelte";
+  import { ui } from "$lib/state/ui.svelte";
   import Icon from "$lib/ui/Icon.svelte";
-  import StatusIcon from "$lib/ui/StatusIcon.svelte";
+  import StatusButton from "$lib/ui/StatusButton.svelte";
   import type { Piece } from "./weekModel";
 
   interface Props {
     piece: Piece<Task>;
+    /** 이 막대가 놓인 주의 첫날 */
+    ws: ISODate;
   }
-  let { piece }: Props = $props();
+  let { piece, ws }: Props = $props();
 
   const task = $derived(piece.item);
   const isEvent = $derived(task.kind === Kind.KindEvent);
@@ -16,6 +26,28 @@
   const multiDay = $derived(task.start !== task.due);
   const hue = $derived(data.hueOf(task));
   const showFlag = $derived(piece.lead && !isEvent && !isDone && task.priority === Priority.PriorityHigh);
+
+  function open() {
+    ui.openTask(task.id);
+  }
+
+  function ondragstart(e: DragEvent) {
+    // 끝을 잡고 기간을 조절하는 중이면 옮기기는 시작하지 않는다.
+    if (drag.resizing || !e.dataTransfer || !(e.currentTarget instanceof HTMLElement)) return e.preventDefault();
+    // 막대의 어느 칸을 잡았는지 기억해 두었다가, 놓은 날짜에 그 칸이 오도록 옮긴다.
+    const box = e.currentTarget.getBoundingClientRect();
+    const cell = Math.max(0, Math.min(piece.len - 1, Math.floor((e.clientX - box.left) / (box.width / piece.len))));
+    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData("text/plain", String(task.id));
+    drag.startMove(task, diffDays(task.start, addDays(ws, piece.col + cell)));
+  }
+
+  function startResize(e: PointerEvent, edge: "start" | "due") {
+    if (e.button !== 0) return; // 왼쪽 단추로 누른 것만
+    e.preventDefault();
+    e.stopPropagation();
+    drag.resizing = { id: task.id, edge, start: task.start, due: task.due };
+  }
 </script>
 
 <div
@@ -25,18 +57,29 @@
   class:event={isEvent}
   class:outlined={isEvent && multiDay}
   class:done={isDone}
+  class:selected={ui.taskId === task.id}
   class:flat-left={piece.flatLeft}
   class:flat-right={piece.flatRight}
   style:grid-column="{piece.col + 1} / span {piece.len}"
   style:grid-row={piece.lane + 1}
   style:--h={hue}
   title={task.title}
+  role="button"
+  tabindex="0"
+  draggable="true"
+  onclick={open}
+  onkeydown={(e) => e.key === "Enter" && e.target === e.currentTarget && open()}
+  {ondragstart}
+  ondragend={() => drag.endMove()}
 >
+  <!-- 끝을 잡는 손잡이는 마우스 전용이다. 키보드로는 상세의 날짜 칸에서 기간을 바꾼다 -->
   {#if piece.startsHere}
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <i class="grip left" onpointerdown={(e) => startResize(e, "start")}></i>
     {#if isEvent}
       {#if !multiDay}<i class="dot" class:hue-dot={hue !== undefined}></i>{/if}
     {:else}
-      <StatusIcon status={task.status} size={15} />
+      <StatusButton status={task.status} size={15} onclick={() => actions.cycleStatus(task)} />
     {/if}
   {/if}
   <span class="title">
@@ -44,7 +87,11 @@
       {#if isEvent && task.time && piece.startsHere}<span class="time">{task.time}</span>{/if}{task.title}
     {/if}
   </span>
-  {#if showFlag}<span class="flag"><Icon name="flag" size={13} /></span>{/if}
+  {#if showFlag}<span class="flag" title="우선순위 높음"><Icon name="flag" size={13} /></span>{/if}
+  {#if piece.endsHere}
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <i class="grip right" onpointerdown={(e) => startResize(e, "due")}></i>
+  {/if}
 </div>
 
 <style>
@@ -52,28 +99,44 @@
     position: relative;
     display: flex;
     align-items: center;
-    gap: 7px;
+    gap: 4px;
     min-width: 0;
     margin: 0 5px;
-    padding: 0 10px 0 6px;
+    padding: 0 10px 0 2px;
     border-radius: var(--r-sm);
     font-size: 13px;
     font-weight: 500;
     line-height: var(--bar-h);
     white-space: nowrap;
     overflow: hidden;
+    cursor: grab;
     /* 대기 상태의 빈 동그라미는 막대 글자색을 따라간다 */
     --todo-ring: color-mix(in oklch, currentColor 50%, transparent);
+  }
+  .bar:hover {
+    filter: brightness(0.965);
+  }
+  .bar:focus-visible {
+    outline: 2px solid var(--ac);
+    outline-offset: 1px;
   }
   .plain {
     background: oklch(0.945 0.006 285);
     color: #414856;
+  }
+  .selected {
+    box-shadow: 0 0 0 2px var(--ac);
   }
   .title {
     flex: 1;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  /* 상태 동그라미가 없는 덩어리(이어지는 조각)는 글자가 가장자리에 붙지 않게 띄운다 */
+  .title:first-child,
+  .grip + .title {
+    padding-left: 8px;
   }
   .time {
     margin-right: 6px;
@@ -88,14 +151,36 @@
     flex: none;
     width: 10px;
     height: 10px;
+    margin: 0 3px 0 7px;
     border-radius: 50%;
-    background: #c3c8d1;
+  }
+  /* 칩이 없으면 회색 점. 칩이 있으면 전역 .hue-dot 이 칩 색을 칠한다 */
+  .dot:not(.hue-dot) {
+    background: var(--dot-plain);
+  }
+
+  /* 양 끝의 손잡이: 좌우로 끌어 기간을 조절한다 */
+  .grip {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    z-index: 1;
+    width: 9px;
+    cursor: ew-resize;
+  }
+  .grip.left {
+    left: 0;
+  }
+  .grip.right {
+    right: 0;
+  }
+  .grip:hover {
+    background: rgb(0 0 0 / 0.14);
   }
 
   /* 주를 넘어 바로 이어지는 쪽은 모서리를 붙인다 */
   .flat-left {
     margin-left: 0;
-    padding-left: 12px;
     border-top-left-radius: 0;
     border-bottom-left-radius: 0;
   }
@@ -109,14 +194,20 @@
   .event {
     background: none;
     color: var(--tx);
-    padding-left: 9px;
+  }
+  .event:hover {
+    background: var(--fill);
+    filter: none;
   }
   .outlined {
     box-shadow: inset 0 0 0 1.5px oklch(0.87 0.07 var(--h, 285));
-    padding-left: 11px;
   }
   .outlined.plain {
     box-shadow: inset 0 0 0 1.5px var(--fill-strong);
+  }
+  .outlined.selected,
+  .event.selected {
+    box-shadow: 0 0 0 2px var(--ac);
   }
 
   .done {

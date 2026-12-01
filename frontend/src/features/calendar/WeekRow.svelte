@@ -1,8 +1,12 @@
+<!-- 달력의 한 주: 날짜 칸 7개와 그 위에 얹는 막대들 -->
 <script lang="ts">
   import type { Task } from "$lib/api";
   import { md, toDate, weekday, type ISODate } from "$lib/core/dates";
   import { holidayName } from "$lib/core/holidays";
+  import { actions } from "$lib/state/actions";
   import { data } from "$lib/state/data.svelte";
+  import { drag } from "$lib/state/drag.svelte";
+  import { ui } from "$lib/state/ui.svelte";
   import TaskBar from "./TaskBar.svelte";
   import type { WeekModel } from "./weekModel";
 
@@ -17,23 +21,32 @@
   const inMonth = (d: ISODate) => d.slice(0, 7) === month.slice(0, 7);
   // 달이 바뀌는 날은 "1/1" 처럼 달까지 적는다.
   const dayLabel = (d: ISODate) => (d.endsWith("-01") ? md(d) : String(toDate(d).getDate()));
+  /** 끌고 있는 업무를 지금 놓으면 이 날짜에 걸치는지 */
+  const isDropTarget = (d: ISODate) => drag.target !== null && d >= drag.target.start && d <= drag.target.due;
 </script>
 
-<div class="week">
+<!-- data-ws 는 MonthGrid 가 "이 좌표가 어느 날짜인지" 계산할 때 읽는다 -->
+<div class="week" data-ws={week.ws}>
   <div class="days">
     {#each week.days as day (day.date)}
       {@const holiday = holidayName(day.date)}
-      <div
+      <button
+        type="button"
         class="day"
         class:out={!inMonth(day.date)}
         class:today={day.date === today}
+        class:selected={day.date === ui.day}
+        class:drop={isDropTarget(day.date)}
         class:sat={weekday(day.date) === 6}
         class:sun={weekday(day.date) === 0 || holiday !== ""}
+        aria-pressed={day.date === ui.day}
+        onclick={() => ui.toggleDay(day.date)}
+        ondblclick={() => actions.createAt(day.date)}
       >
         <span class="num">{dayLabel(day.date)}</span>
         {#if holiday}<span class="holiday">{holiday}</span>{/if}
         {#if day.hidden}<span class="more">+{day.hidden}</span>{/if}
-      </div>
+      </button>
     {/each}
   </div>
 
@@ -51,7 +64,7 @@
       ></i>
     {/each}
     {#each week.pieces as piece (`${piece.item.id}:${piece.col}`)}
-      <TaskBar {piece} />
+      <TaskBar {piece} ws={week.ws} />
     {/each}
   </div>
 </div>
@@ -70,11 +83,28 @@
   }
   .day {
     position: relative;
+    /* 버튼은 내용을 가운데에 두므로, 날짜 숫자가 칸의 왼쪽 위에 오게 한다 */
+    display: flex;
+    align-items: flex-start;
+    gap: 3px;
     padding: 8px 10px;
     border-right: 1px solid var(--line-soft);
+    cursor: pointer;
+  }
+  .day > .holiday {
+    line-height: 26px;
   }
   .day:last-child {
     border-right: 0;
+  }
+  .day:hover {
+    background: var(--hover);
+  }
+  .day.selected {
+    background: var(--ac-soft);
+  }
+  .day.drop {
+    background: var(--ac-drop);
   }
   .num {
     display: inline-grid;
@@ -98,6 +128,10 @@
   .out .holiday {
     opacity: 0.4;
   }
+  .selected .num {
+    color: var(--ac);
+    font-weight: 700;
+  }
   .today .num {
     background: var(--ac);
     color: #fff;
@@ -105,7 +139,6 @@
     opacity: 1;
   }
   .holiday {
-    margin-left: 3px;
     font-size: 12px;
   }
   .more {
@@ -116,6 +149,7 @@
     color: var(--tx-3);
   }
 
+  /* 막대 층은 날짜 칸을 덮고 있다. 막대가 없는 빈 자리를 누르면 아래 날짜 칸이 눌리게 한다 */
   .bars {
     position: absolute;
     left: 0;
@@ -125,9 +159,14 @@
     grid-template-columns: repeat(7, minmax(0, 1fr));
     grid-auto-rows: var(--bar-h);
     row-gap: var(--bar-gap);
+    pointer-events: none;
+  }
+  .bars > :global(*) {
+    pointer-events: auto;
   }
   /* 쉬는 날을 건너뛴 자리를 잇는 가는 선 */
-  .connector {
+  .bars > .connector {
+    pointer-events: none;
     align-self: center;
     height: 3px;
     margin: 0 5px;

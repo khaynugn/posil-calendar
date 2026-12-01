@@ -1,0 +1,134 @@
+import { describe, expect, it } from "vitest";
+import { isOffDay } from "./holidays";
+import {
+  calendarItems,
+  checkProgress,
+  editedRange,
+  movedRange,
+  periodLabel,
+  resizedRange,
+  rowNote,
+  searchTasks,
+  summarizeDay,
+  undatedTasks,
+  withChip,
+  type TaskLike,
+} from "./tasks";
+
+const T = "2026-12-04"; // 금요일
+
+let seq = 0;
+const task = (title: string, start: string, due: string, over: Partial<TaskLike> = {}): TaskLike => ({
+  id: ++seq,
+  kind: "task",
+  title,
+  start,
+  due,
+  time: "",
+  status: "todo",
+  priority: 2,
+  doneAt: "",
+  chipIds: [],
+  checks: [],
+  ...over,
+});
+const titles = (list: TaskLike[]) => list.map((t) => t.title);
+
+describe("그날 정리", () => {
+  const tasks = [
+    task("주간 회의", T, T, { kind: "event", time: "14:00" }),
+    task("팀 점심", T, T, { kind: "event", time: "12:00" }),
+    task("가이드 보완", "2026-12-02", T, { priority: 1 }),
+    task("설계서 갱신", "2026-12-03", "2026-12-09"),
+    task("결과 회수", "2026-11-27", "2026-12-01", { status: "hold" }),
+    task("기안 상신", T, T, { status: "done", doneAt: T }),
+    task("랙 위치 협의", "", "", { status: "done", doneAt: T }),
+    task("다음 주 업무", "2026-12-07", "2026-12-08"),
+    task("날짜 미정 업무", "", ""),
+  ];
+
+  it("일정 · 기한 지남 · 할 일 · 완료로 나눈다", () => {
+    const day = summarizeDay(tasks, T, T, isOffDay);
+    expect(titles(day.events)).toEqual(["팀 점심", "주간 회의"]);
+    expect(titles(day.overdue)).toEqual(["결과 회수"]);
+    expect(titles(day.todo)).toEqual(["가이드 보완", "설계서 갱신"]);
+    // 날짜 미정이던 업무도 그날 끝냈으면 완료에 나온다.
+    expect(titles(day.done)).toEqual(["기안 상신", "랙 위치 협의"]);
+  });
+  it("기한 지남은 오늘을 볼 때만 나온다", () => {
+    expect(summarizeDay(tasks, "2026-12-03", T, isOffDay).overdue).toEqual([]);
+  });
+  it("막대에서 비운 쉬는 날에는 그 업무가 없는 것으로 본다", () => {
+    expect(titles(summarizeDay(tasks, "2026-12-05", T, isOffDay).todo)).toEqual([]);
+    expect(titles(summarizeDay(tasks, "2026-12-05", T, () => false).todo)).toEqual(["설계서 갱신"]);
+  });
+  it("날짜 미정은 끝내지 않은 업무만, 우선순위 순으로", () => {
+    const more = [...tasks, task("급한 확인", "", "", { priority: 1 })];
+    expect(titles(undatedTasks(more))).toEqual(["급한 확인", "날짜 미정 업무"]);
+  });
+});
+
+describe("걸러 보기 · 검색", () => {
+  const tasks = [
+    task("견적 비교", T, T, { chipIds: [4] }),
+    task("VM 테스트", T, T, { chipIds: [3], status: "done", doneAt: T }),
+    task("연차", T, T, { kind: "event", status: "done" }),
+    task("랙 위치 협의", "", "", { chipIds: [4] }),
+  ];
+
+  it("달력에는 날짜 있는 것만, 완료 숨기기는 끝낸 업무만 뺀다", () => {
+    expect(titles(calendarItems(tasks, false))).toEqual(["견적 비교", "VM 테스트", "연차"]);
+    // 일정에는 상태가 없으므로 완료 숨기기에 걸리지 않는다.
+    expect(titles(calendarItems(tasks, true))).toEqual(["견적 비교", "연차"]);
+  });
+  it("칩으로 거른다", () => {
+    expect(titles(withChip(tasks, 4))).toEqual(["견적 비교", "랙 위치 협의"]);
+    expect(withChip(tasks, null)).toHaveLength(4);
+  });
+  it("제목으로 찾고 개수를 제한한다", () => {
+    expect(titles(searchTasks(tasks, " vm "))).toEqual(["VM 테스트"]);
+    expect(searchTasks(tasks, "  ")).toEqual([]);
+    expect(searchTasks(tasks, "", 1)).toEqual([]);
+    expect(searchTasks([...tasks, ...tasks, ...tasks], "견적", 2)).toHaveLength(2);
+  });
+});
+
+describe("한 줄 표시", () => {
+  it("상황에 맞는 짧은 글을 고른다", () => {
+    expect(rowNote(task("회의", T, T, { kind: "event", time: "10:00" }), T)).toEqual({ text: "10:00", late: false });
+    expect(rowNote(task("늦은 일", "2026-12-01", "2026-12-02"), T)).toEqual({ text: "2일 지남", late: true });
+    expect(rowNote(task("끝낸 일", "2026-12-01", "2026-12-02", { status: "done" }), T)).toEqual({ text: "", late: false });
+    expect(rowNote(task("긴 일", T, "2026-12-09"), T)).toEqual({ text: "~12/9", late: false });
+    expect(rowNote(task("단계 있는 일", T, T, { checks: [{ done: true }, { done: false }] }), T)).toEqual({ text: "1/2", late: false });
+    expect(rowNote(task("그냥 일", T, T), T).text).toBe("");
+  });
+  it("기간과 진행률을 적는다", () => {
+    expect(periodLabel({ start: T, due: T })).toBe("12/4 금");
+    expect(periodLabel({ start: T, due: "2026-12-09" })).toBe("12/4~12/9");
+    expect(periodLabel({ start: "", due: "" })).toBe("");
+    expect(checkProgress(task("a", T, T, { checks: [{ done: true }, { done: true }, { done: false }] }))).toEqual({ done: 2, total: 3, percent: 67 });
+    expect(checkProgress(task("b", T, T)).percent).toBe(0);
+  });
+});
+
+describe("기간 바꾸기", () => {
+  const range = { start: "2026-12-03", due: "2026-12-08" };
+
+  it("끌어 옮기면 길이는 그대로, 잡은 칸이 놓은 날짜에 온다", () => {
+    expect(movedRange(range, 0, "2026-12-10")).toEqual({ start: "2026-12-10", due: "2026-12-15" });
+    expect(movedRange(range, 2, "2026-12-10")).toEqual({ start: "2026-12-08", due: "2026-12-13" });
+    expect(movedRange({ start: "", due: "" }, 0, T)).toEqual({ start: T, due: T });
+  });
+  it("끝을 끌어도 반대쪽 끝을 넘지 못한다", () => {
+    expect(resizedRange(range, "due", "2026-12-11")).toEqual({ start: "2026-12-03", due: "2026-12-11" });
+    expect(resizedRange(range, "due", "2026-12-01")).toEqual({ start: "2026-12-03", due: "2026-12-03" });
+    expect(resizedRange(range, "start", "2026-12-20")).toEqual({ start: "2026-12-08", due: "2026-12-08" });
+  });
+  it("날짜 칸을 고친다", () => {
+    expect(editedRange(range, "due", "2026-12-10")).toEqual({ start: "2026-12-03", due: "2026-12-10" });
+    expect(editedRange(range, "start", "")).toEqual({ start: "", due: "" });
+    // 앞뒤가 뒤집히거나 반대쪽이 비어 있으면 그날 하루짜리가 된다.
+    expect(editedRange(range, "start", "2026-12-20")).toEqual({ start: "2026-12-20", due: "2026-12-20" });
+    expect(editedRange({ start: "", due: "" }, "due", T)).toEqual({ start: T, due: T });
+  });
+});

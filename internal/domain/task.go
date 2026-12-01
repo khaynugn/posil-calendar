@@ -128,12 +128,7 @@ func (in TaskInput) Validate() error {
 	if in.Kind == KindEvent && in.Start == "" {
 		return errors.New("일정에는 날짜가 필요합니다")
 	}
-	if in.Time != "" {
-		if _, err := time.Parse("15:04", in.Time); err != nil {
-			return fmt.Errorf("시각 형식이 잘못되었습니다: %q", in.Time)
-		}
-	}
-	return nil
+	return validateTime(in.Time)
 }
 
 func (k Kind) Valid() bool { return k == KindTask || k == KindEvent }
@@ -166,4 +161,111 @@ func ValidateRange(start, due string) error {
 		return fmt.Errorf("시작일이 마감일보다 늦습니다: %s ~ %s", start, due)
 	}
 	return nil
+}
+
+// Label 은 상태를 화면 · 기록에 적을 때의 이름이다.
+func (s Status) Label() string {
+	switch s {
+	case StatusTodo:
+		return "대기"
+	case StatusDoing:
+		return "진행중"
+	case StatusHold:
+		return "멈춤"
+	case StatusDone:
+		return "완료"
+	}
+	return string(s)
+}
+
+// TaskPatch 는 업무의 일부만 고칠 때 화면이 보내는 값이다. nil 인 항목은 그대로 둔다.
+// 날짜를 바꿀 때는 Start · Due 를 함께 보낸다 (둘 다 빈 글자면 날짜 미정).
+type TaskPatch struct {
+	Title      *string   `json:"title"`
+	Start      *string   `json:"start"`
+	Due        *string   `json:"due"`
+	Time       *string   `json:"time"`
+	Status     *Status   `json:"status"`
+	Priority   *Priority `json:"priority"`
+	HoldReason *string   `json:"holdReason"`
+	ChipIDs    []int64   `json:"chipIds"` // nil 이면 그대로, 빈 목록이면 모두 뗀다
+}
+
+// Apply 는 고친 사본을 돌려준다. 업무의 규칙(제목 · 기간 · 상태와 완료일)은 여기서만 판단한다.
+// today 는 상태가 완료로 바뀔 때 완료일로 적는 날짜다.
+// statusLog 는 상태가 바뀌었을 때 남길 기록 글이고, 바뀌지 않았으면 빈 글자다.
+func (t Task) Apply(p TaskPatch, today string) (next Task, statusLog string, err error) {
+	if p.Title != nil {
+		if t.Title = strings.TrimSpace(*p.Title); t.Title == "" {
+			return Task{}, "", errors.New("제목이 비어 있습니다")
+		}
+	}
+	if p.Start != nil {
+		t.Start = *p.Start
+	}
+	if p.Due != nil {
+		t.Due = *p.Due
+	}
+	if err := ValidateRange(t.Start, t.Due); err != nil {
+		return Task{}, "", err
+	}
+	if t.Kind == KindEvent && t.Start == "" {
+		return Task{}, "", errors.New("일정에는 날짜가 필요합니다")
+	}
+	if p.Time != nil {
+		if err := validateTime(*p.Time); err != nil {
+			return Task{}, "", err
+		}
+		t.Time = *p.Time
+	}
+	if p.Priority != nil {
+		if !p.Priority.Valid() {
+			return Task{}, "", fmt.Errorf("알 수 없는 우선순위: %d", *p.Priority)
+		}
+		t.Priority = *p.Priority
+	}
+	if p.HoldReason != nil {
+		t.HoldReason = strings.TrimSpace(*p.HoldReason)
+	}
+	if p.ChipIDs != nil {
+		t.ChipIDs = uniqueIDs(p.ChipIDs)
+	}
+	if p.Status != nil && *p.Status != t.Status {
+		if t.Kind == KindEvent {
+			return Task{}, "", errors.New("일정에는 상태가 없습니다")
+		}
+		if !p.Status.Valid() {
+			return Task{}, "", fmt.Errorf("알 수 없는 상태: %q", *p.Status)
+		}
+		statusLog = "상태 " + t.Status.Label() + " → " + p.Status.Label()
+		t.Status = *p.Status
+		t.DoneAt = ""
+		if t.Status == StatusDone {
+			t.DoneAt = today
+		}
+	}
+	return t, statusLog, nil
+}
+
+func validateTime(s string) error {
+	if s == "" {
+		return nil
+	}
+	if _, err := time.Parse("15:04", s); err != nil {
+		return fmt.Errorf("시각 형식이 잘못되었습니다: %q", s)
+	}
+	return nil
+}
+
+// uniqueIDs 는 순서를 지키면서 겹치는 번호를 뺀다.
+func uniqueIDs(ids []int64) []int64 {
+	out := make([]int64, 0, len(ids))
+	seen := make(map[int64]bool, len(ids))
+	for _, id := range ids {
+		if !seen[id] {
+			seen[id] = true
+			out = append(out, id)
+		}
+	}
+	return out
 }

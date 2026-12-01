@@ -39,3 +39,13 @@ func (s *ChipService) Ensure(ctx context.Context, name string, hue int) (domain.
 	}
 	return chip, nil
 }
+
+// Delete 는 칩을 지운다. 그 칩을 달고 있던 업무에서도 칩이 떨어지므로 업무 목록도 다시 읽게 알린다.
+func (s *ChipService) Delete(ctx context.Context, id int64) error {
+	if err := s.store.DeleteChip(ctx, id); err != nil {
+		return err
+	}
+	s.notify.Emit(EventChipsChanged)
+	s.notify.Emit(EventTasksChanged)
+	return nil
+}

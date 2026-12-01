@@ -32,7 +32,7 @@
     color: #fff;
   }
   .todo {
-    box-shadow: inset 0 0 0 1.8px var(--todo-ring, #c3c8d1);
+    box-shadow: inset 0 0 0 1.8px var(--todo-ring, var(--dot-plain));
   }
   .doing {
     background: var(--blue);

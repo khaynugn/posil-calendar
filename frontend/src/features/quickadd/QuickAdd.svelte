@@ -1,104 +1,215 @@
 <!--
   할 일 추가 입력 칸. 달력 머리 줄과 빠른 입력 창이 함께 쓴다.
   한 줄에 적은 글을 풀어(기한 · 우선순위 · 칩) 아래에 미리 보여 주고, Enter 로 저장한다.
+  오른쪽 버튼으로 기한 · 우선순위 · 업무/일정을 바로 고를 수도 있다. 글에 적은 값이 버튼으로 고른 값보다 먼저다.
 -->
 <script lang="ts">
-  import { api, Kind, Priority } from "$lib/api";
-  import { chipKey } from "$lib/core/chips";
-  import { diffDays, mdw } from "$lib/core/dates";
+  import { Kind, Priority, type Task } from "$lib/api";
+  import { diffDays, md, mdw, weekdayName, type ISODate } from "$lib/core/dates";
   import { parseQuick } from "$lib/core/parseQuick";
+  import { actions } from "$lib/state/actions";
   import { clock } from "$lib/state/clock.svelte";
   import { data } from "$lib/state/data.svelte";
   import { prefs } from "$lib/state/prefs.svelte";
   import { toast } from "$lib/state/toast.svelte";
   import ChipPill from "$lib/ui/ChipPill.svelte";
+  import DatePicker from "$lib/ui/DatePicker.svelte";
   import Icon from "$lib/ui/Icon.svelte";
-  import { nextChipHue } from "$lib/ui/palette";
+  import PriorityChip from "$lib/ui/PriorityChip.svelte";
+  import SpreadMenu from "$lib/ui/SpreadMenu.svelte";
+  import { PRIORITY_OPTIONS } from "$lib/ui/priority";
 
   interface Props {
     /** inline: 달력 머리 줄에 놓이는 모양, window: 빠른 입력 창 안의 큰 모양 */
     variant?: "inline" | "window";
+    /** 날짜 없이 적은 일정이 들어갈 날짜 (일정에는 날짜가 꼭 있어야 한다). 주지 않으면 오늘 */
+    eventDay?: ISODate;
     /** 저장을 마친 뒤 불린다 */
-    onadded?: () => void;
+    onadded?: (task: Task) => void;
   }
-  let { variant = "inline", onadded }: Props = $props();
+  let { variant = "inline", eventDay, onadded }: Props = $props();
 
-  const PRIORITY = { 1: Priority.PriorityHigh, 2: Priority.PriorityNormal, 3: Priority.PriorityLow } as const;
+  const PARSED_PRIORITY = { 1: Priority.PriorityHigh, 2: Priority.PriorityNormal, 3: Priority.PriorityLow } as const;
+  const KIND_OPTIONS = [
+    { value: Kind.KindTask, label: "업무", hue: 250 },
+    { value: Kind.KindEvent, label: "일정", hue: 340 },
+  ] as const;
   const EXAMPLE = "금요일까지 견적 비교 !높음 #구매";
+
+  type Popover = "date" | "priority" | "kind";
 
   let text = $state("");
   let saving = $state(false);
+  // 오른쪽 버튼으로 고른 값
+  let pickedDate = $state<ISODate | "">("");
+  let pickedPriority = $state(Priority.PriorityNormal);
+  let kind = $state<Kind>(Kind.KindTask);
+  let popover = $state<Popover | null>(null);
+  let root: HTMLDivElement | undefined = $state();
   let input: HTMLInputElement | undefined = $state();
 
   const parsed = $derived(parseQuick(text, clock.today, prefs.weekFirst));
-  const dayCount = $derived(parsed.start ? diffDays(parsed.start, parsed.due) + 1 : 0);
-  const isEmpty = $derived(!parsed.title && !parsed.start && parsed.chips.length === 0);
+  const isEvent = $derived(kind === Kind.KindEvent);
+  // 저장될 값: 글에 적은 것 → 버튼으로 고른 것 → (일정만) 보고 있던 날짜 순으로 고른다.
+  const start = $derived(parsed.start || pickedDate || (isEvent ? (eventDay ?? clock.today) : ""));
+  const due = $derived(parsed.start ? parsed.due : start);
+  const priority = $derived(parsed.prio === 2 ? pickedPriority : PARSED_PRIORITY[parsed.prio]);
 
-  const findChip = (name: string) => data.chips.find((c) => chipKey(c.name) === chipKey(name));
+  const dayCount = $derived(start ? diffDays(start, due) + 1 : 0);
+  const isEmpty = $derived(!parsed.title && !parsed.start && !pickedDate && parsed.chips.length === 0);
+  const kindOption = $derived(KIND_OPTIONS.find((o) => o.value === kind) ?? KIND_OPTIONS[0]);
 
   export function focus() {
     input?.focus();
   }
 
+  /** 지난 글과 버튼으로 고른 값을 지운다 (빠른 입력 창이 다시 나타날 때). */
   export function reset() {
     text = "";
+    clearPicks();
+  }
+
+  function clearPicks() {
+    pickedDate = "";
+    pickedPriority = Priority.PriorityNormal;
+    popover = null;
+  }
+
+  /** 같은 버튼을 다시 누르면 닫힌다. */
+  function toggle(which: Popover) {
+    popover = popover === which ? null : which;
+  }
+
+  /** 팝업을 닫고, 글을 이어 쓸 수 있게 커서를 입력 칸에 돌려준다. */
+  function closePopover() {
+    popover = null;
+    input?.focus();
   }
 
   async function submit() {
     if (!parsed.title || saving) return;
     saving = true;
-    try {
-      const chipIds: number[] = [];
-      let created = 0;
-      for (const name of parsed.chips) {
-        // 없는 칩은 그 자리에서 만든다. 한 번에 여러 개를 만들 때 색이 겹치지 않게 순서대로 고른다.
-        const chip = findChip(name) ?? (await api.chips.ensure(name, nextChipHue(data.chips.length + created++)));
-        chipIds.push(chip.id);
-      }
-      await api.tasks.create({
-        kind: Kind.KindTask,
-        title: parsed.title,
-        start: parsed.start,
-        due: parsed.due,
-        time: "",
-        priority: PRIORITY[parsed.prio],
-        chipIds,
-      });
-      toast.show(parsed.start ? `${mdw(parsed.start)}에 추가` : "날짜 미정에 추가");
-      text = "";
-      onadded?.();
-    } catch (e) {
-      toast.error(e);
-    } finally {
-      saving = false;
-    }
+    const task = await actions.add({ kind, title: parsed.title, start, due, priority, chipNames: parsed.chips });
+    saving = false;
+    if (!task) return;
+    toast.show(task.start ? `${mdw(task.start)}에 추가` : "날짜 미정에 추가");
+    text = "";
+    clearPicks();
+    onadded?.(task);
   }
 
   function onkeydown(e: KeyboardEvent) {
     // 한글 조합 중의 Enter 는 글자 확정이므로 저장하지 않는다.
     if (e.key === "Enter" && !e.isComposing) submit();
   }
+
+  /** 팝업과 그 버튼 바깥을 누르면 팝업을 닫는다. */
+  function onWindowClick(e: MouseEvent) {
+    if (!popover) return;
+    const inside = e.target instanceof Element && e.target.closest("[data-popover-anchor]");
+    if (!inside || !root?.contains(inside)) popover = null;
+  }
+
+  /** 팝업이 열려 있을 때의 Esc 는 팝업만 닫는다. 창의 다른 Esc 처리(상세 닫기 등)보다 먼저 받는다. */
+  function onWindowKeydown(e: KeyboardEvent) {
+    if (!popover || e.key !== "Escape") return;
+    e.preventDefault();
+    e.stopPropagation();
+    closePopover();
+  }
 </script>
 
-<div class="quickadd {variant}">
-  <label class="box">
-    <span class="plus"><Icon name="plus" size={16} /></span>
-    <input bind:this={input} bind:value={text} {onkeydown} placeholder="할 일 추가" autocomplete="off" spellcheck="false" />
-  </label>
+<svelte:window onclick={onWindowClick} onkeydowncapture={onWindowKeydown} />
+
+<div class="quickadd {variant}" bind:this={root}>
+  <div class="box">
+    <label class="entry">
+      <span class="plus"><Icon name="plus" size={16} /></span>
+      <input bind:this={input} bind:value={text} {onkeydown} placeholder="할 일 추가" autocomplete="off" spellcheck="false" />
+    </label>
+
+    <div class="options">
+      <span class="anchor" data-popover-anchor>
+        <button type="button" class="option" class:set={pickedDate !== ""} title="기한 고르기" onclick={() => toggle("date")}>
+          {#if pickedDate}
+            <ChipPill hue={285}>{md(pickedDate)} {weekdayName(pickedDate)}</ChipPill>
+          {:else}
+            <Icon name="calendar" size={16} /><span class="word">기한</span>
+          {/if}
+        </button>
+        {#if popover === "date"}
+          <DatePicker
+            value={pickedDate}
+            today={clock.today}
+            weekFirst={prefs.weekFirst}
+            onpick={(date) => {
+              pickedDate = date;
+              closePopover();
+            }}
+          />
+        {/if}
+      </span>
+
+      <span class="anchor" data-popover-anchor>
+        <button
+          type="button"
+          class="option"
+          class:set={pickedPriority !== Priority.PriorityNormal}
+          title="우선순위 고르기"
+          onclick={() => toggle("priority")}
+        >
+          {#if pickedPriority === Priority.PriorityNormal}
+            <Icon name="flag" size={16} /><span class="word">우선순위</span>
+          {:else}
+            <PriorityChip value={pickedPriority} />
+          {/if}
+        </button>
+        {#if popover === "priority"}
+          <SpreadMenu
+            items={PRIORITY_OPTIONS}
+            isSelected={(o) => o.value === pickedPriority}
+            onpick={(o) => {
+              pickedPriority = o.value;
+              closePopover();
+            }}
+          >
+            {#snippet children(o)}<PriorityChip value={o.value} />{/snippet}
+          </SpreadMenu>
+        {/if}
+      </span>
+
+      <span class="anchor" data-popover-anchor>
+        <button type="button" class="option set kind" title="업무 · 일정 고르기" onclick={() => toggle("kind")}>
+          <ChipPill hue={kindOption.hue}>{kindOption.label}</ChipPill>
+        </button>
+        {#if popover === "kind"}
+          <SpreadMenu
+            items={KIND_OPTIONS}
+            isSelected={(o) => o.value === kind}
+            onpick={(o) => {
+              kind = o.value;
+              closePopover();
+            }}
+          >
+            {#snippet children(o)}<ChipPill hue={o.hue}>{o.label}</ChipPill>{/snippet}
+          </SpreadMenu>
+        {/if}
+      </span>
+    </div>
+  </div>
 
   <div class="preview">
     {#if isEmpty}
       <span class="example">{EXAMPLE}</span>
     {:else}
-      {#if parsed.start}
-        <ChipPill hue={285}>{dayCount > 1 ? `${mdw(parsed.start)} ~ ${mdw(parsed.due)} · ${dayCount}일` : mdw(parsed.start)}</ChipPill>
+      {#if start}
+        <ChipPill hue={285}>{dayCount > 1 ? `${mdw(start)} ~ ${mdw(due)} · ${dayCount}일` : mdw(start)}</ChipPill>
       {:else}
         <ChipPill>날짜 미정</ChipPill>
       {/if}
-      {#if parsed.prio === 1}<ChipPill hue={22}>높음</ChipPill>{/if}
-      {#if parsed.prio === 3}<ChipPill hue={230}>낮음</ChipPill>{/if}
+      {#if priority !== Priority.PriorityNormal}<PriorityChip value={priority} plain />{/if}
       {#each parsed.chips as name (name)}
-        {@const chip = findChip(name)}
+        {@const chip = data.findChip(name)}
         <ChipPill hue={chip?.hue}>{chip?.name ?? `#${name}`}</ChipPill>
       {/each}
     {/if}
@@ -112,10 +223,21 @@
     min-width: 0;
   }
   .box {
+    /* 너비를 재는 기준(container)이 되면 쌓임 맥락도 따로 생긴다. 팝업이 아래 미리 보기 말풍선보다 위에 오도록 순서를 준다. */
+    position: relative;
+    z-index: 7;
+    display: flex;
+    align-items: center;
+    border: 2px solid transparent;
+    container: quickadd / inline-size;
+  }
+  .entry {
+    flex: 1;
+    min-width: 0;
     display: flex;
     align-items: center;
     gap: 12px;
-    border: 2px solid transparent;
+    height: 100%;
     cursor: text;
   }
   .plus {
@@ -134,6 +256,46 @@
   input::placeholder {
     color: var(--tx-3);
   }
+
+  /* 오른쪽 버튼: 기한 · 우선순위 · 업무/일정. 값을 고르면 버튼 자리에 칩으로 보인다 */
+  .options {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+  }
+  .anchor {
+    position: relative;
+    display: inline-flex;
+  }
+  .option {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 9px;
+    border-radius: 9px;
+    font-size: 13px;
+    color: var(--tx-2);
+    white-space: nowrap;
+  }
+  .option:hover {
+    background: rgb(0 0 0 / 0.05);
+  }
+  .option.set {
+    padding: 0 3px;
+  }
+  .kind :global(.chip) {
+    height: 30px;
+    padding: 0 13px;
+  }
+  /* 칸이 좁으면 글자를 빼고 아이콘만 둔다 (설명은 버튼에 마우스를 올리면 뜬다) */
+  @container quickadd (max-width: 440px) {
+    .word {
+      display: none;
+    }
+  }
+
   .preview {
     align-items: center;
     gap: 8px;

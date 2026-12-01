@@ -1,5 +1,6 @@
 import { api, type Chip, type Task } from "$lib/api";
 import { EVENTS, onEvent } from "$lib/api/events";
+import { chipKey } from "$lib/core/chips";
 import { toast } from "./toast.svelte";
 
 /**
@@ -17,6 +18,12 @@ class DataState {
   hueOf(task: Task): number | undefined {
     const first = task.chipIds[0];
     return first === undefined ? undefined : this.chipById.get(first)?.hue;
+  }
+
+  /** 이름으로 칩을 찾는다 (띄어쓰기 · 대소문자 무시). */
+  findChip(name: string): Chip | undefined {
+    const key = chipKey(name);
+    return this.chips.find((c) => chipKey(c.name) === key);
   }
 
   /** 창이 뜰 때 한 번 부른다. */
