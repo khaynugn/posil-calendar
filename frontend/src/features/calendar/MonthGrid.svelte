@@ -51,9 +51,18 @@
   /** 휠의 "줄" 단위 한 칸을 이만큼의 px 로 친다 */
   const LINE_PX = 40;
   /** 스크롤이 이만큼(ms) 멈춰 있으면 달의 첫 주로 맞춘다. 그 자리에서 더 굴릴 여유를 준다. */
-  const SNAP_DELAY = 1000;
+  const SNAP_DELAY = 500;
   /** 휠 한 칸에 움직이는 거리를 Windows 설정값보다 이만큼 늘린다 (사용자 요청: 조금만 더 빠르게) */
   const WHEEL_SPEED = 1.2;
+  /**
+   * 휠 가속: 칸과 칸 사이가 WHEEL_FAST_MS 보다 짧게 이어지면 한 칸에 0.25 배씩 더 멀리 간다 (최대 4배).
+   * 천천히 한 칸씩은 그대로, 빠르게 굴리면 멀리 간다.
+   */
+  const WHEEL_FAST_MS = 120;
+  const WHEEL_ACCEL = 0.25;
+  const WHEEL_MAX = 4;
+  let lastNotch = 0;
+  let streak = 0;
   let snapTimer = 0;
 
   const isOff = $derived(prefs.skipOffDays ? data.isOffDay : () => false);
@@ -176,7 +185,12 @@
     }
     e.preventDefault();
     const lines = e.deltaMode === WheelEvent.DOM_DELTA_LINE;
-    glide((glideTo ?? grid.scrollTop) + e.deltaY * (lines ? LINE_PX : 1) * WHEEL_SPEED, false);
+    // 방향을 바꾸면 가속을 처음부터 다시 센다.
+    const fast = e.timeStamp - lastNotch < WHEEL_FAST_MS && Math.sign(e.deltaY) === Math.sign((glideTo ?? grid.scrollTop) - grid.scrollTop);
+    streak = fast ? streak + 1 : 0;
+    lastNotch = e.timeStamp;
+    const accel = Math.min(WHEEL_MAX, 1 + streak * WHEEL_ACCEL);
+    glide((glideTo ?? grid.scrollTop) + e.deltaY * (lines ? LINE_PX : 1) * WHEEL_SPEED * accel, false);
   }
 
   // 휠을 직접 처리하려면 기본 동작을 막아야 하므로 passive 가 아닌 리스너로 붙인다.
