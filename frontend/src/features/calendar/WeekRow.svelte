@@ -24,7 +24,7 @@
     const date = toDate(d);
     return date.getDate() === 1 ? `${date.getMonth() + 1}월 1일` : String(date.getDate());
   };
-  // 달 경계선: 바로 위 칸이 지난달인 칸(1일부터 7일까지)은 위에, 1일은 왼쪽에도 선을 그어 계단 모양으로 잇는다.
+  // 달 경계: 바로 위 칸이 지난달인 칸(1일부터 7일까지)은 위에, 1일은 왼쪽에도 그림자를 넣어 계단 모양으로 잇는다.
   const edgeTop = (d: ISODate) => toDate(d).getDate() <= 7;
   const edgeLeft = (d: ISODate, i: number) => i > 0 && d.endsWith("-01");
   /** 끌고 있는 업무를 지금 놓으면 이 날짜에 걸치는지 */
@@ -150,28 +150,17 @@
     font-weight: 700;
   }
   /*
-    달 경계선. 칸 사이의 기본 선(위 1px · 왼쪽 1px) 자리에 겹쳐 그린다.
-    굵고 진한 선은 투박해 보여서, 앱의 보라색을 섞은 1px 선으로 둔다.
-    두께는 정수여야 한다. 1.5px 는 놓이는 자리(칸 너비가 소수)에 따라 1px 나 2px 로 반올림되어 선마다 굵기가 달라진다.
+    달 경계. 선을 긋지 않고, 새 달이 시작하는 칸의 안쪽 가장자리(위 · 1일은 왼쪽도)에 옅은 그림자를 번지게 한다.
+    진한 선은 어색해 보였다(2026-12-02). 위 · 왼쪽 그림자를 한 칸에서 함께 그려야 1일 칸 모서리에서 자연스럽게 만난다.
   */
-  .edge-top::before,
-  .edge-left::after {
-    content: "";
-    position: absolute;
-    pointer-events: none;
-    background: var(--month-edge);
+  .day {
+    box-shadow: var(--edge-t, 0 0 #0000), var(--edge-l, 0 0 #0000);
   }
-  .edge-top::before {
-    top: -1px;
-    left: -1px;
-    right: 0;
-    height: 1px;
+  .edge-top {
+    --edge-t: inset 0 10px 10px -10px var(--month-edge);
   }
-  .edge-left::after {
-    top: -1px;
-    bottom: 0;
-    left: -1px;
-    width: 1px;
+  .edge-left {
+    --edge-l: inset 10px 0 10px -10px var(--month-edge);
   }
   /* 달이 시작하는 날: "12월 1일" 을 보라색으로 */
   .first .num {

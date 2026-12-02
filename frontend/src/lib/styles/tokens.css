@@ -7,8 +7,8 @@
   --fill-strong: oklch(0.938 0.008 285);
   --line: oklch(0.936 0.006 285);
   --line-soft: oklch(0.966 0.004 285);
-  /* 달력에서 달이 바뀌는 자리의 경계선 */
-  --month-edge: oklch(0.72 0.1 285);
+  /* 달력에서 달이 바뀌는 자리의 그림자 */
+  --month-edge: oklch(0.6 0.19 285 / 0.45);
   --hover: oklch(0.985 0.004 285);
   --dot-plain: #c3c8d1;
   --switch-off: #d6dae1;
