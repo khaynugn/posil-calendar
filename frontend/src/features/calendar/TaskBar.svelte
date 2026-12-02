@@ -1,16 +1,16 @@
 <!--
   달력 막대의 한 덩어리. 누르면 상세가 열리고, 끌면 날짜가 옮겨지고, 양 끝을 끌면 기간이 바뀐다.
-  상태 동그라미를 누르면 다음 상태로 넘어간다 (진행 중은 동그라미 없이 테두리로 표시하므로 오른쪽 칸이나 상세에서 바꾼다).
+  칸이 좁아 제목이 잘리므로 막대에는 상태 아이콘을 두지 않고 모양으로 표시한다:
+  대기는 그대로, 진행 중은 실선 테두리, 보류는 점선 테두리, 완료는 흐리게 + 취소선.
+  상태를 바꾸는 것은 오른쪽 칸과 상세에서 한다.
 -->
 <script lang="ts">
   import { Kind, Priority, Status, type Task } from "$lib/api";
   import { addDays, diffDays, type ISODate } from "$lib/core/dates";
-  import { actions } from "$lib/state/actions";
   import { data } from "$lib/state/data.svelte";
   import { drag } from "$lib/state/drag.svelte";
   import { ui } from "$lib/state/ui.svelte";
   import Icon from "$lib/ui/Icon.svelte";
-  import StatusButton from "$lib/ui/StatusButton.svelte";
   import type { Piece } from "./weekModel";
 
   interface Props {
@@ -23,8 +23,8 @@
   const task = $derived(piece.item);
   const isEvent = $derived(task.kind === Kind.KindEvent);
   const isDone = $derived(!isEvent && task.status === Status.StatusDone);
-  // 진행 중은 앞의 아이콘 대신 테두리로 표시한다. 아이콘 자리만큼 제목이 더 보인다.
   const isDoing = $derived(!isEvent && task.status === Status.StatusDoing);
+  const isHold = $derived(!isEvent && task.status === Status.StatusHold);
   const multiDay = $derived(task.start !== task.due);
   const hue = $derived(data.hueOf(task));
   const showFlag = $derived(piece.lead && !isEvent && !isDone && task.priority === Priority.PriorityHigh);
@@ -60,6 +60,7 @@
   class:outlined={isEvent && multiDay}
   class:done={isDone}
   class:doing={isDoing}
+  class:hold={isHold}
   class:selected={ui.taskId === task.id}
   class:flat-left={piece.flatLeft}
   class:flat-right={piece.flatRight}
@@ -79,11 +80,7 @@
   {#if piece.startsHere}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <i class="grip left" onpointerdown={(e) => startResize(e, "start")}></i>
-    {#if isEvent}
-      {#if !multiDay}<i class="dot" class:hue-dot={hue !== undefined}></i>{/if}
-    {:else if !isDoing}
-      <StatusButton status={task.status} size={15} onclick={() => actions.cycleStatus(task)} />
-    {/if}
+    {#if isEvent && !multiDay}<i class="dot" class:hue-dot={hue !== undefined}></i>{/if}
   {/if}
   <span class="title">
     {#if piece.lead}
@@ -113,8 +110,6 @@
     white-space: nowrap;
     overflow: hidden;
     cursor: grab;
-    /* 대기 상태의 빈 동그라미는 막대 글자색을 따라간다 */
-    --todo-ring: color-mix(in oklch, currentColor 50%, transparent);
   }
   .bar:hover {
     filter: brightness(0.965);
@@ -133,6 +128,14 @@
   .doing.plain {
     box-shadow: inset 0 0 0 1.5px oklch(0.66 0.02 285);
   }
+  /* 보류: 점선 테두리. box-shadow 로는 점선을 못 그려서 안쪽으로 당긴 outline 을 쓴다 */
+  .hold {
+    outline: 1.5px dashed oklch(0.66 0.13 var(--h, 285));
+    outline-offset: -1.5px;
+  }
+  .hold.plain {
+    outline-color: oklch(0.66 0.02 285);
+  }
   .selected,
   .doing.selected {
     box-shadow: 0 0 0 2px var(--ac);
@@ -143,7 +146,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  /* 상태 동그라미가 없는 덩어리(이어지는 조각)는 글자가 가장자리에 붙지 않게 띄운다 */
+  /* 앞에 점이 없는 덩어리는 글자가 가장자리에 붙지 않게 띄운다 */
   .title:first-child,
   .grip + .title {
     padding-left: 8px;
