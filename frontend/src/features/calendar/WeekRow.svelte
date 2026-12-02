@@ -151,7 +151,8 @@
   }
   /*
     달 경계선. 칸 사이의 기본 선(위 1px · 왼쪽 1px) 자리에 겹쳐 그린다.
-    굵고 진한 선은 투박해 보여서, 앱의 보라색을 옅게 섞은 1.5px 선으로 둔다.
+    굵고 진한 선은 투박해 보여서, 앱의 보라색을 섞은 1px 선으로 둔다.
+    두께는 정수여야 한다. 1.5px 는 놓이는 자리(칸 너비가 소수)에 따라 1px 나 2px 로 반올림되어 선마다 굵기가 달라진다.
   */
   .edge-top::before,
   .edge-left::after {
@@ -164,13 +165,13 @@
     top: -1px;
     left: -1px;
     right: 0;
-    height: 1.5px;
+    height: 1px;
   }
   .edge-left::after {
     top: -1px;
     bottom: 0;
     left: -1px;
-    width: 1.5px;
+    width: 1px;
   }
   /* 달이 시작하는 날: "12월 1일" 을 보라색으로 */
   .first .num {
