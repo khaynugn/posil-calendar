@@ -43,7 +43,7 @@
         ondblclick={() => actions.createAt(day.date)}
       >
         <span class="num">{dayLabel(day.date)}</span>
-        {#if holiday}<span class="holiday">{holiday}</span>{/if}
+        {#if holiday}<span class="holiday" title={holiday}>{holiday}</span>{/if}
         {#if day.hidden}<span class="more">+{day.hidden}</span>{/if}
       </button>
     {/each}
@@ -84,14 +84,13 @@
     position: relative;
     /* 버튼은 내용을 가운데에 두므로, 날짜 숫자가 칸의 왼쪽 위에 오게 한다 */
     display: flex;
-    align-items: flex-start;
+    /* 숫자와 공휴일 이름을 같은 글줄에 놓는다. 따로 가운데를 맞추면 글자 크기가 달라 1px 씩 어긋난다 */
+    align-items: baseline;
     gap: 3px;
-    padding: 8px 10px;
+    /* 오른쪽 여백을 줄여, 달력이 가장 좁을 때(715px)에도 "25 대체공휴일" 이 다 보이게 한다 */
+    padding: 8px 4px 8px 10px;
     border-right: 1px solid var(--line-soft);
     cursor: pointer;
-  }
-  .day > .holiday {
-    line-height: 26px;
   }
   .day:last-child {
     border-right: 0;
@@ -137,8 +136,13 @@
     font-weight: 700;
     opacity: 1;
   }
+  /* 공휴일 이름은 줄을 바꾸지 않는다 (둘째 줄은 막대 자리와 겹친다). 칸에 다 안 들어가는 긴 이름은 끝을 줄인다 */
   .holiday {
+    min-width: 0;
+    overflow: hidden;
     font-size: 12px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
   .more {
     position: absolute;
