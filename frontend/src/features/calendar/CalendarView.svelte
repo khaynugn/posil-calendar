@@ -84,6 +84,10 @@
     font-size: 24px;
     font-weight: 700;
     white-space: nowrap;
+    /* 달이 바뀌어도 옆의 화살표가 움직이지 않게 너비를 고정한다. 가장 넓은 "12월 2026" 이 120px 이다 */
+    flex: none;
+    width: 121px;
+    font-variant-numeric: tabular-nums;
   }
   h2 span {
     margin-left: 9px;
