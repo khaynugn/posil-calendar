@@ -1,6 +1,6 @@
 <!--
   달력. 주가 위아래로 이어지고, 휠을 굴린 만큼 부드럽게 움직인다.
-  스크롤이 멈추면 가장 가까운 달의 첫 주가 맨 위에 오도록 마저 움직인다 (조금만 굴렸으면 그 방향의 다음 달로).
+  스크롤이 잠시 멈추면 가장 가까운 달의 첫 주가 맨 위에 오도록 마저 움직인다 (다음 달까지 절반을 넘겼으면 다음 달로).
   화면 가운데에 있는 달이 "보고 있는 달"(ui.month)이 되어 제목과 흐리게 그릴 날짜가 정해진다.
   달 이동 · 오늘 · 날짜 찾아가기는 ui.jump 로 요청이 오고, 여기서 부드럽게 스크롤한다.
   막대를 끌어 다른 날짜로 옮기거나 끝을 끌어 기간을 조절할 수 있다.
@@ -48,11 +48,11 @@
   let ready = false;
   /** 한 프레임에 남은 거리의 이만큼씩 다가간다. 클수록 빨리 멈춘다 (0.16 이면 약 0.4초) */
   const GLIDE_RATE = 0.16;
-  /** 터치패드 스크롤이 이만큼(ms) 멈춰 있으면 달의 첫 주로 맞춘다 */
-  const SNAP_DELAY = 250;
+  /** 휠의 "줄" 단위 한 칸을 이만큼의 px 로 친다 */
+  const LINE_PX = 40;
+  /** 스크롤이 이만큼(ms) 멈춰 있으면 달의 첫 주로 맞춘다. 그 자리에서 더 굴릴 여유를 준다. */
+  const SNAP_DELAY = 1200;
   let snapTimer = 0;
-  /** 마지막으로 맞춰 멈춘 자리(맨 위 주의 번호). 조금만 굴렸을 때 어느 쪽으로 가려 했는지 이것과 비교해 안다. */
-  let restWeek = 0;
 
   const isOff = $derived(prefs.skipOffDays ? data.isOffDay : () => false);
   const weekHeight = $derived(weekHeightFor(gridHeight));
@@ -81,46 +81,28 @@
     if (month !== ui.month) ui.month = month;
   }
 
-  /** top 근처 달들의 첫 주 자리 (top 이 걸친 달의 앞 달부터 두 달 뒤까지) */
-  function monthTopsAround(top: number): number[] {
-    const here = monthOfWeek(weekAt(top));
-    return [-1, 0, 1, 2].map((n) => monthTop(addMonths(here, n)));
-  }
-
-  /** top 에서 dir 방향(1 아래, -1 위)으로 가장 가까운 다음 달의 첫 주 자리 */
-  function nextMonthTop(top: number, dir: number): number {
-    const tops = monthTopsAround(top);
-    return dir > 0 ? Math.min(...tops.filter((t) => t > top + 1)) : Math.max(...tops.filter((t) => t < top - 1));
-  }
-
-  /** 달의 첫 주 자리로 부드럽게 움직인다. 제목은 움직이기 전에 바로 바꾼다. */
-  function glideToMonth(top: number) {
-    updateMonth(top);
-    glide(top, true);
-  }
-
-  /** 터치패드 스크롤이 멈췄을 때: 가장 가까운 달의 첫 주로 마저 움직인다. */
+  /**
+   * 스크롤이 멈췄을 때: 가장 가까운 달의 첫 주로 마저 움직인다.
+   * 이번 달 첫 주와 다음 달 첫 주 사이에서 절반을 넘겼으면 다음 달, 못 넘겼으면 이번 달로 돌아간다.
+   */
   function snap() {
     if (!grid || glideTo !== null || drag.moving || drag.resizing) return;
     const now = grid.scrollTop;
-    let top = monthTopsAround(now).reduce((a, b) => (Math.abs(b - now) < Math.abs(a - now) ? b : a));
-    // 조금만 움직였으면 가장 가까운 자리가 떠나온 자리라 제자리로 돌아간다. 4분의 1 주 넘게 움직였으면 그 방향의 다음 달로 보낸다.
-    const rest = restWeek * weekHeight;
-    if (Math.abs(top - rest) < 1 && Math.abs(now - rest) >= weekHeight / 4) top = nextMonthTop(now, now - rest);
-    if (Math.abs(top - now) < 1) {
-      restWeek = now / weekHeight;
-      return;
-    }
-    glideToMonth(top);
+    const here = monthOfWeek(weekAt(now));
+    const top = [-1, 0, 1, 2]
+      .map((n) => monthTop(addMonths(here, n)))
+      .reduce((a, b) => (Math.abs(b - now) < Math.abs(a - now) ? b : a));
+    if (Math.abs(top - now) < 1) return;
+    updateMonth(top); // 제목은 움직이기 전에 바로 바꾼다
+    glide(top, true);
   }
 
   /** 앞(위)에 주를 붙인다. 보던 자리가 밀려 내려가지 않게 붙인 만큼 스크롤 위치를 옮긴다. */
   async function prepend(weeks: number) {
-    // 목적지 · 멈춘 자리는 first 와 같은 때 옮긴다. 그 사이에 휠이 다음 목적지를 계산해도 어긋나지 않게.
+    // 목적지는 first 와 같은 때 옮긴다. 그 사이에 휠이 다음 목적지를 계산해도 어긋나지 않게.
     first = addDays(first, -7 * weeks);
     count += weeks;
     if (glideTo !== null) glideTo += weeks * weekHeight;
-    restWeek += weeks;
     await tick();
     if (grid) grid.scrollTop += weeks * weekHeight;
   }
@@ -165,7 +147,6 @@
       glideTo = null;
       if (jumping) {
         jumping = false;
-        restWeek = grid.scrollTop / weekHeight;
         updateMonth();
         extendNearEdges();
       }
@@ -175,10 +156,10 @@
   }
 
   /**
-   * 마우스 휠은 한 칸에 한 달씩 넘긴다 (여러 칸을 빠르게 굴리면 그만큼 쌓인다).
-   * 한 칸의 px 는 Windows 의 "한 번에 스크롤할 줄 수" 설정에 따라 달라서(이 PC 는 2줄이라 66.7px) 거리로는 가르지 않는다.
+   * 마우스 휠 한 칸은 브라우저가 한 번에 뛰어넘을 수 있어서, 굴린 만큼을 직접 부드럽게 움직인다.
+   * 한 칸의 px 는 Windows 의 "한 번에 스크롤할 줄 수" 설정에 따라 달라서(이 PC 는 2줄이라 66.7px) 거리로는 휠인지 가르지 않는다.
    * 휠 한 칸은 wheelDeltaY 가 120 의 배수로 오고, 터치패드는 잘게 나뉜 값으로 와서 그것으로 가른다.
-   * 터치패드는 브라우저에 맡기고, 멈추면 snap 이 달에 맞춘다. Ctrl + 휠(확대)은 건드리지 않는다.
+   * 터치패드는 브라우저에 맡긴다. 어느 쪽이든 멈추면 snap 이 달에 맞춘다. Ctrl + 휠(확대)은 건드리지 않는다.
    */
   function onwheel(e: WheelEvent) {
     if (!grid || e.ctrlKey || e.deltaY === 0) return;
@@ -192,7 +173,8 @@
       return;
     }
     e.preventDefault();
-    glideToMonth(nextMonthTop(glideTo ?? grid.scrollTop, Math.sign(e.deltaY)));
+    const lines = e.deltaMode === WheelEvent.DOM_DELTA_LINE;
+    glide((glideTo ?? grid.scrollTop) + e.deltaY * (lines ? LINE_PX : 1), false);
   }
 
   // 휠을 직접 처리하려면 기본 동작을 막아야 하므로 passive 가 아닌 리스너로 붙인다.
@@ -238,7 +220,7 @@
     if (!grid || gridHeight === 0 || ready) return;
     ready = true;
     untrack(() => {
-      anchor = restWeek = indexOf(weekStart(ui.month, prefs.weekFirst));
+      anchor = indexOf(weekStart(ui.month, prefs.weekFirst));
       if (grid) grid.scrollTop = anchor * weekHeight;
     });
   });
