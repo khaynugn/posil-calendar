@@ -24,11 +24,13 @@ export const ICON_PATHS = {
   download: "M12 4v11M7 11l5 5 5-5M5 20h14",
   hash: "M9 4L7 20M17 4l-2 16M4 9h16M3 15h16",
   repeat: "M4 11a8 8 0 0114-4l2 2M20 4v5h-5M20 13a8 8 0 01-14 4l-2-2M4 20v-5h5",
-  // 창 버튼 두 개는 가로 · 세로 직선뿐이라 선이 화면 픽셀에 딱 맞아야 또렷하다.
+  // 창 버튼 세 개는 선이 화면 픽셀에 딱 맞아야 또렷하다.
   // 12px(절반 배율)에 굵기 2 로 그리면 홀수 좌표의 선이 픽셀 한 줄을 정확히 채운다.
   // 짝수 좌표로 두면 선이 픽셀 경계에 걸려 두 줄에 반씩 번진다.
+  // 닫기의 사선은 TitleBar 가 안티에일리어싱을 꺼서 픽셀 계단으로 그린다 (켜 두면 양옆 픽셀에 25%씩 번진다).
   minimise: "M5 13h14",
   maximise: "M5 5h14v14H5z",
+  closeWindow: "M5 5l14 14M19 5L5 19",
 } as const;
 
 export type IconName = keyof typeof ICON_PATHS;

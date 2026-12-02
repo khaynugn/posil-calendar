@@ -36,11 +36,11 @@
   <div class="tools">
     <IconButton icon="bolt" title="빠른 입력" onCanvas onclick={onquick} />
   </div>
-  <!-- 최소화 · 최대화 아이콘의 크기 12 와 굵기 2 는 선을 픽셀에 맞추는 값이다 (lib/ui/icons.ts 설명). 바꾸면 흐려진다 -->
+  <!-- 세 아이콘의 크기 12 와 굵기 2 는 선을 픽셀에 맞추는 값이다 (lib/ui/icons.ts 설명). 바꾸면 흐려진다 -->
   <div class="window-buttons">
     <button type="button" title="최소화" aria-label="최소화" onclick={() => run(api.windows.minimise())}><Icon name="minimise" size={12} strokeWidth={2} /></button>
     <button type="button" title="최대화" aria-label="최대화" onclick={() => run(api.windows.toggleMaximise())}><Icon name="maximise" size={12} strokeWidth={2} /></button>
-    <button type="button" class="close" title={prefs.settings.closeToTray ? "닫기 (트레이로 숨김)" : "닫기 (프로그램 끝내기)"} aria-label="닫기" onclick={() => run(api.windows.close())}><Icon name="x" size={14} /></button>
+    <button type="button" class="close" title={prefs.settings.closeToTray ? "닫기 (트레이로 숨김)" : "닫기 (프로그램 끝내기)"} aria-label="닫기" onclick={() => run(api.windows.close())}><Icon name="closeWindow" size={12} strokeWidth={2} /></button>
   </div>
 </header>
 
@@ -94,6 +94,10 @@
     place-items: center;
     width: 48px;
     color: var(--tx-2);
+  }
+  /* 창 버튼 아이콘은 안티에일리어싱 없이 픽셀에 맞춰 그린다. 선이 1px 보다 가늘면 브라우저가 이 값을 따르지 않는다 */
+  .window-buttons :global(svg) {
+    shape-rendering: crispEdges;
   }
   .window-buttons button:hover {
     background: var(--glass);
