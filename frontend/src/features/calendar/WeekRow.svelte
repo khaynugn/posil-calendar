@@ -86,9 +86,13 @@
     display: flex;
     /* 숫자와 공휴일 이름을 같은 글줄에 놓는다. 따로 가운데를 맞추면 글자 크기가 달라 1px 씩 어긋난다 */
     align-items: baseline;
-    gap: 3px;
-    /* 오른쪽 여백을 줄여, 달력이 가장 좁을 때(715px)에도 "25 대체공휴일" 이 다 보이게 한다 */
-    padding: 8px 4px 8px 10px;
+    /*
+      숫자는 왼쪽 위, 공휴일 이름과 "+N" 은 오른쪽 위에 붙인다.
+      글자에서 칸 가장자리까지의 여백이 세 곳 모두 같게(화면에서 재면 13px) 맞춘 값이다:
+      숫자 왼쪽(여백 7 + 숫자 동그라미 안쪽 5), 이름 오른쪽(여백 12), 위쪽(여백 8 + 동그라미 안에서 글자 위 5). 나머지 1px 는 글자 자체의 빈 테두리다.
+      달력이 가장 좁을 때(715px)에도 "25 대체공휴일" 이 다 보이는 값이라, 바꾸면 그 너비에서 다시 재야 한다.
+    */
+    padding: 8px 12px 8px 7px;
     border-right: 1px solid var(--line-soft);
     cursor: pointer;
   }
@@ -106,11 +110,14 @@
   }
   .num {
     display: inline-grid;
-    place-items: center;
-    min-width: 26px;
-    height: 26px;
-    padding: 0 7px;
-    border-radius: 13px;
+    /* 숫자는 동그라미의 왼쪽 안쪽 여백에 붙인다. 가운데에 두면 한 자리 숫자만 왼쪽 여백이 넓어진다 */
+    place-items: center start;
+    min-width: 22px;
+    height: 22px;
+    /* 오른쪽의 것들(공휴일 이름, "+N")을 칸의 오른쪽 끝으로 민다 */
+    margin-right: auto;
+    padding: 0 5px;
+    border-radius: 11px;
     font-size: 13px;
     font-weight: 500;
     color: var(--tx-2);
@@ -130,7 +137,13 @@
     color: var(--ac);
     font-weight: 700;
   }
+  /* 오늘은 동그라미가 보이므로 이름이 동그라미에 붙지 않게 띄운다 */
+  .today .holiday {
+    margin-left: 3px;
+  }
   .today .num {
+    /* 오늘은 동그라미가 보이므로 숫자를 그 가운데에 둔다 */
+    justify-items: center;
     background: var(--ac);
     color: #fff;
     font-weight: 700;
@@ -145,9 +158,8 @@
     text-overflow: ellipsis;
   }
   .more {
-    position: absolute;
-    top: 11px;
-    right: 11px;
+    flex: none;
+    margin-left: 4px;
     font-size: 12px;
     color: var(--tx-3);
   }
