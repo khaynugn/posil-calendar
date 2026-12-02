@@ -71,7 +71,8 @@
 <style>
   .week {
     position: relative;
-    flex: 1 0 var(--week-min);
+    flex: none;
+    height: var(--week-h);
     border-top: 1px solid var(--line);
   }
   .days {

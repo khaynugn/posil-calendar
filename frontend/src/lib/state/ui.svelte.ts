@@ -18,6 +18,15 @@ export interface TaskMenuAt {
   y: number;
 }
 
+/**
+ * 달력에게 보내는 이동 요청. month 는 그 달의 첫 주를 맨 위에 두고, reveal 은 그 날짜가 든 주가 보이게만 한다.
+ * 달력(MonthGrid)이 받아 부드럽게 스크롤한 뒤 지운다.
+ */
+export interface CalendarJump {
+  date: ISODate;
+  mode: "month" | "reveal";
+}
+
 /** 본 창의 화면 (왼쪽 메뉴의 항목) */
 export type Screen = "calendar" | "report" | "settings";
 
@@ -27,8 +36,10 @@ export type Screen = "calendar" | "report" | "settings";
  */
 class UiState {
   screen = $state<Screen>("calendar");
-  /** 보고 있는 달 (그 달의 1일) */
+  /** 보고 있는 달 (그 달의 1일). 연속 달력에서는 화면 가운데에 있는 달이라 스크롤하면 바뀐다 (MonthGrid 가 고친다). */
   month = $state(monthStart(clock.today));
+  /** 달력이 아직 처리하지 않은 이동 요청 */
+  jump = $state<CalendarJump | null>(null);
   /** 고른 날짜. null 이면 오른쪽 칸에 날짜 미정 목록이 나온다. 처음에는 오늘을 골라 둔다. */
   day = $state<ISODate | null>(clock.today);
   /** 오른쪽 칸에 상세를 열어 둔 업무 번호 */
@@ -60,20 +71,28 @@ class UiState {
     this.taskId = null;
   }
 
-  /** 달력 화면에서 그 날짜가 든 달로 옮겨 가 그 날짜를 고른다. 빈 글자면 날짜 미정 목록을 보여 준다. */
+  /** 달력 화면에서 그 날짜가 보이게 스크롤하고 그 날짜를 고른다. 빈 글자면 날짜 미정 목록을 보여 준다. */
   showDay(day: ISODate | "") {
     this.screen = "calendar";
     this.day = day || null;
-    if (day) this.month = monthStart(day);
+    if (day) this.jump = { date: day, mode: "reveal" };
     this.taskId = null;
   }
 
+  /** 오늘을 고르고 이번 달의 첫 주가 맨 위에 오게 한다. */
   goToday() {
     this.showDay(clock.today);
+    this.showMonth(monthStart(clock.today));
+  }
+
+  /** 그 달의 첫 주가 맨 위에 오게 달력을 스크롤한다. 제목은 바로 그 달로 바뀐다. */
+  showMonth(month: ISODate) {
+    this.month = month;
+    this.jump = { date: month, mode: "month" };
   }
 
   shiftMonth(months: number) {
-    this.month = addMonths(this.month, months);
+    this.showMonth(addMonths(this.month, months));
   }
 
   /** 상세는 오른쪽 칸에 뜨므로, 접어 두었으면 편다. */

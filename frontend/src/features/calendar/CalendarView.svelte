@@ -44,7 +44,7 @@
       <IconButton icon="panelRight" title={ui.panelOpen ? "오른쪽 칸 접기" : "오른쪽 칸 펴기"} active={ui.panelOpen} onclick={() => ui.togglePanel()} />
     </div>
   </header>
-  <MonthGrid month={ui.month} {tasks} />
+  <MonthGrid {tasks} />
 </section>
 
 <style>

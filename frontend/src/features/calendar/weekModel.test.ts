@@ -3,7 +3,25 @@ import { offDayChecker } from "$lib/core/holidays";
 
 const isOffDay = offDayChecker({ "2026-12-25": "성탄절" });
 import type { Span } from "$lib/core/layout";
-import { buildWeek, lanesThatFit, MIN_WEEK_HEIGHT } from "./weekModel";
+import { buildWeek, lanesThatFit, MIN_WEEK_HEIGHT, monthOfWeek, revealTop, weekHeightFor } from "./weekModel";
+
+describe("연속 달력", () => {
+  it("주 높이는 달력 높이의 5분의 1, 막대 두 줄 높이보다 낮아지지 않는다", () => {
+    expect(weekHeightFor(628)).toBe(125);
+    expect(weekHeightFor(300)).toBe(MIN_WEEK_HEIGHT);
+  });
+  it("달이 바뀌는 주는 가운데 날이 든 달로 친다", () => {
+    expect(monthOfWeek("2026-11-29")).toBe("2026-12-01"); // 11/29 ~ 12/5: 가운데 12/2
+    expect(monthOfWeek("2026-05-24")).toBe("2026-05-01"); // 5/24 ~ 5/30
+    expect(monthOfWeek("2026-05-28")).toBe("2026-05-01"); // 5/28(목) ~ 6/3: 가운데 5/31
+    expect(monthOfWeek("2026-05-29")).toBe("2026-06-01"); // 5/29 ~ 6/4: 가운데 6/1
+  });
+  it("이미 보이는 주는 스크롤하지 않고, 위 · 아래에 있으면 가장 가까운 끝에 맞춘다", () => {
+    expect(revealTop(3, 100, 250, 500)).toBeNull(); // 300~400 은 250~750 안
+    expect(revealTop(2, 100, 250, 500)).toBe(200); // 200~300: 위가 잘림
+    expect(revealTop(8, 100, 250, 500)).toBe(400); // 800~900: 아래 밖
+  });
+});
 
 const span = (id: number, start: string, due: string): Span => ({ id, start, due });
 const never = () => false;

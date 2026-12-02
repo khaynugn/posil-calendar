@@ -1,5 +1,5 @@
 // 달력 한 주를 그리기 위한 계산. 화면 조각(WeekRow · TaskBar)은 이 결과를 그리기만 한다.
-import { addDays, type ISODate } from "$lib/core/dates";
+import { addDays, monthStart, type ISODate } from "$lib/core/dates";
 import { isActiveOn, layoutWeek, runsOf, type Span } from "$lib/core/layout";
 
 /** 막대 치수(px). CSS 에는 MonthGrid 가 변수로 넘겨준다. */
@@ -13,6 +13,26 @@ const heightFor = (lanes: number): number => BAR.top + 4 + lanes * (BAR.height +
  * CSS 에는 MonthGrid 가 변수로 넘겨준다.
  */
 export const MIN_WEEK_HEIGHT = heightFor(2);
+
+/** 연속 달력에서 한 화면에 들어오게 하는 주 수 */
+export const WEEKS_IN_VIEW = 5;
+
+/** 주 한 줄의 높이(px): 달력 높이에 5주가 들어가게 하되, 막대 두 줄이 들어가는 높이보다 낮아지지 않는다. */
+export const weekHeightFor = (gridHeight: number): number => Math.max(MIN_WEEK_HEIGHT, Math.floor(gridHeight / WEEKS_IN_VIEW));
+
+/** 그 주를 어느 달로 치는지: 주의 가운데 날(넷째 날)이 든 달. 달이 바뀌는 주는 날이 더 많은 쪽 달이 된다. */
+export const monthOfWeek = (ws: ISODate): ISODate => monthStart(addDays(ws, 3));
+
+/**
+ * index 번째 주(높이 weekHeight)를 화면에 보이게 하려면 어디로 스크롤해야 하는지.
+ * 이미 다 보이면 null, 위에 있으면 그 주가 맨 위에, 아래에 있으면 맨 아래에 오는 위치다.
+ */
+export function revealTop(index: number, weekHeight: number, scrollTop: number, viewHeight: number): number | null {
+  const top = index * weekHeight;
+  const bottom = top + weekHeight;
+  if (top >= scrollTop && bottom <= scrollTop + viewHeight) return null;
+  return top < scrollTop ? top : bottom - viewHeight;
+}
 
 /** 실제로 칠해지는 막대 한 덩어리 */
 export interface Piece<T extends Span> {
