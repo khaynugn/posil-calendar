@@ -1,5 +1,6 @@
 <!--
-  달력. 주가 위아래로 끝없이 이어지고, 휠을 굴린 만큼 부드럽게 움직인다 (달 단위로 끊어 넘기지 않는다).
+  달력. 주가 위아래로 이어지고, 휠을 굴린 만큼 부드럽게 움직인다.
+  스크롤이 멈추면 가장 가까운 달의 첫 주가 맨 위에 오도록 마저 움직인다 (조금만 굴렸으면 그 방향의 다음 달로).
   화면 가운데에 있는 달이 "보고 있는 달"(ui.month)이 되어 제목과 흐리게 그릴 날짜가 정해진다.
   달 이동 · 오늘 · 날짜 찾아가기는 ui.jump 로 요청이 오고, 여기서 부드럽게 스크롤한다.
   막대를 끌어 다른 날짜로 옮기거나 끝을 끌어 기간을 조절할 수 있다.
@@ -8,7 +9,7 @@
 <script lang="ts">
   import { tick, untrack } from "svelte";
   import type { Task } from "$lib/api";
-  import { addDays, diffDays, monthStart, weekdayOrder, weekStart, WEEKDAYS, type ISODate } from "$lib/core/dates";
+  import { addDays, addMonths, diffDays, monthStart, weekdayOrder, weekStart, WEEKDAYS, type ISODate } from "$lib/core/dates";
   import { movedRange, resizedRange } from "$lib/core/tasks";
   import { actions } from "$lib/state/actions";
   import { clock } from "$lib/state/clock.svelte";
@@ -17,7 +18,7 @@
   import { prefs } from "$lib/state/prefs.svelte";
   import { ui, type CalendarJump } from "$lib/state/ui.svelte";
   import WeekRow from "./WeekRow.svelte";
-  import { BAR, buildWeek, lanesThatFit, monthOfWeek, revealTop, weekHeightFor } from "./weekModel";
+  import { BAR, buildWeek, lanesThatFit, monthOfWeek, revealTop, weekHeightFor, WEEKS_IN_VIEW } from "./weekModel";
 
   interface Props {
     /** 달력에 그릴 업무 · 일정 (걸러 보기를 거친 것) */
@@ -49,6 +50,11 @@
   const GLIDE_RATE = 0.2;
   /** 휠의 "줄" 단위 한 칸을 이만큼의 px 로 친다 */
   const LINE_PX = 40;
+  /** 스크롤이 이만큼(ms) 멈춰 있으면 달의 첫 주로 맞춘다 */
+  const SNAP_DELAY = 180;
+  let snapTimer = 0;
+  /** 마지막으로 맞춰 멈춘 자리(맨 위 주의 번호). 조금만 굴렸을 때 어느 쪽으로 가려 했는지 이것과 비교해 안다. */
+  let restWeek = 0;
 
   const isOff = $derived(prefs.skipOffDays ? data.isOffDay : () => false);
   const weekHeight = $derived(weekHeightFor(gridHeight));
@@ -64,11 +70,35 @@
 
   const indexOf = (date: ISODate): number => Math.floor(diffDays(first, date) / 7);
 
-  /** 화면 가운데에 걸친 주의 달을 보고 있는 달로 삼는다. */
-  function updateMonth() {
+  /** 그 달의 첫 주가 맨 위에 오는 scrollTop */
+  const monthTop = (month: ISODate): number => indexOf(weekStart(month, prefs.weekFirst)) * weekHeight;
+
+  /** 화면 가운데에 걸친 주의 달을 보고 있는 달로 삼는다. top 을 주면 그 자리에 갔을 때를 기준으로 한다. */
+  function updateMonth(top = grid?.scrollTop ?? 0) {
     if (!grid) return;
-    const ws = weekStarts[Math.floor((grid.scrollTop + grid.clientHeight / 2) / weekHeight)];
+    const ws = weekStarts[Math.floor((top + grid.clientHeight / 2) / weekHeight)];
     if (ws && monthOfWeek(ws) !== ui.month) ui.month = monthOfWeek(ws);
+  }
+
+  /** 스크롤이 멈췄을 때: 가장 가까운 달의 첫 주로 마저 움직인다. */
+  function snap() {
+    if (!grid || glideTo !== null || drag.moving || drag.resizing) return;
+    const now = grid.scrollTop;
+    const here = monthOfWeek(weekStarts[Math.floor(now / weekHeight)] ?? first);
+    const tops = [-1, 0, 1, 2].map((n) => monthTop(addMonths(here, n)));
+    let top = tops.reduce((a, b) => (Math.abs(b - now) < Math.abs(a - now) ? b : a));
+    // 휠 한두 칸처럼 조금만 굴리면 가장 가까운 자리가 떠나온 자리라 제자리로 돌아간다. 반 주 넘게 움직였으면 그 방향의 다음 달로 보낸다.
+    const rest = restWeek * weekHeight;
+    if (Math.abs(top - rest) < 1 && Math.abs(now - rest) >= weekHeight / 2) {
+      const ahead = now > rest ? tops.filter((t) => t > now) : tops.filter((t) => t < now);
+      if (ahead.length) top = now > rest ? Math.min(...ahead) : Math.max(...ahead);
+    }
+    if (Math.abs(top - now) < 1) {
+      restWeek = now / weekHeight;
+      return;
+    }
+    updateMonth(top); // 제목은 움직이기 전에 바로 바꾼다
+    glide(top, true);
   }
 
   /** 앞(위)에 주를 붙인다. 보던 자리가 밀려 내려가지 않게 붙인 만큼 스크롤 위치를 옮긴다. */
@@ -79,6 +109,7 @@
     if (!grid) return;
     grid.scrollTop += weeks * weekHeight;
     if (glideTo !== null) glideTo += weeks * weekHeight;
+    restWeek += weeks;
   }
 
   async function extendNearEdges() {
@@ -94,6 +125,8 @@
     if (jumping) return;
     updateMonth();
     extendNearEdges();
+    clearTimeout(snapTimer);
+    snapTimer = window.setTimeout(snap, SNAP_DELAY);
   }
 
   /** top 까지 부드럽게 움직인다. 이미 움직이는 중이면 목적지만 바꾼다. jump 는 달 이동처럼 이 코드가 시작한 움직임이다. */
@@ -115,6 +148,7 @@
       glideTo = null;
       if (jumping) {
         jumping = false;
+        restWeek = grid.scrollTop / weekHeight;
         updateMonth();
         extendNearEdges();
       }
@@ -130,7 +164,12 @@
   function onwheel(e: WheelEvent) {
     if (!grid || e.ctrlKey || e.deltaY === 0) return;
     const lines = e.deltaMode === WheelEvent.DOM_DELTA_LINE;
-    if (!lines && (Math.abs(e.deltaY) < 50 || !Number.isInteger(e.deltaY))) return;
+    if (!lines && (Math.abs(e.deltaY) < 50 || !Number.isInteger(e.deltaY))) {
+      // 터치패드로 다시 움직이기 시작하면 달 맞추기 중이던 움직임을 멈추고 손에 맡긴다.
+      glideTo = null;
+      jumping = false;
+      return;
+    }
     e.preventDefault();
     glide((glideTo ?? grid.scrollTop) + e.deltaY * (lines ? LINE_PX : 1), false);
   }
@@ -143,6 +182,7 @@
     return () => {
       el.removeEventListener("wheel", onwheel);
       cancelAnimationFrame(glideFrame);
+      clearTimeout(snapTimer);
     };
   });
 
@@ -158,7 +198,12 @@
       await tick();
     }
     const index = indexOf(target);
-    const top = jump.mode === "month" ? index * weekHeight : revealTop(index, weekHeight, grid.scrollTop, grid.clientHeight);
+    let top = jump.mode === "month" ? index * weekHeight : revealTop(index, weekHeight, grid.scrollTop, grid.clientHeight);
+    // 안 보이는 날짜를 찾아갈 때도 그 날이 함께 보이면 달의 첫 주에 멈춘다 (멈춘 모양을 늘 같게).
+    if (jump.mode === "reveal" && top !== null) {
+      const start = monthTop(monthStart(jump.date));
+      if (index * weekHeight - start < WEEKS_IN_VIEW * weekHeight) top = start;
+    }
     if (top === null || Math.abs(top - grid.scrollTop) < 1) {
       updateMonth();
       return;
@@ -172,7 +217,7 @@
     if (!grid || gridHeight === 0 || ready) return;
     ready = true;
     untrack(() => {
-      anchor = indexOf(weekStart(ui.month, prefs.weekFirst));
+      anchor = restWeek = indexOf(weekStart(ui.month, prefs.weekFirst));
       if (grid) grid.scrollTop = anchor * weekHeight;
     });
   });

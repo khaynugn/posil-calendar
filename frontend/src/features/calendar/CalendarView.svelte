@@ -1,5 +1,7 @@
 <!-- 달력 화면: 머리 줄(달 이동 · 할 일 추가 · 완료 숨기기)과 월 달력 -->
 <script lang="ts">
+  import { untrack } from "svelte";
+  import { fly } from "svelte/transition";
   import { toDate } from "$lib/core/dates";
   import { calendarItems, withChip } from "$lib/core/tasks";
   import { clock } from "$lib/state/clock.svelte";
@@ -13,6 +15,15 @@
   let quickAdd: ReturnType<typeof QuickAdd> | undefined = $state();
 
   const shown = $derived(toDate(ui.month));
+  // 달 이름이 바뀔 때 다음 달이면 아래에서 올라오고, 이전 달이면 위에서 내려온다.
+  // 전환 값은 전환이 시작될 때 읽히므로, 화면을 고치기 전에(pre) 방향을 정해 둔다.
+  let lastMonth = untrack(() => ui.month);
+  let dir = $state(1);
+  $effect.pre(() => {
+    const month = ui.month;
+    if (month !== lastMonth) dir = month > lastMonth ? 1 : -1;
+    lastMonth = month;
+  });
   const tasks = $derived(calendarItems(withChip(data.tasks, ui.chipId), ui.hideDone));
 
   /** 전역 단축키를 본 창에서 눌렀을 때: 창을 따로 띄우지 않고 이 입력 칸을 쓴다. */
@@ -28,7 +39,13 @@
   -->
   <header class="head">
     <div class="side left">
-      <h2>{shown.getMonth() + 1}월<span>{shown.getFullYear()}</span></h2>
+      <h2>
+        {#key ui.month}
+          <span class="ym" in:fly={{ y: 14 * dir, duration: 220 }} out:fly={{ y: -14 * dir, duration: 220 }}>
+            {shown.getMonth() + 1}월<span class="year">{shown.getFullYear()}</span>
+          </span>
+        {/key}
+      </h2>
       <IconButton icon="chevronLeft" title="이전 달" onclick={() => ui.shiftMonth(-1)} />
       <IconButton icon="chevronRight" title="다음 달" onclick={() => ui.shiftMonth(1)} />
     </div>
@@ -88,8 +105,14 @@
     flex: none;
     width: 121px;
     font-variant-numeric: tabular-nums;
+    /* 바뀌는 동안 나가는 이름과 들어오는 이름을 같은 자리에 겹쳐 두고, 위아래로 삐져나온 부분은 가린다 */
+    display: grid;
+    overflow: hidden;
   }
-  h2 span {
+  .ym {
+    grid-area: 1 / 1;
+  }
+  .year {
     margin-left: 9px;
     font-weight: 400;
     color: var(--tx-3);
