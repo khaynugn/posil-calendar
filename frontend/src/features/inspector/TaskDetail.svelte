@@ -257,15 +257,24 @@
   .field.wide {
     width: 100%;
   }
+  /* 날짜 두 칸은 나란히 놓되, 칸이 좁아 날짜가 잘릴 정도면 마감일을 아랫줄로 내린다 */
   .range {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 2px;
     color: var(--tx-3);
   }
   .range .field {
-    flex: 1;
+    flex: 1 1 122px;
     color: var(--tx);
+  }
+  /* 오른쪽 칸을 좁혔을 때: 양옆 여백과 고르는 버튼의 안쪽 여백을 줄여 상태 버튼 줄이 잘리지 않게 한다 */
+  @container inspector (max-width: 330px) {
+    .body {
+      padding: 0 16px 26px;
+      --segment-pad: 8px;
+    }
   }
 
   /* 칩: 붙은 것은 색이 차고, 안 붙은 것은 테두리만 있다 */

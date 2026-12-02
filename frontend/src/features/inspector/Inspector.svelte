@@ -1,16 +1,52 @@
 <!--
   달력 오른쪽 칸. 보여 주는 것은 세 가지 중 하나다.
   업무를 열었으면 그 상세, 날짜를 골랐으면 그날 정리, 아무것도 고르지 않았으면 날짜 미정 목록.
+  왼쪽 경계를 끌면 너비가 바뀐다 (두 번 누르면 처음 너비로). 접고 펴는 버튼은 달력 머리 줄에 있다.
 -->
 <script lang="ts">
-  import { ui } from "$lib/state/ui.svelte";
+  import { PANEL_WIDTH, ui } from "$lib/state/ui.svelte";
   import DayPanel from "./DayPanel.svelte";
   import InboxPanel from "./InboxPanel.svelte";
   import TaskDetail from "./TaskDetail.svelte";
+
+  let aside: HTMLElement | undefined = $state();
+
+  function startResize(e: PointerEvent) {
+    if (e.button !== 0 || !(e.currentTarget instanceof HTMLElement)) return;
+    e.preventDefault(); // 끄는 동안 글자가 선택되지 않게
+    // 포인터를 붙잡아 두면 손잡이 밖으로 나가도 계속 따라오고, 단추를 떼면 저절로 풀린다.
+    e.currentTarget.setPointerCapture(e.pointerId);
+  }
+
+  function resize(e: PointerEvent) {
+    if (!aside || !(e.currentTarget instanceof HTMLElement) || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
+    ui.setPanelWidth(aside.getBoundingClientRect().right - e.clientX);
+  }
+
+  function resizeByKey(e: KeyboardEvent) {
+    const direction = e.key === "ArrowLeft" ? 1 : e.key === "ArrowRight" ? -1 : 0;
+    if (direction) ui.setPanelWidth(ui.panelWidth + direction * PANEL_WIDTH.step);
+  }
 </script>
 
 <!-- data-keep-selection: 이 안을 누르는 것은 "달력 바깥을 눌러 날짜 선택 풀기"로 치지 않는다 (MainWindow) -->
-<aside class="inspector" data-keep-selection>
+<aside class="inspector" data-keep-selection bind:this={aside}>
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+  <div
+    class="resizer"
+    role="separator"
+    aria-orientation="vertical"
+    aria-label="오른쪽 칸 너비"
+    aria-valuenow={ui.panelWidth}
+    aria-valuemin={PANEL_WIDTH.min}
+    aria-valuemax={PANEL_WIDTH.max}
+    title="끌어서 너비 조절 (두 번 누르면 처음 너비)"
+    tabindex="0"
+    onpointerdown={startResize}
+    onpointermove={resize}
+    ondblclick={() => ui.setPanelWidth(PANEL_WIDTH.initial)}
+    onkeydown={resizeByKey}
+  ></div>
   {#if ui.task}
     <!-- 다른 업무로 바뀌면 칸을 새로 만든다. 고치던 글이 다음 업무로 넘어가지 않게 한다 -->
     {#key ui.task.id}
@@ -31,6 +67,38 @@
     min-width: 0;
     min-height: 0;
     border-left: 1px solid var(--line);
+    /* 안의 화면이 칸 너비에 맞춰 모양을 바꿀 수 있게 한다 (TaskDetail 의 좁은 모양) */
+    container: inspector / inline-size;
+  }
+  /* 왼쪽 경계에 걸친 손잡이. 평소엔 보이지 않고, 올리거나 끄는 동안 경계선이 강조색으로 바뀐다 */
+  .resizer {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: -5px;
+    z-index: 2;
+    width: 9px;
+    cursor: col-resize;
+    touch-action: none;
+  }
+  .resizer::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 3px;
+    width: 2px;
+    background: var(--ac);
+    opacity: 0;
+    transition: opacity 0.12s;
+  }
+  .resizer:hover::after,
+  .resizer:active::after,
+  .resizer:focus-visible::after {
+    opacity: 1;
+  }
+  .resizer:focus-visible {
+    outline: 0;
   }
 
   /* 세 화면이 함께 쓰는 틀: 머리 줄, 스크롤되는 목록, 비었을 때의 글 */

@@ -41,6 +41,7 @@
       <TextButton icon={ui.hideDone ? "eyeOff" : "eye"} active={ui.hideDone} onclick={() => (ui.hideDone = !ui.hideDone)}>
         {ui.hideDone ? "완료 보이기" : "완료 숨기기"}
       </TextButton>
+      <IconButton icon="panelRight" title={ui.panelOpen ? "오른쪽 칸 접기" : "오른쪽 칸 펴기"} active={ui.panelOpen} onclick={() => ui.togglePanel()} />
     </div>
   </header>
   <MonthGrid month={ui.month} {tasks} />

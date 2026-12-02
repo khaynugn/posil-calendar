@@ -3,6 +3,14 @@ import { addMonths, monthStart, type ISODate } from "$lib/core/dates";
 import { clock } from "./clock.svelte";
 import { data } from "./data.svelte";
 
+/** 달력 오른쪽 칸의 너비(px). 화면이 좁으면 달력 자리를 남기려고 이보다 좁게 그려질 수 있다 (MainWindow). */
+export const PANEL_WIDTH = { min: 272, max: 640, initial: 348, step: 16 } as const;
+
+// 오른쪽 칸의 너비 · 접힘은 업무 자료가 아니라 이 PC 의 화면 모양이라서 Go 의 설정이 아니라 브라우저 저장소에 둔다.
+const PANEL_WIDTH_KEY = "panel.width";
+const PANEL_CLOSED_KEY = "panel.closed";
+const clampPanelWidth = (width: number): number => Math.round(Math.min(PANEL_WIDTH.max, Math.max(PANEL_WIDTH.min, width)));
+
 /** 본 창의 화면 (왼쪽 메뉴의 항목) */
 export type Screen = "calendar" | "report" | "settings";
 
@@ -24,6 +32,10 @@ class UiState {
   hideDone = $state(false);
   /** 방금 만든 업무라서, 상세가 열리면 제목을 바로 고칠 수 있게 커서를 둔다. */
   renaming = $state(false);
+  /** 달력 오른쪽 칸을 펴 두었는지 */
+  panelOpen = $state(localStorage.getItem(PANEL_CLOSED_KEY) !== "1");
+  /** 달력 오른쪽 칸의 너비(px) */
+  panelWidth = $state(clampPanelWidth(Number(localStorage.getItem(PANEL_WIDTH_KEY)) || PANEL_WIDTH.initial));
 
   /** 상세를 열어 둔 업무. 다른 창에서 지워졌으면 undefined 가 되어 상세가 저절로 닫힌다. */
   task = $derived<Task | undefined>(this.taskId === null ? undefined : data.tasks.find((t) => t.id === this.taskId));
@@ -55,9 +67,11 @@ class UiState {
     this.month = addMonths(this.month, months);
   }
 
+  /** 상세는 오른쪽 칸에 뜨므로, 접어 두었으면 편다. */
   openTask(id: number, renaming = false) {
     this.taskId = id;
     this.renaming = renaming;
+    if (!this.panelOpen) this.togglePanel();
   }
 
   closeTask() {
@@ -68,6 +82,18 @@ class UiState {
   reveal(task: Task) {
     this.showDay(task.start);
     this.openTask(task.id);
+  }
+
+  /** 오른쪽 칸을 접거나 편다. 접으면 열어 둔 상세도 닫는다. */
+  togglePanel() {
+    this.panelOpen = !this.panelOpen;
+    if (!this.panelOpen) this.taskId = null;
+    localStorage.setItem(PANEL_CLOSED_KEY, this.panelOpen ? "0" : "1");
+  }
+
+  setPanelWidth(width: number) {
+    this.panelWidth = clampPanelWidth(width);
+    localStorage.setItem(PANEL_WIDTH_KEY, String(this.panelWidth));
   }
 
   toggleChip(id: number) {

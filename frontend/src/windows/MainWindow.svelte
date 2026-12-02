@@ -57,10 +57,10 @@
   <TitleBar onquick={quickAdd} />
   <div class="body">
     <Sidebar />
-    <main class="card" class:split={ui.screen === "calendar"}>
+    <main class="card" class:split={ui.screen === "calendar" && ui.panelOpen} style:--panel-w="{ui.panelWidth}px">
       {#if ui.screen === "calendar"}
         <CalendarView bind:this={calendar} />
-        <Inspector />
+        {#if ui.panelOpen}<Inspector />{/if}
       {:else if ui.screen === "report"}
         <ReportView />
       {:else}
@@ -94,8 +94,8 @@
     box-shadow: var(--shadow-card);
     overflow: hidden;
   }
-  /* 달력 화면: 달력 | 오른쪽 칸 */
+  /* 달력 화면: 달력 | 오른쪽 칸. 오른쪽 칸은 사용자가 정한 너비로 두되 달력에 560px 는 남긴다 */
   .card.split {
-    grid-template-columns: minmax(0, 1fr) 348px;
+    grid-template-columns: minmax(0, 1fr) min(var(--panel-w), 100% - 560px);
   }
 </style>

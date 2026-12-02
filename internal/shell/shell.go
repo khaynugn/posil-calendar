@@ -24,7 +24,7 @@ const (
 	appTitle = "Work Planner"
 
 	// 사용자가 맞춰 놓고 쓰던 창 크기다. 이 너비에서는 달력 머리 줄이 두 줄로 놓인다
-	// (왼쪽 메뉴 236px, 오른쪽 칸 348px 를 뺀 달력 폭이 980px 를 넘어야 한 줄이 된다).
+	// (왼쪽 메뉴 208px, 오른쪽 칸 처음 너비 348px 를 뺀 달력 폭이 980px 를 넘어야 한 줄이 된다).
 	mainWidth, mainHeight       = 1300, 855
 	mainMinWidth, mainMinHeight = 1180, 720
 

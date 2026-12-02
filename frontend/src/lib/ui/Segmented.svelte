@@ -38,7 +38,8 @@
     align-items: center;
     gap: 7px;
     height: 30px;
-    padding: 0 13px;
+    /* 좁은 자리에 놓는 쪽이 --segment-pad 로 줄일 수 있다 */
+    padding: 0 var(--segment-pad, 13px);
     border-radius: 9px;
     font-size: 13.5px;
     color: var(--tx-2);

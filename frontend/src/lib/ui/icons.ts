@@ -24,6 +24,7 @@ export const ICON_PATHS = {
   download: "M12 4v11M7 11l5 5 5-5M5 20h14",
   hash: "M9 4L7 20M17 4l-2 16M4 9h16M3 15h16",
   repeat: "M4 11a8 8 0 0114-4l2 2M20 4v5h-5M20 13a8 8 0 01-14 4l-2-2M4 20v-5h5",
+  panelRight: "M4 5h16v14H4zM15 5v14",
   // 창 버튼 세 개는 12px(절반 배율)로 그린다 (TitleBar 의 WINDOW_GLYPH).
   // 좌표를 홀수로 두어 선의 중심이 화면 픽셀 한가운데에 온다. 그래야 선의 심이 한 줄에 100%로 그려진다.
   // 짝수 좌표로 두면 선이 픽셀 경계에 걸려 두 줄에 반씩 번지고 흐려 보인다.
