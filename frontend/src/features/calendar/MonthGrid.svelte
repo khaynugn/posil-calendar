@@ -46,12 +46,10 @@
   /** 지금 움직임이 달 이동처럼 이 코드가 시작한 것이다. 그동안은 제목을 바꾸지 않는다 (지나가는 달이 깜박이지 않게). */
   let jumping = false;
   let ready = false;
-  /** 한 프레임에 남은 거리의 이만큼씩 다가간다. 클수록 빨리 멈춘다 (0.2 면 약 0.3초) */
-  const GLIDE_RATE = 0.2;
-  /** 휠의 "줄" 단위 한 칸을 이만큼의 px 로 친다 */
-  const LINE_PX = 40;
-  /** 스크롤이 이만큼(ms) 멈춰 있으면 달의 첫 주로 맞춘다 */
-  const SNAP_DELAY = 180;
+  /** 한 프레임에 남은 거리의 이만큼씩 다가간다. 클수록 빨리 멈춘다 (0.16 이면 약 0.4초) */
+  const GLIDE_RATE = 0.16;
+  /** 터치패드 스크롤이 이만큼(ms) 멈춰 있으면 달의 첫 주로 맞춘다 */
+  const SNAP_DELAY = 250;
   let snapTimer = 0;
   /** 마지막으로 맞춰 멈춘 자리(맨 위 주의 번호). 조금만 굴렸을 때 어느 쪽으로 가려 했는지 이것과 비교해 안다. */
   let restWeek = 0;
@@ -73,43 +71,58 @@
   /** 그 달의 첫 주가 맨 위에 오는 scrollTop */
   const monthTop = (month: ISODate): number => indexOf(weekStart(month, prefs.weekFirst)) * weekHeight;
 
+  /** scrollTop 이 top 일 때 그 높이에 걸친 주의 첫날. 아직 그리지 않은 범위여도 계산한다. */
+  const weekAt = (top: number): ISODate => addDays(first, Math.floor(top / weekHeight) * 7);
+
   /** 화면 가운데에 걸친 주의 달을 보고 있는 달로 삼는다. top 을 주면 그 자리에 갔을 때를 기준으로 한다. */
   function updateMonth(top = grid?.scrollTop ?? 0) {
     if (!grid) return;
-    const ws = weekStarts[Math.floor((top + grid.clientHeight / 2) / weekHeight)];
-    if (ws && monthOfWeek(ws) !== ui.month) ui.month = monthOfWeek(ws);
+    const month = monthOfWeek(weekAt(top + grid.clientHeight / 2));
+    if (month !== ui.month) ui.month = month;
   }
 
-  /** 스크롤이 멈췄을 때: 가장 가까운 달의 첫 주로 마저 움직인다. */
+  /** top 근처 달들의 첫 주 자리 (top 이 걸친 달의 앞 달부터 두 달 뒤까지) */
+  function monthTopsAround(top: number): number[] {
+    const here = monthOfWeek(weekAt(top));
+    return [-1, 0, 1, 2].map((n) => monthTop(addMonths(here, n)));
+  }
+
+  /** top 에서 dir 방향(1 아래, -1 위)으로 가장 가까운 다음 달의 첫 주 자리 */
+  function nextMonthTop(top: number, dir: number): number {
+    const tops = monthTopsAround(top);
+    return dir > 0 ? Math.min(...tops.filter((t) => t > top + 1)) : Math.max(...tops.filter((t) => t < top - 1));
+  }
+
+  /** 달의 첫 주 자리로 부드럽게 움직인다. 제목은 움직이기 전에 바로 바꾼다. */
+  function glideToMonth(top: number) {
+    updateMonth(top);
+    glide(top, true);
+  }
+
+  /** 터치패드 스크롤이 멈췄을 때: 가장 가까운 달의 첫 주로 마저 움직인다. */
   function snap() {
     if (!grid || glideTo !== null || drag.moving || drag.resizing) return;
     const now = grid.scrollTop;
-    const here = monthOfWeek(weekStarts[Math.floor(now / weekHeight)] ?? first);
-    const tops = [-1, 0, 1, 2].map((n) => monthTop(addMonths(here, n)));
-    let top = tops.reduce((a, b) => (Math.abs(b - now) < Math.abs(a - now) ? b : a));
-    // 휠 한두 칸처럼 조금만 굴리면 가장 가까운 자리가 떠나온 자리라 제자리로 돌아간다. 반 주 넘게 움직였으면 그 방향의 다음 달로 보낸다.
+    let top = monthTopsAround(now).reduce((a, b) => (Math.abs(b - now) < Math.abs(a - now) ? b : a));
+    // 조금만 움직였으면 가장 가까운 자리가 떠나온 자리라 제자리로 돌아간다. 4분의 1 주 넘게 움직였으면 그 방향의 다음 달로 보낸다.
     const rest = restWeek * weekHeight;
-    if (Math.abs(top - rest) < 1 && Math.abs(now - rest) >= weekHeight / 2) {
-      const ahead = now > rest ? tops.filter((t) => t > now) : tops.filter((t) => t < now);
-      if (ahead.length) top = now > rest ? Math.min(...ahead) : Math.max(...ahead);
-    }
+    if (Math.abs(top - rest) < 1 && Math.abs(now - rest) >= weekHeight / 4) top = nextMonthTop(now, now - rest);
     if (Math.abs(top - now) < 1) {
       restWeek = now / weekHeight;
       return;
     }
-    updateMonth(top); // 제목은 움직이기 전에 바로 바꾼다
-    glide(top, true);
+    glideToMonth(top);
   }
 
   /** 앞(위)에 주를 붙인다. 보던 자리가 밀려 내려가지 않게 붙인 만큼 스크롤 위치를 옮긴다. */
   async function prepend(weeks: number) {
+    // 목적지 · 멈춘 자리는 first 와 같은 때 옮긴다. 그 사이에 휠이 다음 목적지를 계산해도 어긋나지 않게.
     first = addDays(first, -7 * weeks);
     count += weeks;
-    await tick();
-    if (!grid) return;
-    grid.scrollTop += weeks * weekHeight;
     if (glideTo !== null) glideTo += weeks * weekHeight;
     restWeek += weeks;
+    await tick();
+    if (grid) grid.scrollTop += weeks * weekHeight;
   }
 
   async function extendNearEdges() {
@@ -122,9 +135,9 @@
   function onscroll() {
     if (!grid) return;
     anchor = grid.scrollTop / weekHeight;
+    extendNearEdges();
     if (jumping) return;
     updateMonth();
-    extendNearEdges();
     clearTimeout(snapTimer);
     snapTimer = window.setTimeout(snap, SNAP_DELAY);
   }
@@ -132,8 +145,12 @@
   /** top 까지 부드럽게 움직인다. 이미 움직이는 중이면 목적지만 바꾼다. jump 는 달 이동처럼 이 코드가 시작한 움직임이다. */
   function glide(top: number, jump: boolean) {
     if (!grid) return;
-    glideTo = Math.max(0, Math.min(top, grid.scrollHeight - grid.clientHeight));
+    glideTo = top;
     jumping = jump;
+    // 휠을 빠르게 여러 칸 굴려 목적지가 그려 둔 범위 밖이면 먼저 넓힌다 (다음 프레임 전에 그려진다).
+    const below = Math.ceil(top / weekHeight) + WEEKS_IN_VIEW + EDGE_WEEKS - count;
+    if (below > 0) count += below;
+    if (top < EDGE_WEEKS * weekHeight) prepend(AROUND + Math.ceil(Math.max(0, -top) / weekHeight));
     if (!glideFrame) glideFrame = requestAnimationFrame(step);
   }
 
@@ -158,20 +175,24 @@
   }
 
   /**
-   * 마우스 휠 한 칸은 브라우저가 한 번에 뛰어넘을 수 있어서 직접 부드럽게 움직인다.
-   * 터치패드는 이미 잘게 나뉘어 오므로(소수 · 작은 값) 브라우저에 맡긴다. Ctrl + 휠(확대)도 건드리지 않는다.
+   * 마우스 휠은 한 칸에 한 달씩 넘긴다 (여러 칸을 빠르게 굴리면 그만큼 쌓인다).
+   * 한 칸의 px 는 Windows 의 "한 번에 스크롤할 줄 수" 설정에 따라 달라서(이 PC 는 2줄이라 66.7px) 거리로는 가르지 않는다.
+   * 휠 한 칸은 wheelDeltaY 가 120 의 배수로 오고, 터치패드는 잘게 나뉜 값으로 와서 그것으로 가른다.
+   * 터치패드는 브라우저에 맡기고, 멈추면 snap 이 달에 맞춘다. Ctrl + 휠(확대)은 건드리지 않는다.
    */
   function onwheel(e: WheelEvent) {
     if (!grid || e.ctrlKey || e.deltaY === 0) return;
-    const lines = e.deltaMode === WheelEvent.DOM_DELTA_LINE;
-    if (!lines && (Math.abs(e.deltaY) < 50 || !Number.isInteger(e.deltaY))) {
+    // wheelDeltaY 는 표준에서 빠졌지만 WebView2(Chromium)는 보낸다. 휠과 터치패드를 가를 다른 값이 없다.
+    const wheelDelta = (e as WheelEvent & { wheelDeltaY?: number }).wheelDeltaY ?? 0;
+    const notch = e.deltaMode === WheelEvent.DOM_DELTA_LINE || (wheelDelta !== 0 && wheelDelta % 120 === 0);
+    if (!notch) {
       // 터치패드로 다시 움직이기 시작하면 달 맞추기 중이던 움직임을 멈추고 손에 맡긴다.
       glideTo = null;
       jumping = false;
       return;
     }
     e.preventDefault();
-    glide((glideTo ?? grid.scrollTop) + e.deltaY * (lines ? LINE_PX : 1), false);
+    glideToMonth(nextMonthTop(glideTo ?? grid.scrollTop, Math.sign(e.deltaY)));
   }
 
   // 휠을 직접 처리하려면 기본 동작을 막아야 하므로 passive 가 아닌 리스너로 붙인다.
