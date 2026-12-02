@@ -10,6 +10,7 @@
   import IconButton from "$lib/ui/IconButton.svelte";
   import TextButton from "$lib/ui/TextButton.svelte";
   import QuickAdd from "$features/quickadd/QuickAdd.svelte";
+  import MonthPicker from "$lib/ui/MonthPicker.svelte";
   import MonthGrid from "./MonthGrid.svelte";
 
   let quickAdd: ReturnType<typeof QuickAdd> | undefined = $state();
@@ -26,11 +27,35 @@
   });
   const tasks = $derived(calendarItems(withChip(data.tasks, ui.chipId), ui.hideDone));
 
+  // 제목을 누르면 뜨는 달 목록
+  let picking = $state(false);
+  let anchor: HTMLDivElement | undefined = $state();
+
+  function pickMonth(month: string) {
+    picking = false;
+    ui.showMonth(month);
+  }
+
+  /** 목록과 제목 바깥을 누르면 닫는다. */
+  function onWindowClick(e: MouseEvent) {
+    if (picking && !(e.target instanceof Node && anchor?.contains(e.target))) picking = false;
+  }
+
+  /** 목록이 열려 있을 때의 Esc 는 목록만 닫는다. 창의 다른 Esc 처리(상세 닫기 등)보다 먼저 받는다. */
+  function onWindowKeydown(e: KeyboardEvent) {
+    if (!picking || e.key !== "Escape") return;
+    e.preventDefault();
+    e.stopPropagation();
+    picking = false;
+  }
+
   /** 전역 단축키를 본 창에서 눌렀을 때: 창을 따로 띄우지 않고 이 입력 칸을 쓴다. */
   export function focusQuickAdd() {
     quickAdd?.focus();
   }
 </script>
+
+<svelte:window onclick={onWindowClick} onkeydowncapture={onWindowKeydown} />
 
 <section class="view">
   <!--
@@ -39,13 +64,21 @@
   -->
   <header class="head">
     <div class="side left">
-      <h2>
-        {#key ui.month}
-          <span class="ym" in:fly={{ y: 14 * dir, duration: 220 }} out:fly={{ y: -14 * dir, duration: 220 }}>
-            {shown.getMonth() + 1}월<span class="year">{shown.getFullYear()}</span>
-          </span>
-        {/key}
-      </h2>
+      <!-- data-keep-selection: 달 목록을 누르는 것은 "달력 바깥을 눌러 날짜 선택 풀기"로 치지 않는다 (MainWindow) -->
+      <div class="anchor" bind:this={anchor} data-keep-selection>
+        <h2>
+          <button type="button" class="title" title="달 고르기" aria-expanded={picking} onclick={() => (picking = !picking)}>
+            {#key ui.month}
+              <span class="ym" in:fly={{ y: 14 * dir, duration: 220 }} out:fly={{ y: -14 * dir, duration: 220 }}>
+                {shown.getMonth() + 1}월<span class="year">{shown.getFullYear()}</span>
+              </span>
+            {/key}
+          </button>
+        </h2>
+        {#if picking}
+          <MonthPicker value={ui.month} today={clock.today} onpick={pickMonth} />
+        {/if}
+      </div>
       <IconButton icon="chevronLeft" title="이전 달" onclick={() => ui.shiftMonth(-1)} />
       <IconButton icon="chevronRight" title="다음 달" onclick={() => ui.shiftMonth(1)} />
     </div>
@@ -96,18 +129,31 @@
     justify-content: flex-end;
     gap: 2px;
   }
+  .anchor {
+    position: relative;
+    flex: none;
+    margin-right: 12px;
+  }
   h2 {
-    margin: 0 12px 0 0;
+    margin: 0;
     font-size: 24px;
     font-weight: 700;
     white-space: nowrap;
-    /* 달이 바뀌어도 옆의 화살표가 움직이지 않게 너비를 고정한다. 가장 넓은 "12월 2026" 이 120px 이다 */
-    flex: none;
-    width: 121px;
     font-variant-numeric: tabular-nums;
+  }
+  .title {
+    /* 달이 바뀌어도 옆의 화살표가 움직이지 않게 너비를 고정한다. 가장 넓은 "12월 2026" 이 120px 이다 */
+    width: 121px;
     /* 바뀌는 동안 나가는 이름과 들어오는 이름을 같은 자리에 겹쳐 두고, 위아래로 삐져나온 부분은 가린다 */
     display: grid;
     overflow: hidden;
+    font-weight: inherit;
+    text-align: left;
+    border-radius: 8px;
+  }
+  .title:hover .year,
+  .title[aria-expanded="true"] .year {
+    color: var(--tx-2);
   }
   .ym {
     grid-area: 1 / 1;
@@ -116,6 +162,7 @@
     margin-left: 9px;
     font-weight: 400;
     color: var(--tx-3);
+    transition: color 0.15s;
   }
   .add {
     display: flex;
