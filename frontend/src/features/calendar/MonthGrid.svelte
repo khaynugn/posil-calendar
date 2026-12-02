@@ -10,6 +10,7 @@
   import { tick, untrack } from "svelte";
   import type { Task } from "$lib/api";
   import { addDays, addMonths, diffDays, monthStart, weekdayOrder, weekStart, WEEKDAYS, type ISODate } from "$lib/core/dates";
+  import { plannedBetween } from "$lib/core/repeat";
   import { movedRange, resizedRange } from "$lib/core/tasks";
   import { actions } from "$lib/state/actions";
   import { clock } from "$lib/state/clock.svelte";
@@ -71,9 +72,15 @@
   // 주 높이에 따라 한 주에 그릴 수 있는 줄 수가 달라진다. 넘치는 것은 날짜 옆 "+N" 으로 표시된다.
   const maxLanes = $derived(lanesThatFit(weekHeight));
   // 기간을 조절하는 동안에는 저장 전이라도 끌고 있는 기간으로 그려 보여 준다.
+  // 반복 업무의 앞으로 올 건은 그려 둔 범위 안에서만 계산해 흐리게 더한다 (저장된 것은 지금 건 하나).
+  // 매일 반복은 건이 많아 계산이 무거우므로, 기간을 끄는 동안 다시 계산하지 않게 따로 둔다.
+  const planned = $derived(plannedBetween(tasks, clock.today, first, addDays(first, count * 7 - 1), data.isOffDay));
   const shown = $derived.by(() => {
     const r = drag.resizing;
-    return r ? tasks.map((t) => (t.id === r.id ? { ...t, start: r.start, due: r.due } : t)) : tasks;
+    if (!r) return [...tasks, ...planned];
+    // 끄는 동안은 그 업무의 예정 건을 감춘다. 저장 전 기간과 겹쳐 보이지 않게 (놓으면 새 기간으로 다시 계산된다).
+    const real = tasks.map((t) => (t.id === r.id ? { ...t, start: r.start, due: r.due } : t));
+    return [...real, ...planned.filter((t) => t.id !== r.id)];
   });
   const weeks = $derived(weekStarts.map((ws) => buildWeek(shown, ws, maxLanes, isOff)));
 

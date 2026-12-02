@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"embed"
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -77,18 +78,55 @@ func (s *Store) migrate(ctx context.Context) error {
 		if err != nil {
 			return fmt.Errorf("스키마 파일 읽기 %s: %w", name, err)
 		}
-		err = s.withTx(ctx, func(tx *sql.Tx) error {
-			if _, err := tx.ExecContext(ctx, string(body)); err != nil {
-				return err
-			}
-			_, err := tx.ExecContext(ctx, fmt.Sprintf("PRAGMA user_version = %d", version))
-			return err
-		})
-		if err != nil {
+		if err := s.applyMigration(ctx, string(body), version); err != nil {
 			return fmt.Errorf("스키마 올리기 %s: %w", name, err)
 		}
 	}
 	return nil
+}
+
+// applyMigration 은 스키마 파일 하나를 트랜잭션 하나로 실행한다.
+// 표를 새로 만들어 옮기는 파일(0002 등)이 있어서 SQLite 의 절차대로 외래 키를 끄고 돌린다.
+// 켜 둔 채로 표를 지우면 그 표를 가리키는 체크리스트 · 메모가 함께 지워진다.
+// 외래 키 설정은 트랜잭션 안에서 바꿀 수 없고 연결마다 따로라, 연결 하나를 붙잡고 끄기 · 실행 · 켜기를 한다.
+func (s *Store) applyMigration(ctx context.Context, body string, version int) (err error) {
+	conn, err := s.db.Conn(ctx)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	if _, err := conn.ExecContext(ctx, "PRAGMA foreign_keys = OFF"); err != nil {
+		return err
+	}
+	// 다시 켜지 못하면 이 연결로 업무를 지울 때 딸린 줄이 남으므로, 열기를 실패로 돌린다.
+	defer func() {
+		if _, onErr := conn.ExecContext(context.WithoutCancel(ctx), "PRAGMA foreign_keys = ON"); onErr != nil && err == nil {
+			err = fmt.Errorf("외래 키 다시 켜기: %w", onErr)
+		}
+	}()
+
+	tx, err := conn.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() // 커밋한 뒤에는 아무 일도 하지 않는다
+	if _, err := tx.ExecContext(ctx, body); err != nil {
+		return err
+	}
+	// 꺼 둔 동안 어긋난 참조가 생겼으면 되돌린다.
+	broken, err := tx.QueryContext(ctx, "PRAGMA foreign_key_check")
+	if err != nil {
+		return err
+	}
+	hasBroken := broken.Next()
+	broken.Close()
+	if hasBroken {
+		return errors.New("옮긴 뒤 표 사이의 참조가 어긋났습니다")
+	}
+	if _, err := tx.ExecContext(ctx, fmt.Sprintf("PRAGMA user_version = %d", version)); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // withTx 는 fn 을 트랜잭션 하나로 실행한다. fn 이 오류를 내면 모두 되돌린다.

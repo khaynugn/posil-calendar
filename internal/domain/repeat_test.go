@@ -1,6 +1,10 @@
 package domain
 
-import "testing"
+import (
+	"encoding/json"
+	"os"
+	"testing"
+)
 
 func TestHolidays(t *testing.T) {
 	names := map[string]string{
@@ -83,28 +87,23 @@ func TestNextOccurrence(t *testing.T) {
 		t.Fatal("반복이 없는 업무다")
 	}
 
-	cases := []struct {
-		name       string
-		start, due string
-		repeat     Repeat
-		today      string
-		wantStart  string
-		wantDue    string
-	}{
-		{"매일: 다음 날", "2026-12-01", "2026-12-01", RepeatDaily, "2026-12-02", "2026-12-02", "2026-12-02"},
-		{"매일: 주말을 건너뛴다", "2026-12-04", "2026-12-04", RepeatDaily, "2026-12-05", "2026-12-07", "2026-12-07"},
-		{"매일: 성탄절과 주말을 건너뛴다", "2026-12-24", "2026-12-24", RepeatDaily, "2026-12-25", "2026-12-28", "2026-12-28"},
-		{"매주: 기간의 길이를 지킨다", "2026-12-03", "2026-12-08", RepeatWeekly, "2026-12-09", "2026-12-10", "2026-12-15"},
-		{"매월: 같은 날", "2026-12-15", "2026-12-15", RepeatMonthly, "2026-12-16", "2027-01-15", "2027-01-15"},
-		{"매월: 없는 날은 말일로", "2027-01-30", "2027-01-30", RepeatMonthly, "2027-01-31", "2027-02-28", "2027-02-28"},
-		{"매월: 말일은 계속 말일", "2027-02-28", "2027-02-28", RepeatMonthly, "2027-03-01", "2027-03-31", "2027-03-31"},
-		{"매월: 밀려도 날짜는 처음 날짜 기준", "2027-01-31", "2027-01-31", RepeatMonthly, "2027-03-05", "2027-03-31", "2027-03-31"},
+	// 다음 날짜 사례는 화면의 예정 미리보기 테스트(frontend/src/lib/core/repeat.test.ts)와 함께 쓴다.
+	raw, err := os.ReadFile("testdata/repeat_cases.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases []struct {
+		Name, Start, Due, Today, WantStart, WantDue string
+		Repeat                                      Repeat
+	}
+	if err := json.Unmarshal(raw, &cases); err != nil || len(cases) == 0 {
+		t.Fatalf("사례 파일 읽기: %v", err)
 	}
 	for _, c := range cases {
-		task := Task{Kind: KindEvent, Title: "x", Start: c.start, Due: c.due, Repeat: c.repeat}
-		next, ok := task.NextOccurrence(c.today)
-		if !ok || next.Start != c.wantStart || next.Due != c.wantDue {
-			t.Errorf("%s: %s~%s (%v), 기대 %s~%s", c.name, next.Start, next.Due, ok, c.wantStart, c.wantDue)
+		task := Task{Kind: KindEvent, Title: "x", Start: c.Start, Due: c.Due, Repeat: c.Repeat}
+		next, ok := task.NextOccurrence(c.Today)
+		if !ok || next.Start != c.WantStart || next.Due != c.WantDue {
+			t.Errorf("%s: %s~%s (%v), 기대 %s~%s", c.Name, next.Start, next.Due, ok, c.WantStart, c.WantDue)
 		}
 	}
 }
@@ -126,7 +125,7 @@ func TestRepeatNeedsDate(t *testing.T) {
 	if _, _, err := repeating.Apply(TaskPatch{Start: &empty, Due: &empty}, "2026-12-01"); err == nil {
 		t.Fatal("반복하는 업무의 날짜를 지울 수 없다")
 	}
-	bad := Repeat("yearly")
+	bad := Repeat("hourly")
 	if _, _, err := dated.Apply(TaskPatch{Repeat: &bad}, "2026-12-01"); err == nil {
 		t.Fatal("알 수 없는 반복은 거절해야 한다")
 	}

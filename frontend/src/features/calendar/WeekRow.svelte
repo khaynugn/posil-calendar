@@ -2,6 +2,7 @@
 <script lang="ts">
   import type { Task } from "$lib/api";
   import { md, toDate, weekday, type ISODate } from "$lib/core/dates";
+  import { isPlanned, itemKey } from "$lib/core/repeat";
   import { actions } from "$lib/state/actions";
   import { data } from "$lib/state/data.svelte";
   import { drag } from "$lib/state/drag.svelte";
@@ -50,11 +51,12 @@
   </div>
 
   <div class="bars">
-    {#each week.connectors as c (c.item.id)}
+    {#each week.connectors as c (itemKey(c.item))}
       {@const hue = data.hueOf(c.item)}
       <i
         class="connector"
         class:plain={hue === undefined}
+        class:planned={isPlanned(c.item)}
         class:flat-left={c.flatLeft}
         class:flat-right={c.flatRight}
         style:grid-column="{c.col + 1} / span {c.span}"
@@ -62,7 +64,7 @@
         style:--h={hue}
       ></i>
     {/each}
-    {#each week.pieces as piece (`${piece.item.id}:${piece.col}`)}
+    {#each week.pieces as piece (`${itemKey(piece.item)}:${piece.col}`)}
       <TaskBar {piece} ws={week.ws} />
     {/each}
   </div>
@@ -193,6 +195,10 @@
   }
   .connector.plain {
     background: var(--fill-strong);
+  }
+  /* 반복의 예정 건은 막대(TaskBar .planned)와 같이 흐리게 */
+  .connector.planned {
+    opacity: 0.45;
   }
   .connector.flat-left {
     margin-left: 0;

@@ -43,6 +43,7 @@ const (
 	RepeatDaily   Repeat = "daily"
 	RepeatWeekly  Repeat = "weekly"
 	RepeatMonthly Repeat = "monthly"
+	RepeatYearly  Repeat = "yearly"
 )
 
 // DateLayout 은 날짜를 글자로 주고받는 형식이다 (예: 2026-12-01).
@@ -140,7 +141,7 @@ func (s Status) Valid() bool {
 func (p Priority) Valid() bool { return p >= PriorityHigh && p <= PriorityLow }
 
 func (r Repeat) Valid() bool {
-	return r == RepeatNone || r == RepeatDaily || r == RepeatWeekly || r == RepeatMonthly
+	return r == RepeatNone || r == RepeatDaily || r == RepeatWeekly || r == RepeatMonthly || r == RepeatYearly
 }
 
 // ValidDate 는 YYYY-MM-DD 형식의 실제 날짜인지 알려준다.

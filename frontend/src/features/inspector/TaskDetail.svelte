@@ -34,6 +34,7 @@
     { value: Repeat.RepeatDaily, label: "매일" },
     { value: Repeat.RepeatWeekly, label: "매주" },
     { value: Repeat.RepeatMonthly, label: "매월" },
+    { value: Repeat.RepeatYearly, label: "매년" },
   ];
 
   let titleInput: HTMLInputElement | undefined = $state();

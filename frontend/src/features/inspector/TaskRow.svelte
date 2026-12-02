@@ -1,6 +1,11 @@
-<!-- 오른쪽 칸 목록의 한 줄. 누르면 상세가 열리고, 달력으로 끌어다 놓으면 그 날짜로 옮겨진다. 오른쪽 단추로 누르면 메뉴가 뜬다 -->
+<!--
+  오른쪽 칸 목록의 한 줄. 누르면 상세가 열리고, 달력으로 끌어다 놓으면 그 날짜로 옮겨진다. 오른쪽 단추로 누르면 메뉴가 뜬다.
+  반복의 예정 건은 흐리게, 상태 단추 자리에 반복 아이콘을 두고, 누르면 그 반복의 지금 건을 연다 (끌기 · 메뉴 없음).
+-->
 <script lang="ts">
   import { Kind, Priority, Status, type Task } from "$lib/api";
+  import { md } from "$lib/core/dates";
+  import { isPlanned } from "$lib/core/repeat";
   import { rowNote } from "$lib/core/tasks";
   import { actions } from "$lib/state/actions";
   import { clock } from "$lib/state/clock.svelte";
@@ -15,11 +20,17 @@
   }
   let { task }: Props = $props();
 
+  const planned = $derived(isPlanned(task));
   const isEvent = $derived(task.kind === Kind.KindEvent);
-  const isDone = $derived(!isEvent && task.status === Status.StatusDone);
+  const isDone = $derived(!isEvent && !planned && task.status === Status.StatusDone);
   const hue = $derived(data.hueOf(task));
-  const note = $derived(rowNote(task, clock.today));
-  const showFlag = $derived(!isEvent && !isDone && task.priority === Priority.PriorityHigh);
+  // 예정 건의 체크리스트 진행은 지금 건의 것이라 적지 않는다. 일정은 시각, 여러 날 업무는 끝나는 날만 적는다.
+  const note = $derived(
+    planned
+      ? { text: isEvent ? task.time : task.start !== task.due ? `~${md(task.due)}` : "", late: false }
+      : rowNote(task, clock.today),
+  );
+  const showFlag = $derived(!planned && !isEvent && !isDone && task.priority === Priority.PriorityHigh);
 
   function open() {
     ui.openTask(task.id);
@@ -27,11 +38,12 @@
 
   function openMenu(e: MouseEvent) {
     e.preventDefault();
+    if (planned) return;
     ui.openMenu(task.id, e.clientX, e.clientY);
   }
 
   function ondragstart(e: DragEvent) {
-    if (!e.dataTransfer) return;
+    if (planned || !e.dataTransfer) return e.preventDefault();
     e.dataTransfer.effectAllowed = "move";
     e.dataTransfer.setData("text/plain", String(task.id));
     // 목록의 줄은 시작일을 잡은 것으로 본다: 놓은 날짜가 새 시작일이 된다.
@@ -42,17 +54,20 @@
 <div
   class="row"
   class:done={isDone}
-  title={task.title}
+  class:planned
+  title={planned ? `반복 예정: ${task.title}` : task.title}
   role="button"
   tabindex="0"
-  draggable="true"
+  draggable={!planned}
   onclick={open}
   oncontextmenu={openMenu}
   onkeydown={(e) => e.key === "Enter" && e.target === e.currentTarget && open()}
   {ondragstart}
   ondragend={() => drag.endMove()}
 >
-  {#if isEvent}
+  {#if planned}
+    <span class="lead"><Icon name="repeat" size={15} /></span>
+  {:else if isEvent}
     <span class="lead"><i class="dot" class:hue-dot={hue !== undefined} style:--h={hue}></i></span>
   {:else}
     <StatusButton status={task.status} onclick={() => actions.cycleStatus(task)} />
@@ -97,6 +112,12 @@
   }
   .done .title {
     text-decoration: line-through;
+    color: var(--tx-3);
+  }
+  .planned {
+    opacity: 0.55;
+  }
+  .planned .lead {
     color: var(--tx-3);
   }
   .flag {

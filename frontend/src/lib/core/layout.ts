@@ -5,6 +5,8 @@ export interface Span {
   id: number;
   start: ISODate;
   due: ISODate;
+  /** 반복의 예정 건 (repeat.ts). 줄이 모자라면 실제 업무에 먼저 자리를 준다 */
+  planned?: boolean;
 }
 
 /** 한 주 안에서 막대 하나가 차지하는 자리 */
@@ -26,14 +28,15 @@ const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 /**
  * 한 주에 걸치는 항목들이 서로 겹치지 않게 줄을 배정한다.
- * 먼저 시작한 것, 같으면 더 긴 것이 위로 간다.
+ * 실제 업무가 반복의 예정 건보다 먼저 줄을 받는다 (줄이 모자라 "+N" 으로 접히는 것은 예정 건부터).
+ * 그다음은 먼저 시작한 것, 같으면 더 긴 것이 위로 간다.
  */
 export function layoutWeek<T extends Span>(items: T[], ws: ISODate): Segment<T>[] {
   const we = addDays(ws, 6);
   const laneEnds: number[] = [];
   return items
     .filter((t) => t.start !== "" && t.start <= we && t.due >= ws)
-    .sort((a, b) => compare(a.start, b.start) || diffDays(b.start, b.due) - diffDays(a.start, a.due) || a.id - b.id)
+    .sort((a, b) => Number(a.planned ?? false) - Number(b.planned ?? false) || compare(a.start, b.start) || diffDays(b.start, b.due) - diffDays(a.start, a.due) || a.id - b.id)
     .map((item) => {
       const col = Math.max(0, diffDays(ws, item.start));
       const end = Math.min(6, diffDays(ws, item.due));

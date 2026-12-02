@@ -57,6 +57,10 @@ func (t Task) NextOccurrence(today string) (next Task, ok bool) {
 //   - 매일: 쉬는 날(주말 · 공휴일)을 건너뛴 다음 날
 //   - 매주: 7일 뒤
 //   - 매월: 다음 달 같은 날. 그 달에 없는 날이면 말일로 당기고, 말일에서 시작했으면 계속 말일로 둔다
+//   - 매년: 1년 뒤 같은 날. 없는 날(평년의 2/29)이면 2/28 로 당긴다. 매월과 달리 말일을 따라가지 않는다 (2/28 이 윤년에 2/29 로 옮겨 가지 않게)
+//
+// 화면의 예정 미리보기(frontend/src/lib/core/repeat.ts)가 같은 규칙을 따른다. 바꾸면 둘 다 바꾸고,
+// 두 쪽 테스트가 함께 읽는 testdata/repeat_cases.json 에 사례를 더한다.
 func nextRepeatDate(from time.Time, repeat Repeat, earliest string) time.Time {
 	const limit = 5000 // 잘못된 값으로 끝없이 도는 일을 막는다 (매일 반복 기준 13년 남짓)
 	candidate := func(step int) time.Time {
@@ -66,7 +70,9 @@ func nextRepeatDate(from time.Time, repeat Repeat, earliest string) time.Time {
 		case RepeatWeekly:
 			return from.AddDate(0, 0, 7*step)
 		case RepeatMonthly:
-			return addMonths(from, step)
+			return addMonths(from, step, true)
+		case RepeatYearly:
+			return addMonths(from, 12*step, false)
 		}
 		return time.Time{}
 	}
@@ -84,14 +90,16 @@ func nextRepeatDate(from time.Time, repeat Repeat, earliest string) time.Time {
 	return time.Time{}
 }
 
-// addMonths 는 n 달 뒤의 같은 날을 돌려준다. 그 달에 없는 날이면 말일로 당기고, 말일에서 시작했으면 말일로 둔다.
-// ponytail: "말일"인지를 날짜만 보고 판단하므로, 그 달의 마지막 날에 놓인 반복은 다음 달부터 말일을 따라간다.
+// addMonths 는 n 달 뒤의 같은 날을 돌려준다. 그 달에 없는 날이면 말일로 당긴다.
+// keepLastDay 면 말일에서 시작한 것을 말일로 둔다 (매월 반복).
+// ponytail: "말일"인지를 날짜만 보고 판단하므로, 그 달의 마지막 날에 놓인 매월 반복은 다음 달부터 말일을 따라간다.
+// 매년 반복은 말일을 따라가지 않아, 2/29 에서 시작하면 평년에 2/28 이 된 뒤로 2/28 에 머문다.
 // 30일인 달의 30일(11/30 → 12/31)과 2월을 지난 29 · 30일(1/30 → 2/28 → 3/31)이 그렇다.
 // 반복을 켠 날의 "일"을 따로 기억해야 풀 수 있고, 그때는 tasks 에 열을 하나 더한다.
-func addMonths(from time.Time, n int) time.Time {
+func addMonths(from time.Time, n int, keepLastDay bool) time.Time {
 	firstOfTarget := time.Date(from.Year(), from.Month()+time.Month(n), 1, 0, 0, 0, 0, from.Location())
 	lastDay := firstOfTarget.AddDate(0, 1, -1).Day()
-	fromIsLastDay := from.AddDate(0, 0, 1).Month() != from.Month()
+	fromIsLastDay := keepLastDay && from.AddDate(0, 0, 1).Month() != from.Month()
 	day := from.Day()
 	if fromIsLastDay || day > lastDay {
 		day = lastDay

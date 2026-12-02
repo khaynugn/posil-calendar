@@ -5,10 +5,13 @@
   대기는 테두리 없음, 진행 중은 굵은 실선, 보류는 점선, 완료는 테두리 없이 흐리게 + 취소선.
   테두리 색은 따로 정하지 않고 막대 바탕(칩 색)과 같은 색상에서 더 진하게 뽑는다.
   상태를 바꾸는 것은 오른쪽 단추 메뉴, 오른쪽 칸, 상세에서 한다.
+  반복의 예정 건(아직 저장되지 않은 앞으로 올 건)은 흐리게 그리고, 누르면 그 반복의 지금 건을 연다.
+  예정 건은 옮기거나 기간을 바꾸거나 메뉴를 띄울 수 없다 (바꾸려면 지금 건을 바꾼다).
 -->
 <script lang="ts">
   import { Kind, Priority, Status, type Task } from "$lib/api";
   import { addDays, diffDays, type ISODate } from "$lib/core/dates";
+  import { isPlanned } from "$lib/core/repeat";
   import { data } from "$lib/state/data.svelte";
   import { drag } from "$lib/state/drag.svelte";
   import { ui } from "$lib/state/ui.svelte";
@@ -23,13 +26,15 @@
   let { piece, ws }: Props = $props();
 
   const task = $derived(piece.item);
+  // 예정 건은 지금 건을 복사한 것이라 상태도 따라오지만, 실제로 생길 때는 대기로 시작하므로 상태를 그리지 않는다.
+  const planned = $derived(isPlanned(task));
   const isEvent = $derived(task.kind === Kind.KindEvent);
-  const isDone = $derived(!isEvent && task.status === Status.StatusDone);
-  const isDoing = $derived(!isEvent && task.status === Status.StatusDoing);
-  const isHold = $derived(!isEvent && task.status === Status.StatusHold);
+  const isDone = $derived(!isEvent && !planned && task.status === Status.StatusDone);
+  const isDoing = $derived(!isEvent && !planned && task.status === Status.StatusDoing);
+  const isHold = $derived(!isEvent && !planned && task.status === Status.StatusHold);
   const multiDay = $derived(task.start !== task.due);
   const hue = $derived(data.hueOf(task));
-  const showFlag = $derived(piece.lead && !isEvent && !isDone && task.priority === Priority.PriorityHigh);
+  const showFlag = $derived(piece.lead && !planned && !isEvent && !isDone && task.priority === Priority.PriorityHigh);
 
   function open() {
     ui.openTask(task.id);
@@ -37,12 +42,13 @@
 
   function openMenu(e: MouseEvent) {
     e.preventDefault();
+    if (planned) return;
     ui.openMenu(task.id, e.clientX, e.clientY);
   }
 
   function ondragstart(e: DragEvent) {
     // 끝을 잡고 기간을 조절하는 중이면 옮기기는 시작하지 않는다.
-    if (drag.resizing || !e.dataTransfer || !(e.currentTarget instanceof HTMLElement)) return e.preventDefault();
+    if (planned || drag.resizing || !e.dataTransfer || !(e.currentTarget instanceof HTMLElement)) return e.preventDefault();
     // 막대의 어느 칸을 잡았는지 기억해 두었다가, 놓은 날짜에 그 칸이 오도록 옮긴다.
     const box = e.currentTarget.getBoundingClientRect();
     const cell = Math.max(0, Math.min(piece.len - 1, Math.floor((e.clientX - box.left) / (box.width / piece.len))));
@@ -68,16 +74,17 @@
   class:done={isDone}
   class:doing={isDoing}
   class:hold={isHold}
-  class:selected={ui.taskId === task.id}
+  class:planned
+  class:selected={!planned && ui.taskId === task.id}
   class:flat-left={piece.flatLeft}
   class:flat-right={piece.flatRight}
   style:grid-column="{piece.col + 1} / span {piece.len}"
   style:grid-row={piece.lane + 1}
   style:--h={hue}
-  title={task.title}
+  title={planned ? `반복 예정: ${task.title}` : task.title}
   role="button"
   tabindex="0"
-  draggable="true"
+  draggable={!planned}
   onclick={open}
   oncontextmenu={openMenu}
   onkeydown={(e) => e.key === "Enter" && e.target === e.currentTarget && open()}
@@ -85,18 +92,18 @@
   ondragend={() => drag.endMove()}
 >
   <!-- 끝을 잡는 손잡이는 마우스 전용이다. 키보드로는 상세의 날짜 칸에서 기간을 바꾼다 -->
-  {#if piece.startsHere}
+  {#if piece.startsHere && !planned}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <i class="grip left" onpointerdown={(e) => startResize(e, "start")}></i>
-    {#if isEvent && !multiDay}<i class="dot" class:hue-dot={hue !== undefined}></i>{/if}
   {/if}
+  {#if piece.startsHere && isEvent && !multiDay}<i class="dot" class:hue-dot={hue !== undefined}></i>{/if}
   <span class="title">
     {#if piece.lead}
       {#if isEvent && task.time && piece.startsHere}<span class="time">{task.time}</span>{/if}{task.title}
     {/if}
   </span>
   {#if showFlag}<span class="flag" title="우선순위 높음"><Icon name="flag" size={13} /></span>{/if}
-  {#if piece.endsHere}
+  {#if piece.endsHere && !planned}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <i class="grip right" onpointerdown={(e) => startResize(e, "due")}></i>
   {/if}
@@ -235,5 +242,11 @@
   }
   .done .title {
     text-decoration: line-through;
+  }
+
+  /* 반복의 예정 건: 상태 테두리 없이 흐리게. 끌 수 없으므로 손 모양 대신 누르는 모양 */
+  .planned {
+    opacity: 0.45;
+    cursor: pointer;
   }
 </style>

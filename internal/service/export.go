@@ -79,7 +79,7 @@ func (e *ExportService) save(title, name string, filter FileFilter, body []byte)
 
 var kindLabel = map[domain.Kind]string{domain.KindTask: "업무", domain.KindEvent: "일정"}
 var priorityLabel = map[domain.Priority]string{domain.PriorityHigh: "높음", domain.PriorityNormal: "보통", domain.PriorityLow: "낮음"}
-var repeatLabel = map[domain.Repeat]string{domain.RepeatDaily: "매일", domain.RepeatWeekly: "매주", domain.RepeatMonthly: "매월"}
+var repeatLabel = map[domain.Repeat]string{domain.RepeatDaily: "매일", domain.RepeatWeekly: "매주", domain.RepeatMonthly: "매월", domain.RepeatYearly: "매년"}
 
 // tasksCSV 는 업무 한 건을 한 줄로 만든다. 엑셀이 한글을 바르게 읽도록 맨 앞에 BOM 을 붙인다.
 func tasksCSV(tasks []domain.Task, chips []domain.Chip) ([]byte, error) {

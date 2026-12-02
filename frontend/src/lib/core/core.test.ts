@@ -66,6 +66,14 @@ describe("layoutWeek", () => {
     const [next] = layoutWeek([span(3, "2026-12-03", "2026-12-08")], "2026-12-07");
     expect([next?.col, next?.span, next?.contL, next?.contR]).toEqual([0, 2, true, false]);
   });
+
+  it("반복의 예정 건은 먼저 시작해도 실제 업무 다음 줄을 받는다", () => {
+    const segs = layoutWeek([{ ...span(1, "2026-11-30", "2026-12-02"), planned: true }, span(2, "2026-12-01", "2026-12-01")], "2026-11-30");
+    expect(segs.map((s) => [s.item.id, s.lane])).toEqual([
+      [2, 0],
+      [1, 1],
+    ]);
+  });
 });
 
 describe("쉬는 날 비우기", () => {
