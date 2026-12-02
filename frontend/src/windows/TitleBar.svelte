@@ -18,6 +18,10 @@
 
   const run = (work: Promise<void>) => work.catch((e) => toast.error(e));
 
+  // 창 버튼 아이콘을 그리는 값. 굵기 2.4 는 12px 에서 1.2px 로, 다른 아이콘(17px 에 굵기 1.7)과 같은 굵기다.
+  // 크기 12 는 선의 중심을 픽셀 한가운데에 놓는 값이라 바꾸면 선이 흐려진다 (lib/ui/icons.ts 설명).
+  const WINDOW_GLYPH = { size: 12, strokeWidth: 2.4 };
+
   function ondblclick(e: MouseEvent) {
     // 검색 칸이나 버튼을 두 번 누른 것은 창 크기를 바꾸지 않는다.
     if (e.target instanceof Element && e.target.closest("button, input, label")) return;
@@ -36,11 +40,10 @@
   <div class="tools">
     <IconButton icon="bolt" title="빠른 입력" onCanvas onclick={onquick} />
   </div>
-  <!-- 세 아이콘의 크기 12 와 굵기 2 는 선을 픽셀에 맞추는 값이다 (lib/ui/icons.ts 설명). 바꾸면 흐려진다 -->
   <div class="window-buttons">
-    <button type="button" title="최소화" aria-label="최소화" onclick={() => run(api.windows.minimise())}><Icon name="minimise" size={12} strokeWidth={2} /></button>
-    <button type="button" title="최대화" aria-label="최대화" onclick={() => run(api.windows.toggleMaximise())}><Icon name="maximise" size={12} strokeWidth={2} /></button>
-    <button type="button" class="close" title={prefs.settings.closeToTray ? "닫기 (트레이로 숨김)" : "닫기 (프로그램 끝내기)"} aria-label="닫기" onclick={() => run(api.windows.close())}><Icon name="closeWindow" size={12} strokeWidth={2} /></button>
+    <button type="button" title="최소화" aria-label="최소화" onclick={() => run(api.windows.minimise())}><Icon name="minimise" {...WINDOW_GLYPH} /></button>
+    <button type="button" title="최대화" aria-label="최대화" onclick={() => run(api.windows.toggleMaximise())}><Icon name="maximise" {...WINDOW_GLYPH} /></button>
+    <button type="button" class="close" title={prefs.settings.closeToTray ? "닫기 (트레이로 숨김)" : "닫기 (프로그램 끝내기)"} aria-label="닫기" onclick={() => run(api.windows.close())}><Icon name="closeWindow" {...WINDOW_GLYPH} /></button>
   </div>
 </header>
 
@@ -94,10 +97,6 @@
     place-items: center;
     width: 48px;
     color: var(--tx-2);
-  }
-  /* 창 버튼 아이콘은 안티에일리어싱 없이 픽셀에 맞춰 그린다. 선이 1px 보다 가늘면 브라우저가 이 값을 따르지 않는다 */
-  .window-buttons :global(svg) {
-    shape-rendering: crispEdges;
   }
   .window-buttons button:hover {
     background: var(--glass);
