@@ -16,6 +16,7 @@ import (
 const (
 	EventQuickFocus = "quick:focus" // 본 창에게: 빠른 입력을 받아라 (달력 화면이면 위쪽 입력 칸, 아니면 빠른 입력 창)
 	EventQuickShown = "quick:shown" // 빠른 입력 창에게: 방금 화면에 나타났다
+	EventQuickAgain = "quick:again" // 빠른 입력 창에게: 이미 떠 있는데 또 불렸다 (단축키를 한 번 더 누름)
 	EventShowToday  = "show:today"  // 본 창에게: 달력의 오늘을 보여라 (기한 알림을 눌렀을 때)
 )
 
@@ -164,7 +165,13 @@ func (s *Shell) showToday() {
 }
 
 // ShowQuick 은 빠른 입력 창을 화면 위쪽 가운데에 띄운다.
+// 이미 떠 있으면 적던 글을 지우지 않도록 "또 불렸다"만 알린다.
 func (s *Shell) ShowQuick() {
+	if s.quick.IsVisible() {
+		s.quick.Focus()
+		s.quick.EmitEvent(EventQuickAgain)
+		return
+	}
 	if screen, err := s.quick.GetScreen(); err != nil {
 		slog.Warn("빠른 입력 창 위치 계산 실패, 마지막 위치에 띄움", "error", err)
 	} else if screen != nil {

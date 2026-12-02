@@ -1,6 +1,6 @@
 <!--
   달력 막대의 한 덩어리. 누르면 상세가 열리고, 끌면 날짜가 옮겨지고, 양 끝을 끌면 기간이 바뀐다.
-  상태 동그라미를 누르면 다음 상태로 넘어간다.
+  상태 동그라미를 누르면 다음 상태로 넘어간다 (진행 중은 동그라미 없이 테두리로 표시하므로 오른쪽 칸이나 상세에서 바꾼다).
 -->
 <script lang="ts">
   import { Kind, Priority, Status, type Task } from "$lib/api";
@@ -23,6 +23,8 @@
   const task = $derived(piece.item);
   const isEvent = $derived(task.kind === Kind.KindEvent);
   const isDone = $derived(!isEvent && task.status === Status.StatusDone);
+  // 진행 중은 앞의 아이콘 대신 테두리로 표시한다. 아이콘 자리만큼 제목이 더 보인다.
+  const isDoing = $derived(!isEvent && task.status === Status.StatusDoing);
   const multiDay = $derived(task.start !== task.due);
   const hue = $derived(data.hueOf(task));
   const showFlag = $derived(piece.lead && !isEvent && !isDone && task.priority === Priority.PriorityHigh);
@@ -57,6 +59,7 @@
   class:event={isEvent}
   class:outlined={isEvent && multiDay}
   class:done={isDone}
+  class:doing={isDoing}
   class:selected={ui.taskId === task.id}
   class:flat-left={piece.flatLeft}
   class:flat-right={piece.flatRight}
@@ -78,7 +81,7 @@
     <i class="grip left" onpointerdown={(e) => startResize(e, "start")}></i>
     {#if isEvent}
       {#if !multiDay}<i class="dot" class:hue-dot={hue !== undefined}></i>{/if}
-    {:else}
+    {:else if !isDoing}
       <StatusButton status={task.status} size={15} onclick={() => actions.cycleStatus(task)} />
     {/if}
   {/if}
@@ -124,7 +127,14 @@
     background: oklch(0.945 0.006 285);
     color: #414856;
   }
-  .selected {
+  .doing {
+    box-shadow: inset 0 0 0 1.5px oklch(0.66 0.13 var(--h, 285));
+  }
+  .doing.plain {
+    box-shadow: inset 0 0 0 1.5px oklch(0.66 0.02 285);
+  }
+  .selected,
+  .doing.selected {
     box-shadow: 0 0 0 2px var(--ac);
   }
   .title {

@@ -12,7 +12,7 @@
   import { drag } from "$lib/state/drag.svelte";
   import { prefs } from "$lib/state/prefs.svelte";
   import WeekRow from "./WeekRow.svelte";
-  import { BAR, buildWeek, lanesThatFit } from "./weekModel";
+  import { BAR, buildWeek, lanesThatFit, MIN_WEEK_HEIGHT } from "./weekModel";
 
   interface Props {
     /** 보고 있는 달 (그 달의 1일) */
@@ -96,7 +96,7 @@
 
 <svelte:window {onpointermove} {onpointerup} onpointercancel={onpointerup} />
 
-<div class="calendar" style:--bar-h="{BAR.height}px" style:--bar-gap="{BAR.gap}px" style:--bars-top="{BAR.top}px" data-keep-selection>
+<div class="calendar" style:--bar-h="{BAR.height}px" style:--bar-gap="{BAR.gap}px" style:--bars-top="{BAR.top}px" style:--week-min="{MIN_WEEK_HEIGHT}px" data-keep-selection>
   <div class="weekdays">
     {#each weekdayOrder(prefs.weekFirst) as day (day)}
       <span class:sat={day === 6} class:sun={day === 0}>{WEEKDAYS[day]}</span>

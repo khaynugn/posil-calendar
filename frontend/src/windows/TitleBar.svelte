@@ -4,6 +4,7 @@
 -->
 <script lang="ts">
   import { api } from "$lib/api";
+  import { hotkeyKeys } from "$lib/core/hotkey";
   import { prefs } from "$lib/state/prefs.svelte";
   import { toast } from "$lib/state/toast.svelte";
   import Icon from "$lib/ui/Icon.svelte";
@@ -38,7 +39,7 @@
   <div class="center"><SearchBox /></div>
 
   <div class="tools">
-    <IconButton icon="bolt" title="빠른 입력" onCanvas onclick={onquick} />
+    <IconButton icon="bolt" title="빠른 입력 ({hotkeyKeys(prefs.settings.hotkey).join(' + ')})" onCanvas onclick={onquick} />
   </div>
   <div class="window-buttons">
     <button type="button" title="최소화" aria-label="최소화" onclick={() => run(api.windows.minimise())}><Icon name="minimise" {...WINDOW_GLYPH} /></button>

@@ -128,7 +128,8 @@
       <input bind:this={input} bind:value={text} {onkeydown} placeholder="할 일 추가" autocomplete="off" spellcheck="false" />
     </label>
 
-    <div class="options">
+    <!-- data-keep-selection: 팝업의 빈 곳을 누른 것을 "달력 바깥을 눌러 날짜 선택 풀기"로 치지 않는다 (MainWindow) -->
+    <div class="options" data-keep-selection>
       <span class="anchor" data-popover-anchor>
         <button type="button" class="option" class:set={pickedDate !== ""} title="기한 고르기" onclick={() => toggle("date")}>
           {#if pickedDate}

@@ -5,6 +5,15 @@ import { isActiveOn, layoutWeek, runsOf, type Span } from "$lib/core/layout";
 /** 막대 치수(px). CSS 에는 MonthGrid 가 변수로 넘겨준다. */
 export const BAR = { top: 40, height: 26, gap: 3 } as const;
 
+/** 날짜 숫자 줄 아래에 막대가 n 줄 들어가는 주 한 줄의 높이 */
+const heightFor = (lanes: number): number => BAR.top + 4 + lanes * (BAR.height + BAR.gap);
+
+/**
+ * 주 한 줄의 최소 높이(px): 막대 두 줄이 들어가는 높이. 창이 낮으면 주가 이보다 줄지 않고 달력 안에서 스크롤한다.
+ * CSS 에는 MonthGrid 가 변수로 넘겨준다.
+ */
+export const MIN_WEEK_HEIGHT = heightFor(2);
+
 /** 실제로 칠해지는 막대 한 덩어리 */
 export interface Piece<T extends Span> {
   item: T;
@@ -78,6 +87,9 @@ export function buildWeek<T extends Span>(items: T[], ws: ISODate, maxLanes: num
   return { ws, days, pieces, connectors };
 }
 
-/** 주 한 줄의 높이에 막대를 몇 줄까지 그릴 수 있는지 */
+/**
+ * 주 한 줄에 막대를 몇 줄까지 그릴 수 있는지. weekHeight 는 달력 높이를 주 수로 나눈 값이다.
+ * 주는 최소 높이 아래로 줄지 않으므로(그때는 스크롤), 나눈 값이 더 작아도 최소 높이만큼은 그린다.
+ */
 export const lanesThatFit = (weekHeight: number): number =>
-  Math.max(1, Math.floor((weekHeight - BAR.top - 4) / (BAR.height + BAR.gap)));
+  Math.floor((Math.max(weekHeight, MIN_WEEK_HEIGHT) - BAR.top - 4) / (BAR.height + BAR.gap));

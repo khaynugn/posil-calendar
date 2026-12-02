@@ -80,7 +80,7 @@
   }
   .body {
     display: grid;
-    grid-template-columns: 236px minmax(0, 1fr);
+    grid-template-columns: 208px minmax(0, 1fr);
     min-height: 0;
     padding: 0 10px 10px 0;
   }

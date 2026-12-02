@@ -3,7 +3,7 @@ import { offDayChecker } from "$lib/core/holidays";
 
 const isOffDay = offDayChecker({ "2026-12-25": "성탄절" });
 import type { Span } from "$lib/core/layout";
-import { buildWeek, lanesThatFit } from "./weekModel";
+import { buildWeek, lanesThatFit, MIN_WEEK_HEIGHT } from "./weekModel";
 
 const span = (id: number, start: string, due: string): Span => ({ id, start, due });
 const never = () => false;
@@ -36,8 +36,16 @@ describe("buildWeek", () => {
 });
 
 describe("lanesThatFit", () => {
-  it("높이에 들어가는 줄 수를 구하고 최소 한 줄은 그린다", () => {
+  it("높이에 들어가는 줄 수를 구한다", () => {
     expect(lanesThatFit(140)).toBe(3);
-    expect(lanesThatFit(40)).toBe(1);
+    expect(lanesThatFit(131)).toBe(3);
+    expect(lanesThatFit(130)).toBe(2);
+  });
+
+  it("주는 최소 높이 아래로 줄지 않으므로 낮은 창에서도 두 줄은 그린다", () => {
+    expect(MIN_WEEK_HEIGHT).toBe(102);
+    expect(lanesThatFit(MIN_WEEK_HEIGHT)).toBe(2);
+    expect(lanesThatFit(82)).toBe(2); // 창 높이 720 에 6주짜리 달
+    expect(lanesThatFit(0)).toBe(2); // 높이를 재기 전
   });
 });
