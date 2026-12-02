@@ -1,7 +1,8 @@
 <!--
   달력 막대의 한 덩어리. 누르면 상세가 열리고, 끌면 날짜가 옮겨지고, 양 끝을 끌면 기간이 바뀐다.
   칸이 좁아 제목이 잘리므로 막대에는 상태 아이콘을 두지 않고 테두리로 표시한다:
-  대기는 테두리 없음, 진행 중은 연보라 굵은 실선, 보류는 노란 점선, 완료는 테두리 없이 흐리게 + 취소선.
+  대기는 테두리 없음, 진행 중은 굵은 실선, 보류는 점선, 완료는 테두리 없이 흐리게 + 취소선.
+  테두리 색은 따로 정하지 않고 막대 바탕(칩 색)과 같은 색상에서 더 진하게 뽑는다.
   상태를 바꾸는 것은 오른쪽 칸과 상세에서 한다.
 -->
 <script lang="ts">
@@ -110,6 +111,8 @@
     white-space: nowrap;
     overflow: hidden;
     cursor: grab;
+    /* 상태 테두리 색: 바탕(밝기 0.93 · 채도 0.05)과 같은 색상으로 밝기 0.72 · 채도 0.13 */
+    --state-color: oklch(0.72 0.13 var(--h, 285));
     /* 상태 테두리(안쪽)와 선택 표시(바깥쪽)를 함께 그린다 */
     box-shadow: var(--state-ring, 0 0 #0000), var(--pick-ring, 0 0 #0000);
   }
@@ -123,13 +126,14 @@
   .plain {
     background: oklch(0.945 0.006 285);
     color: #414856;
+    --state-color: oklch(0.72 0.02 285);
   }
   .doing {
-    --state-ring: inset 0 0 0 2px var(--bar-doing);
+    --state-ring: inset 0 0 0 2px var(--state-color);
   }
   /* 보류: 점선 테두리. box-shadow 로는 점선을 못 그려서 안쪽으로 당긴 outline 을 쓴다 */
   .hold {
-    outline: 1.5px dashed var(--bar-hold);
+    outline: 1.5px dashed var(--state-color);
     outline-offset: -1.5px;
   }
   .selected {
