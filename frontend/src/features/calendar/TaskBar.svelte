@@ -113,8 +113,8 @@
     cursor: grab;
     /* 상태 테두리 색: 바탕(밝기 0.93 · 채도 0.05)과 같은 색상으로 밝기 0.72 · 채도 0.13 */
     --state-color: oklch(0.72 0.13 var(--h, 285));
-    /* 상태 테두리(안쪽)와 선택 표시(바깥쪽)를 함께 그린다 */
-    box-shadow: var(--state-ring, 0 0 #0000), var(--pick-ring, 0 0 #0000);
+    /* 고른 막대는 선택 표시만 그린다. 상태 테두리와 함께 그리면 테두리가 두 줄로 보인다 */
+    box-shadow: var(--pick-ring, var(--state-ring, none));
   }
   .bar:hover {
     filter: brightness(0.965);
@@ -132,7 +132,7 @@
     --state-ring: inset 0 0 0 2px var(--state-color);
   }
   /* 보류: 점선 테두리. box-shadow 로는 점선을 못 그려서 안쪽으로 당긴 outline 을 쓴다 */
-  .hold {
+  .hold:not(.selected) {
     outline: 1.5px dashed var(--state-color);
     outline-offset: -1.5px;
   }
