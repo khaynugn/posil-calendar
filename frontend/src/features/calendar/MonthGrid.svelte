@@ -51,7 +51,9 @@
   /** 휠의 "줄" 단위 한 칸을 이만큼의 px 로 친다 */
   const LINE_PX = 40;
   /** 스크롤이 이만큼(ms) 멈춰 있으면 달의 첫 주로 맞춘다. 그 자리에서 더 굴릴 여유를 준다. */
-  const SNAP_DELAY = 1200;
+  const SNAP_DELAY = 1000;
+  /** 휠 한 칸에 움직이는 거리를 Windows 설정값보다 이만큼 늘린다 (사용자 요청: 조금만 더 빠르게) */
+  const WHEEL_SPEED = 1.2;
   let snapTimer = 0;
 
   const isOff = $derived(prefs.skipOffDays ? data.isOffDay : () => false);
@@ -174,7 +176,7 @@
     }
     e.preventDefault();
     const lines = e.deltaMode === WheelEvent.DOM_DELTA_LINE;
-    glide((glideTo ?? grid.scrollTop) + e.deltaY * (lines ? LINE_PX : 1), false);
+    glide((glideTo ?? grid.scrollTop) + e.deltaY * (lines ? LINE_PX : 1) * WHEEL_SPEED, false);
   }
 
   // 휠을 직접 처리하려면 기본 동작을 막아야 하므로 passive 가 아닌 리스너로 붙인다.
