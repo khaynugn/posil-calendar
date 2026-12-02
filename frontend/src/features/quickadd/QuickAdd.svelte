@@ -1,12 +1,14 @@
 <!--
   할 일 추가 입력 칸. 달력 머리 줄과 빠른 입력 창이 함께 쓴다.
-  한 줄에 적은 글을 풀어(기한 · 우선순위 · 칩) 아래에 미리 보여 주고, Enter 로 저장한다.
-  오른쪽 버튼으로 기한 · 우선순위 · 업무/일정을 바로 고를 수도 있다. 글에 적은 값이 버튼으로 고른 값보다 먼저다.
+  한 줄에 적은 글을 풀어(기간 · 우선순위 · 칩) 아래에 미리 보여 주고, Enter 로 저장한다.
+  오른쪽 버튼으로 시작일 · 마감일 · 우선순위 · 업무/일정을 바로 고를 수도 있다. 글에 적은 값이 버튼으로 고른 값보다 먼저다.
+  마감일을 직접 고르기 전에는 마감일이 시작일을 따라간다 (하루짜리 업무는 시작일만 고르면 된다).
 -->
 <script lang="ts">
   import { Kind, Priority, type Task } from "$lib/api";
   import { diffDays, md, mdw, weekdayName, type ISODate } from "$lib/core/dates";
   import { parseQuick } from "$lib/core/parseQuick";
+  import { editedRange, type DateRange } from "$lib/core/tasks";
   import { actions } from "$lib/state/actions";
   import { clock } from "$lib/state/clock.svelte";
   import { data } from "$lib/state/data.svelte";
@@ -36,12 +38,21 @@
   ] as const;
   const EXAMPLE = "금요일까지 견적 비교 !높음 #구매";
 
-  type Popover = "date" | "priority" | "kind";
+  const DATE_FIELDS = [
+    { field: "start", label: "시작", title: "시작일 고르기" },
+    { field: "due", label: "마감", title: "마감일 고르기" },
+  ] as const;
+  type DateField = (typeof DATE_FIELDS)[number]["field"];
+  const NO_DATES: DateRange = { start: "", due: "" };
+
+  type Popover = DateField | "priority" | "kind";
 
   let text = $state("");
   let saving = $state(false);
   // 오른쪽 버튼으로 고른 값
-  let pickedDate = $state<ISODate | "">("");
+  let picked = $state<DateRange>(NO_DATES);
+  // 마감일을 직접 골랐는지. 고르기 전에는 시작일을 바꿀 때마다 마감일이 같은 날로 따라온다.
+  let dueChosen = $state(false);
   let pickedPriority = $state(Priority.PriorityNormal);
   let kind = $state<Kind>(Kind.KindTask);
   let popover = $state<Popover | null>(null);
@@ -51,12 +62,12 @@
   const parsed = $derived(parseQuick(text, clock.today, prefs.weekFirst));
   const isEvent = $derived(kind === Kind.KindEvent);
   // 저장될 값: 글에 적은 것 → 버튼으로 고른 것 → (일정만) 보고 있던 날짜 순으로 고른다.
-  const start = $derived(parsed.start || pickedDate || (isEvent ? (eventDay ?? clock.today) : ""));
-  const due = $derived(parsed.start ? parsed.due : start);
+  const start = $derived(parsed.start || picked.start || (isEvent ? (eventDay ?? clock.today) : ""));
+  const due = $derived(parsed.start ? parsed.due : picked.due || start);
   const priority = $derived(parsed.prio === 2 ? pickedPriority : PARSED_PRIORITY[parsed.prio]);
 
   const dayCount = $derived(start ? diffDays(start, due) + 1 : 0);
-  const isEmpty = $derived(!parsed.title && !parsed.start && !pickedDate && parsed.chips.length === 0);
+  const isEmpty = $derived(!parsed.title && !parsed.start && !picked.start && parsed.chips.length === 0);
   const kindOption = $derived(KIND_OPTIONS.find((o) => o.value === kind) ?? KIND_OPTIONS[0]);
 
   export function focus() {
@@ -70,7 +81,8 @@
   }
 
   function clearPicks() {
-    pickedDate = "";
+    picked = NO_DATES;
+    dueChosen = false;
     pickedPriority = Priority.PriorityNormal;
     popover = null;
   }
@@ -84,6 +96,13 @@
   function closePopover() {
     popover = null;
     input?.focus();
+  }
+
+  /** 달력에서 날짜를 골랐을 때. 「지우기」(빈 글자)는 시작일 · 마감일을 함께 지운다. */
+  function pickDate(field: DateField, value: ISODate | "") {
+    picked = editedRange(field === "start" && !dueChosen ? NO_DATES : picked, field, value);
+    dueChosen = picked.start !== "" && (dueChosen || field === "due");
+    closePopover();
   }
 
   async function submit() {
@@ -130,27 +149,29 @@
 
     <!-- data-keep-selection: 팝업의 빈 곳을 누른 것을 "달력 바깥을 눌러 날짜 선택 풀기"로 치지 않는다 (MainWindow) -->
     <div class="options" data-keep-selection>
-      <span class="anchor" data-popover-anchor>
-        <button type="button" class="option" class:set={pickedDate !== ""} title="기한 고르기" onclick={() => toggle("date")}>
-          {#if pickedDate}
-            <ChipPill hue={285}>{md(pickedDate)} {weekdayName(pickedDate)}</ChipPill>
-          {:else}
-            <Icon name="calendar" size={16} /><span class="word">기한</span>
+      {#each DATE_FIELDS as { field, label, title } (field)}
+        {@const value = picked[field]}
+        {#if field === "due"}<span class="tilde">~</span>{/if}
+        <span class="anchor" data-popover-anchor>
+          <button type="button" class="option" class:set={value !== ""} {title} onclick={() => toggle(field)}>
+            {#if value}
+              <ChipPill hue={285}>{md(value)} {weekdayName(value)}</ChipPill>
+            {:else}
+              {#if field === "start"}<Icon name="calendar" size={16} />{/if}{label}
+            {/if}
+          </button>
+          {#if popover === field}
+            <DatePicker
+              label={title}
+              {value}
+              today={clock.today}
+              weekFirst={prefs.weekFirst}
+              holidayName={(date) => data.holidayName(date)}
+              onpick={(date) => pickDate(field, date)}
+            />
           {/if}
-        </button>
-        {#if popover === "date"}
-          <DatePicker
-            value={pickedDate}
-            today={clock.today}
-            weekFirst={prefs.weekFirst}
-            holidayName={(date) => data.holidayName(date)}
-            onpick={(date) => {
-              pickedDate = date;
-              closePopover();
-            }}
-          />
-        {/if}
-      </span>
+        </span>
+      {/each}
 
       <span class="anchor" data-popover-anchor>
         <button
@@ -286,6 +307,10 @@
   }
   .option.set {
     padding: 0 3px;
+  }
+  .tilde {
+    font-size: 13px;
+    color: var(--tx-3);
   }
   .kind :global(.chip) {
     height: 30px;

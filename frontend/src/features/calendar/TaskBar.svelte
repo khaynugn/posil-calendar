@@ -1,7 +1,7 @@
 <!--
   달력 막대의 한 덩어리. 누르면 상세가 열리고, 끌면 날짜가 옮겨지고, 양 끝을 끌면 기간이 바뀐다.
-  칸이 좁아 제목이 잘리므로 막대에는 상태 아이콘을 두지 않고 모양으로 표시한다:
-  대기는 그대로, 진행 중은 실선 테두리, 보류는 점선 테두리, 완료는 흐리게 + 취소선.
+  칸이 좁아 제목이 잘리므로 막대에는 상태 아이콘을 두지 않고 테두리로 표시한다:
+  대기는 테두리 없음, 진행 중은 연보라 굵은 실선, 보류는 노란 점선, 완료는 초록 실선(+ 흐리게, 취소선).
   상태를 바꾸는 것은 오른쪽 칸과 상세에서 한다.
 -->
 <script lang="ts">
@@ -110,6 +110,8 @@
     white-space: nowrap;
     overflow: hidden;
     cursor: grab;
+    /* 상태 테두리(안쪽)와 선택 표시(바깥쪽)를 함께 그린다 */
+    box-shadow: var(--state-ring, 0 0 #0000), var(--pick-ring, 0 0 #0000);
   }
   .bar:hover {
     filter: brightness(0.965);
@@ -123,22 +125,15 @@
     color: #414856;
   }
   .doing {
-    box-shadow: inset 0 0 0 1.5px oklch(0.66 0.13 var(--h, 285));
-  }
-  .doing.plain {
-    box-shadow: inset 0 0 0 1.5px oklch(0.66 0.02 285);
+    --state-ring: inset 0 0 0 2px var(--bar-doing);
   }
   /* 보류: 점선 테두리. box-shadow 로는 점선을 못 그려서 안쪽으로 당긴 outline 을 쓴다 */
   .hold {
-    outline: 1.5px dashed oklch(0.66 0.13 var(--h, 285));
+    outline: 1.5px dashed var(--bar-hold);
     outline-offset: -1.5px;
   }
-  .hold.plain {
-    outline-color: oklch(0.66 0.02 285);
-  }
-  .selected,
-  .doing.selected {
-    box-shadow: 0 0 0 2px var(--ac);
+  .selected {
+    --pick-ring: 0 0 0 2px var(--ac);
   }
   .title {
     flex: 1;
@@ -213,19 +208,16 @@
     filter: none;
   }
   .outlined {
-    box-shadow: inset 0 0 0 1.5px oklch(0.87 0.07 var(--h, 285));
+    --state-ring: inset 0 0 0 1.5px oklch(0.87 0.07 var(--h, 285));
   }
   .outlined.plain {
-    box-shadow: inset 0 0 0 1.5px var(--fill-strong);
-  }
-  .outlined.selected,
-  .event.selected {
-    box-shadow: 0 0 0 2px var(--ac);
+    --state-ring: inset 0 0 0 1.5px var(--fill-strong);
   }
 
   .done {
     background: oklch(0.968 0.018 var(--h, 285));
     color: oklch(0.64 0.04 var(--h, 285));
+    --state-ring: inset 0 0 0 1.5px var(--green);
   }
   .done.plain {
     background: var(--fill);

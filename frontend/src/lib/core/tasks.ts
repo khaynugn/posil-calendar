@@ -64,8 +64,8 @@ export function summarizeDay<T extends TaskLike>(tasks: T[], day: ISODate, today
     events: tasks.filter((t) => isEvent(t) && on(t)).sort((a, b) => compare(a.time, b.time) || a.id - b.id),
     overdue: day === today ? work.filter((t) => !isDone(t) && t.due !== "" && t.due < day).sort(byPriority) : [],
     todo: work.filter((t) => !isDone(t) && on(t)).sort(byPriority),
-    // 그날 끝낸 일은 기간이 그날에 걸치지 않아도 보여 준다 (날짜 미정이던 업무, 일찍 끝낸 업무).
-    done: work.filter((t) => isDone(t) && (on(t) || t.doneAt === day)),
+    // 날짜가 있는 업무는 일찍 끝내도 제 날짜에만 나온다. 날짜 미정이던 업무는 걸칠 날이 없으므로 끝낸 날에 보여 준다.
+    done: work.filter((t) => isDone(t) && (t.start === "" ? t.doneAt === day : on(t))),
   };
 }
 

@@ -46,6 +46,7 @@ describe("그날 정리", () => {
     task("랙 위치 협의", "", "", { status: "done", doneAt: T }),
     task("다음 주 업무", "2026-12-07", "2026-12-08"),
     task("날짜 미정 업무", "", ""),
+    task("미리 끝낸 업무", "2026-12-10", "2026-12-10", { status: "done", doneAt: T }),
   ];
 
   it("일정 · 기한 지남 · 할 일 · 완료로 나눈다", () => {
@@ -55,6 +56,9 @@ describe("그날 정리", () => {
     expect(titles(day.todo)).toEqual(["가이드 보완", "설계서 갱신"]);
     // 날짜 미정이던 업무도 그날 끝냈으면 완료에 나온다.
     expect(titles(day.done)).toEqual(["기안 상신", "랙 위치 협의"]);
+  });
+  it("날짜가 있는 업무는 일찍 끝내도 끝낸 날이 아니라 제 날짜에 나온다", () => {
+    expect(titles(summarizeDay(tasks, "2026-12-10", T, isOffDay).done)).toEqual(["미리 끝낸 업무"]);
   });
   it("기한 지남은 오늘을 볼 때만 나온다", () => {
     expect(summarizeDay(tasks, "2026-12-03", T, isOffDay).overdue).toEqual([]);

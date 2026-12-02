@@ -8,6 +8,8 @@
   import IconButton from "./IconButton.svelte";
 
   interface Props {
+    /** 무엇을 고르는 달력인지 (화면 읽기 프로그램에 알려 주는 이름). 예: "시작일 고르기" */
+    label: string;
     /** 지금 골라져 있는 날짜. 없으면 빈 글자 */
     value: ISODate | "";
     today: ISODate;
@@ -17,7 +19,7 @@
     /** 날짜를 골랐을 때. 「지우기」를 누르면 빈 글자가 온다 */
     onpick: (date: ISODate | "") => void;
   }
-  let { value, today, weekFirst, holidayName, onpick }: Props = $props();
+  let { label, value, today, weekFirst, holidayName, onpick }: Props = $props();
 
   // 처음에는 골라 둔 날짜(없으면 오늘)가 든 달을 보여 준다. 그 뒤로는 화살표로만 바뀐다.
   // svelte-ignore state_referenced_locally
@@ -27,7 +29,7 @@
   const days = $derived(monthWeeks(month, weekFirst).flatMap((ws) => Array.from({ length: 7 }, (_, i) => addDays(ws, i))));
 </script>
 
-<div class="picker" role="dialog" aria-label="기한 고르기">
+<div class="picker" role="dialog" aria-label={label}>
   <div class="head">
     <b>{shown.getFullYear()}년 {shown.getMonth() + 1}월</b>
     <IconButton icon="chevronLeft" title="이전 달" size={32} iconSize={15} onclick={() => (month = addMonths(month, -1))} />
