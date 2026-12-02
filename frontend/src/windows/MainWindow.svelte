@@ -12,6 +12,7 @@
   import Inspector from "$features/inspector/Inspector.svelte";
   import ReportView from "$features/report/ReportView.svelte";
   import SettingsView from "$features/settings/SettingsView.svelte";
+  import TaskMenu from "$features/taskmenu/TaskMenu.svelte";
   import Sidebar from "./Sidebar.svelte";
   import TitleBar from "./TitleBar.svelte";
 
@@ -69,6 +70,12 @@
     </main>
   </div>
 </div>
+<!-- 열 때마다 새로 만든다. 놓일 자리와 "삭제를 한 번 눌렀음"이 앞 메뉴에서 넘어오지 않게 한다 -->
+{#if ui.menu}
+  {#key ui.menu}
+    <TaskMenu menu={ui.menu} />
+  {/key}
+{/if}
 <Toast />
 
 <style>

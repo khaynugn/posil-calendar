@@ -112,6 +112,16 @@ func (s *TaskService) spawnDue(ctx context.Context) error {
 	return nil
 }
 
+// Duplicate 는 업무 · 일정의 사본을 만들어 돌려준다. 무엇을 옮기는지는 store.DuplicateTask 에 적혀 있다.
+func (s *TaskService) Duplicate(ctx context.Context, id int64) (domain.Task, error) {
+	task, err := s.store.DuplicateTask(ctx, id, s.now())
+	if err != nil {
+		return domain.Task{}, err
+	}
+	s.notify.Emit(EventTasksChanged)
+	return task, nil
+}
+
 // Delete 는 업무를 딸린 체크리스트 · 메모와 함께 지운다.
 func (s *TaskService) Delete(ctx context.Context, id int64) error {
 	return s.changed(s.store.DeleteTask(ctx, id))

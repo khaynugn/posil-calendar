@@ -49,6 +49,8 @@ export const api = {
     create: async (input: TaskInput): Promise<Task> => clean(await TaskService.Create(input)),
     /** 반복 업무를 끝내서 다음 건이 생겼으면 그 건의 시작일(YYYY-MM-DD)을, 아니면 빈 글자를 돌려준다. */
     update: (id: number, patch: TaskPatch): Promise<string> => TaskService.Update(id, { ...NO_CHANGE, ...patch }),
+    /** 사본을 만들어 돌려준다. 상태는 대기로 돌아가고 반복은 꺼진다. */
+    duplicate: async (id: number): Promise<Task> => clean(await TaskService.Duplicate(id)),
     delete: (id: number): Promise<void> => TaskService.Delete(id),
     addCheck: (taskId: number, text: string): Promise<void> => TaskService.AddCheck(taskId, text),
     setCheckDone: (checkId: number, done: boolean): Promise<void> => TaskService.SetCheckDone(checkId, done),

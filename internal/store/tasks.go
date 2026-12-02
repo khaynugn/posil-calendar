@@ -145,6 +145,44 @@ func (s *Store) SpawnNext(ctx context.Context, prevID int64, next domain.Task, n
 	return created, nil
 }
 
+// DuplicateTask 는 업무 · 일정의 사본을 만들어 돌려준다. 없으면 ErrNotFound.
+// 제목 · 기간 · 시각 · 우선순위 · 칩 · 체크리스트(끝냄 표시까지) · 사용자가 적은 메모를 옮긴다.
+// 상태는 대기로 돌아가고 반복은 꺼진다 (반복 표시가 두 건에 있으면 다음 건이 두 번 생긴다).
+// 상태가 바뀐 자동 기록은 원본의 이력이라 옮기지 않는다.
+func (s *Store) DuplicateTask(ctx context.Context, id int64, now time.Time) (domain.Task, error) {
+	var copyID int64
+	err := s.withTx(ctx, func(tx *sql.Tx) error {
+		res, err := tx.ExecContext(ctx,
+			`INSERT INTO tasks (kind, title, start_date, due_date, time, priority, created_at, updated_at)
+			 SELECT kind, title, start_date, due_date, time, priority, ?, ? FROM tasks WHERE id = ?`,
+			stamp(now), stamp(now), id)
+		if err != nil {
+			return err
+		}
+		if err := mustAffect(res); err != nil {
+			return err
+		}
+		if copyID, err = res.LastInsertId(); err != nil {
+			return err
+		}
+		for _, copyRows := range []string{
+			`INSERT INTO task_chips (task_id, chip_id, pos) SELECT ?, chip_id, pos FROM task_chips WHERE task_id = ?`,
+			`INSERT INTO checks (task_id, text, done, pos) SELECT ?, text, done, pos FROM checks WHERE task_id = ? ORDER BY pos, id`,
+			`INSERT INTO logs (task_id, date, text, auto, created_at)
+			 SELECT ?, date, text, 0, created_at FROM logs WHERE task_id = ? AND auto = 0 ORDER BY id`,
+		} {
+			if _, err := tx.ExecContext(ctx, copyRows, copyID, id); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return domain.Task{}, fmt.Errorf("업무 %d 복제: %w", id, err)
+	}
+	return s.GetTask(ctx, copyID)
+}
+
 // DeleteTask 는 업무와 딸린 칩 연결 · 체크리스트 · 메모를 지운다.
 func (s *Store) DeleteTask(ctx context.Context, id int64) error {
 	return s.execOne(ctx, "업무 지우기", `DELETE FROM tasks WHERE id = ?`, id)

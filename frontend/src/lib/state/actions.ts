@@ -99,6 +99,19 @@ export const actions = {
 
   cycleStatus: (task: Task) => actions.update(task.id, { status: NEXT_STATUS[task.status] ?? Status.StatusTodo }),
 
+  /** 사본을 만들고 그 상세를 연다 (제목 · 날짜를 바로 고칠 수 있게). */
+  async duplicate(task: Task) {
+    try {
+      const copy = await api.tasks.duplicate(task.id);
+      // 상세는 목록에 그 업무가 있어야 열리므로, 변경 이벤트를 기다리지 않고 바로 다시 읽는다.
+      await data.reloadTasks();
+      ui.openTask(copy.id);
+      toast.show("복제했습니다");
+    } catch (e) {
+      toast.error(e);
+    }
+  },
+
   async remove(task: Task) {
     if (!(await ok(api.tasks.delete(task.id)))) return;
     if (ui.taskId === task.id) ui.closeTask();

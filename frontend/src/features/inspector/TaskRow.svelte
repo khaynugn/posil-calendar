@@ -1,4 +1,4 @@
-<!-- 오른쪽 칸 목록의 한 줄. 누르면 상세가 열리고, 달력으로 끌어다 놓으면 그 날짜로 옮겨진다 -->
+<!-- 오른쪽 칸 목록의 한 줄. 누르면 상세가 열리고, 달력으로 끌어다 놓으면 그 날짜로 옮겨진다. 오른쪽 단추로 누르면 메뉴가 뜬다 -->
 <script lang="ts">
   import { Kind, Priority, Status, type Task } from "$lib/api";
   import { rowNote } from "$lib/core/tasks";
@@ -25,6 +25,11 @@
     ui.openTask(task.id);
   }
 
+  function openMenu(e: MouseEvent) {
+    e.preventDefault();
+    ui.openMenu(task.id, e.clientX, e.clientY);
+  }
+
   function ondragstart(e: DragEvent) {
     if (!e.dataTransfer) return;
     e.dataTransfer.effectAllowed = "move";
@@ -42,6 +47,7 @@
   tabindex="0"
   draggable="true"
   onclick={open}
+  oncontextmenu={openMenu}
   onkeydown={(e) => e.key === "Enter" && e.target === e.currentTarget && open()}
   {ondragstart}
   ondragend={() => drag.endMove()}

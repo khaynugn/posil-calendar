@@ -11,6 +11,13 @@ const PANEL_WIDTH_KEY = "panel.width";
 const PANEL_CLOSED_KEY = "panel.closed";
 const clampPanelWidth = (width: number): number => Math.round(Math.min(PANEL_WIDTH.max, Math.max(PANEL_WIDTH.min, width)));
 
+/** 업무를 오른쪽 단추로 눌러 띄운 메뉴: 어느 업무의 것이고 화면의 어디에 띄울지 */
+export interface TaskMenuAt {
+  taskId: number;
+  x: number;
+  y: number;
+}
+
 /** 본 창의 화면 (왼쪽 메뉴의 항목) */
 export type Screen = "calendar" | "report" | "settings";
 
@@ -32,6 +39,8 @@ class UiState {
   hideDone = $state(false);
   /** 방금 만든 업무라서, 상세가 열리면 제목을 바로 고칠 수 있게 커서를 둔다. */
   renaming = $state(false);
+  /** 떠 있는 업무 메뉴. 없으면 null */
+  menu = $state<TaskMenuAt | null>(null);
   /** 달력 오른쪽 칸을 펴 두었는지 */
   panelOpen = $state(localStorage.getItem(PANEL_CLOSED_KEY) !== "1");
   /** 달력 오른쪽 칸의 너비(px) */
@@ -82,6 +91,15 @@ class UiState {
   reveal(task: Task) {
     this.showDay(task.start);
     this.openTask(task.id);
+  }
+
+  /** 업무 메뉴를 화면의 (x, y) 에 띄운다. 이미 떠 있던 메뉴는 닫힌다. */
+  openMenu(taskId: number, x: number, y: number) {
+    this.menu = { taskId, x, y };
+  }
+
+  closeMenu() {
+    this.menu = null;
   }
 
   /** 오른쪽 칸을 접거나 편다. 접으면 열어 둔 상세도 닫는다. */

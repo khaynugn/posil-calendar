@@ -1,9 +1,10 @@
 <!--
   달력 막대의 한 덩어리. 누르면 상세가 열리고, 끌면 날짜가 옮겨지고, 양 끝을 끌면 기간이 바뀐다.
+  오른쪽 단추로 누르면 메뉴(상태 · 복제 · 삭제)가 뜬다.
   칸이 좁아 제목이 잘리므로 막대에는 상태 아이콘을 두지 않고 테두리로 표시한다:
   대기는 테두리 없음, 진행 중은 굵은 실선, 보류는 점선, 완료는 테두리 없이 흐리게 + 취소선.
   테두리 색은 따로 정하지 않고 막대 바탕(칩 색)과 같은 색상에서 더 진하게 뽑는다.
-  상태를 바꾸는 것은 오른쪽 칸과 상세에서 한다.
+  상태를 바꾸는 것은 오른쪽 단추 메뉴, 오른쪽 칸, 상세에서 한다.
 -->
 <script lang="ts">
   import { Kind, Priority, Status, type Task } from "$lib/api";
@@ -32,6 +33,11 @@
 
   function open() {
     ui.openTask(task.id);
+  }
+
+  function openMenu(e: MouseEvent) {
+    e.preventDefault();
+    ui.openMenu(task.id, e.clientX, e.clientY);
   }
 
   function ondragstart(e: DragEvent) {
@@ -73,6 +79,7 @@
   tabindex="0"
   draggable="true"
   onclick={open}
+  oncontextmenu={openMenu}
   onkeydown={(e) => e.key === "Enter" && e.target === e.currentTarget && open()}
   {ondragstart}
   ondragend={() => drag.endMove()}

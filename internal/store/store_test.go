@@ -147,6 +147,66 @@ func TestSettings(t *testing.T) {
 	}
 }
 
+func TestDuplicateTask(t *testing.T) {
+	s, _ := open(t)
+	ctx := context.Background()
+	now := time.Date(2026, 12, 4, 9, 0, 0, 0, time.Local)
+	buy, _, _ := s.EnsureChip(ctx, "구매", 250)
+	task, err := s.CreateTask(ctx, domain.TaskInput{
+		Kind: domain.KindTask, Title: "견적 비교", Start: "2026-12-03", Due: "2026-12-08",
+		Priority: domain.PriorityHigh, ChipIDs: []int64{buy.ID},
+	}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	task.Status, task.DoneAt, task.HoldReason, task.Repeat = domain.StatusDone, "2026-12-04", "회신 대기", domain.RepeatWeekly
+	if err := s.UpdateTask(ctx, task, "상태 대기 → 완료", now); err != nil {
+		t.Fatal(err)
+	}
+	for _, text := range []string{"금액표", "비교표"} {
+		if err := s.AddCheck(ctx, task.ID, text); err != nil {
+			t.Fatal(err)
+		}
+	}
+	original, _ := s.GetTask(ctx, task.ID)
+	if err := s.SetCheckDone(ctx, original.Checks[0].ID, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.AddLog(ctx, task.ID, "두 곳 견적 받음", now); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := s.DuplicateTask(ctx, task.ID, now.AddDate(0, 0, 1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.ID == task.ID || got.Title != "견적 비교" || got.Start != "2026-12-03" || got.Due != "2026-12-08" || got.Priority != domain.PriorityHigh {
+		t.Fatalf("사본 = %+v", got)
+	}
+	// 상태 · 반복은 옮기지 않는다.
+	if got.Status != domain.StatusTodo || got.DoneAt != "" || got.HoldReason != "" || got.Repeat != domain.RepeatNone {
+		t.Fatalf("사본의 상태 = %+v", got)
+	}
+	if len(got.ChipIDs) != 1 || got.ChipIDs[0] != buy.ID {
+		t.Fatalf("칩 = %v", got.ChipIDs)
+	}
+	if len(got.Checks) != 2 || got.Checks[0].Text != "금액표" || !got.Checks[0].Done || got.Checks[1].Done {
+		t.Fatalf("체크리스트 = %+v", got.Checks)
+	}
+	// 사용자가 적은 메모만 원래 날짜로 옮긴다. 자동 기록은 원본의 이력이다.
+	if len(got.Logs) != 1 || got.Logs[0].Text != "두 곳 견적 받음" || got.Logs[0].Auto || got.Logs[0].Date != "2026-12-04" {
+		t.Fatalf("메모 = %+v", got.Logs)
+	}
+	// 원본은 그대로다.
+	after, _ := s.GetTask(ctx, task.ID)
+	if after.Status != domain.StatusDone || len(after.Checks) != 2 || len(after.Logs) != 2 {
+		t.Fatalf("원본 = %+v", after)
+	}
+	if _, err := s.DuplicateTask(ctx, 999, now); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("없는 업무 = %v", err)
+	}
+}
+
 func TestUpdateAndDeleteTask(t *testing.T) {
 	s, _ := open(t)
 	ctx := context.Background()
