@@ -1,7 +1,7 @@
 <!-- 달력의 한 주: 날짜 칸 7개와 그 위에 얹는 막대들 -->
 <script lang="ts">
   import type { Task } from "$lib/api";
-  import { md, toDate, weekday, type ISODate } from "$lib/core/dates";
+  import { toDate, weekday, type ISODate } from "$lib/core/dates";
   import { isPlanned, itemKey } from "$lib/core/repeat";
   import { actions } from "$lib/state/actions";
   import { data } from "$lib/state/data.svelte";
@@ -19,8 +19,14 @@
   let { week, month, today }: Props = $props();
 
   const inMonth = (d: ISODate) => d.slice(0, 7) === month.slice(0, 7);
-  // 달이 바뀌는 날은 "1/1" 처럼 달까지 적는다.
-  const dayLabel = (d: ISODate) => (d.endsWith("-01") ? md(d) : String(toDate(d).getDate()));
+  // 달이 시작하는 날은 "1월 1일" 처럼 달까지 적는다.
+  const dayLabel = (d: ISODate) => {
+    const date = toDate(d);
+    return date.getDate() === 1 ? `${date.getMonth() + 1}월 1일` : String(date.getDate());
+  };
+  // 달 경계선: 바로 위 칸이 지난달인 칸(1일부터 7일까지)은 위에, 1일은 왼쪽에도 선을 그어 계단 모양으로 잇는다.
+  const edgeTop = (d: ISODate) => toDate(d).getDate() <= 7;
+  const edgeLeft = (d: ISODate, i: number) => i > 0 && d.endsWith("-01");
   /** 끌고 있는 업무를 지금 놓으면 이 날짜에 걸치는지 */
   const isDropTarget = (d: ISODate) => drag.target !== null && d >= drag.target.start && d <= drag.target.due;
 </script>
@@ -28,11 +34,14 @@
 <!-- data-ws 는 MonthGrid 가 "이 좌표가 어느 날짜인지" 계산할 때 읽는다 -->
 <div class="week" data-ws={week.ws}>
   <div class="days">
-    {#each week.days as day (day.date)}
+    {#each week.days as day, i (day.date)}
       {@const holiday = data.holidayName(day.date)}
       <button
         type="button"
         class="day"
+        class:first={day.date.endsWith("-01")}
+        class:edge-top={edgeTop(day.date)}
+        class:edge-left={edgeLeft(day.date, i)}
         class:out={!inMonth(day.date)}
         class:today={day.date === today}
         class:selected={day.date === ui.day}
@@ -137,6 +146,34 @@
     opacity: 0.4;
   }
   .selected .num {
+    color: var(--ac);
+    font-weight: 700;
+  }
+  /*
+    달 경계선. 칸 사이의 기본 선(위 1px · 왼쪽 1px) 자리에 겹쳐 그린다.
+    굵고 진한 선은 투박해 보여서, 앱의 보라색을 옅게 섞은 1.5px 선으로 둔다.
+  */
+  .edge-top::before,
+  .edge-left::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    background: var(--month-edge);
+  }
+  .edge-top::before {
+    top: -1px;
+    left: -1px;
+    right: 0;
+    height: 1.5px;
+  }
+  .edge-left::after {
+    top: -1px;
+    bottom: 0;
+    left: -1px;
+    width: 1.5px;
+  }
+  /* 달이 시작하는 날: "12월 1일" 을 보라색으로 */
+  .first .num {
     color: var(--ac);
     font-weight: 700;
   }
