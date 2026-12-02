@@ -102,11 +102,12 @@
     overflow: hidden;
   }
   /*
-    달력 화면: 달력 | 오른쪽 칸. 오른쪽 칸은 사용자가 정한 너비로 두되 달력에 715px 는 남긴다.
-    715px 는 날짜 칸에 "25 대체공휴일" 이 한 줄로 다 들어가는 너비다 (WeekRow 의 칸 여백과 맞물린 값).
+    달력 화면: 달력 | 오른쪽 칸. 오른쪽 칸은 사용자가 정한 너비로 두되 달력에 770px 는 남긴다.
+    770px 는 가장 긴 공휴일 이름 "24 부처님오신날" 이 잘리지 않는 너비(768px)에 2px 여유를 둔 값이다
+    (WeekRow 의 칸 여백과 맞물린 값. 공휴일 표에 더 긴 이름이 생기면 다시 잰다).
     창의 최소 너비(internal/shell 의 mainMinWidth)도 이 값으로 계산했다.
   */
   .card.split {
-    grid-template-columns: minmax(0, 1fr) min(var(--panel-w), 100% - 715px);
+    grid-template-columns: minmax(0, 1fr) min(var(--panel-w), 100% - 770px);
   }
 </style>
