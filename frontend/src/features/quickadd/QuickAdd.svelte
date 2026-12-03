@@ -1,7 +1,7 @@
 <!--
   할 일 추가 입력 칸. 달력 머리 줄과 빠른 입력 창이 함께 쓴다.
   한 줄에 적은 글을 풀어(기간 · 우선순위 · 칩) 글에서 찾은 값만 아래에 미리 보여 주고, Enter 로 저장한다.
-  오른쪽 버튼으로 날짜 · 마감일 · 시간 · 우선순위를 바로 고를 수도 있다. 글에 적은 값이 버튼으로 고른 값보다 먼저다.
+  아래 줄 단추로 날짜 · 마감일 · 시간 · 우선순위를 바로 고를 수도 있다. 글에 적은 값이 버튼으로 고른 값보다 먼저다.
   하루짜리가 기본이라 처음엔 「날짜」 버튼만 있고, 날짜가 정해진 뒤에야 「+ 마감」 · 「시간」이 나타난다.
   시간은 글에서 읽지 않고 버튼으로만 고른다 (「3시 방향 점검」 같은 제목을 시각으로 잘못 읽지 않게).
   시작 시각을 고르면 「~ 종료」 버튼이 나타난다. 하루짜리면 그날 끝나는 시각, 기간이면 마감일의 시각이다 (업무 상세와 같은 규칙).
@@ -48,7 +48,7 @@
 
   let text = $state("");
   let saving = $state(false);
-  // 오른쪽 버튼으로 고른 값
+  // 아래 줄 단추로 고른 값
   let picked = $state<DateRange>(NO_DATES);
   // 마감일을 직접 골랐는지. 고르기 전에는 시작일을 바꿀 때마다 마감일이 같은 날로 따라온다.
   let dueChosen = $state(false);
@@ -322,12 +322,13 @@
     flex: 1;
     min-width: 0;
   }
+  /* 두 줄: 위는 입력 칸, 아래는 기한 · 시간 · 우선순위 단추. 값을 다 골라도 입력 칸이 좁아지지 않는다 */
   .box {
     /* 너비를 재는 기준(container)이 되면 쌓임 맥락도 따로 생긴다. 팝업이 아래 미리 보기 말풍선보다 위에 오도록 순서를 준다. */
     position: relative;
     z-index: 7;
     display: flex;
-    align-items: center;
+    flex-direction: column;
     border: 2px solid transparent;
     container: quickadd / inline-size;
   }
@@ -337,7 +338,7 @@
     display: flex;
     align-items: center;
     gap: 12px;
-    height: 100%;
+    height: 38px;
     cursor: text;
   }
   .plus {
@@ -357,12 +358,14 @@
     color: var(--tx-3);
   }
 
-  /* 오른쪽 버튼: 기한 · 우선순위. 값을 고르면 버튼 자리에 칩으로 보인다 */
+  /* 아래 줄 단추: 기한 · 시간 · 우선순위. 값을 고르면 버튼 자리에 칩으로 보인다.
+     첫 단추의 아이콘이 입력 글자와 같은 세로줄에 오게 민다 (+ 동그라미 28 + 사이 12 - 단추 안 여백 9) */
   .options {
-    flex: none;
     display: flex;
     align-items: center;
     gap: 2px;
+    height: 28px;
+    margin-left: 31px;
   }
   .anchor {
     position: relative;
@@ -372,7 +375,7 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    height: 30px;
+    height: 28px;
     padding: 0 9px;
     border-radius: 9px;
     font-size: 13px;
@@ -407,11 +410,10 @@
   }
 
   /* 달력 머리 줄: 평소엔 옅은 칸, 커서가 들어오면 그라데이션 테두리. 미리 보기는 아래에 말풍선으로 뜬다 */
-  /* 모서리는 높이의 절반: 빠른 입력 창의 입력 카드(.window .sheet)처럼 양 끝이 반원이다 */
+  /* 모서리는 빠른 입력 창의 입력 카드(.window .sheet)와 같다 */
   .inline .box {
-    height: 48px;
-    padding: 0 7px 0 8px;
-    border-radius: 24px;
+    padding: 2px 8px 6px;
+    border-radius: 22px;
     background: var(--fill);
   }
   .inline .box:focus-within {
@@ -455,12 +457,11 @@
     빠른 입력 창의 입력 카드: 창은 투명하고 이 카드가 흰 바탕 · 그라데이션 테두리 · 그림자를 그린다.
     팝업처럼 불투명하게 두어 뒤 화면의 글자가 비치지 않고, 그림자로 카드와 팝업이 둘 다 떠 있어 보이게 한다.
     그림자가 들어갈 자리는 QuickWindow 의 .card 여백이 남긴다 (위 12 · 양옆 18 · 아래 24px).
-    모서리는 한 줄 높이(입력 칸 46 + 위아래 여백 6 · 6 = 58)의 절반이라 한 줄일 때 양 끝이 반원이다.
   */
   .window .sheet {
     position: relative;
-    padding: 6px 12px;
-    border-radius: 29px;
+    padding: 4px 12px;
+    border-radius: 22px;
     background: var(--surface);
     box-shadow: 0 6px 18px rgb(16 24 40 / 0.16);
   }
@@ -479,8 +480,7 @@
     pointer-events: none;
   }
   .window .box {
-    height: 46px;
-    padding: 0 7px 0 8px;
+    padding: 0 8px 4px;
   }
   .window .plus {
     width: 28px;
