@@ -1,7 +1,8 @@
 <!--
   업무 한 건의 상세. 칸을 고치면 바로 저장된다 (글 칸은 Enter 를 누르거나 칸을 벗어날 때).
-  날짜는 하루짜리가 기본이라 날짜 하나만 보이고, 「+ 마감일」을 눌러야 기간이 된다. 날짜를 누르면 이 칸 안에 작은 달력이 펼쳐진다.
-  시작 시각은 날짜 옆 「+ 시간」으로 고른다 (날짜가 있을 때만).
+  속성은 「아이콘 · 이름 · 값」 줄로 놓는다. 상태 · 우선순위 · 반복 · 칩은 값을 누르면 목록이 뜨고,
+  날짜 · 시간 · 마감은 오른쪽 칸이 스크롤되는 좁은 칸이라 떠 있는 팝업이 잘리므로 그 줄 아래에 펼친다.
+  날짜는 하루짜리가 기본이고, 마감을 고르면 기간이 된다. 시간 · 마감은 날짜가 있을 때만 보인다.
 -->
 <script lang="ts">
   import { onMount } from "svelte";
@@ -14,14 +15,16 @@
   import { prefs } from "$lib/state/prefs.svelte";
   import { ui } from "$lib/state/ui.svelte";
   import AddLine from "$lib/ui/AddLine.svelte";
+  import ChipPill from "$lib/ui/ChipPill.svelte";
   import ConfirmButton from "$lib/ui/ConfirmButton.svelte";
   import DatePicker from "$lib/ui/DatePicker.svelte";
   import Icon from "$lib/ui/Icon.svelte";
   import IconButton from "$lib/ui/IconButton.svelte";
-  import Segmented from "$lib/ui/Segmented.svelte";
+  import ListMenu from "$lib/ui/ListMenu.svelte";
+  import PriorityIcon from "$lib/ui/PriorityIcon.svelte";
   import StatusIcon from "$lib/ui/StatusIcon.svelte";
   import TimePicker from "$lib/ui/TimePicker.svelte";
-  import { PRIORITY_OPTIONS } from "$lib/ui/priority";
+  import { PRIORITY_OPTIONS, priorityColor, priorityOption } from "$lib/ui/priority";
 
   interface Props {
     task: Task;
@@ -35,7 +38,7 @@
 
   // 반복이 켜진 건을 끝내거나 그 기한이 지나면 다음 건이 생기고, 반복 표시는 그 건으로 넘어간다 (internal/domain/repeat.go).
   const REPEAT_OPTIONS = [
-    { value: Repeat.RepeatNone, label: "없음" },
+    { value: Repeat.RepeatNone, label: "안 함" },
     { value: Repeat.RepeatDaily, label: "매일" },
     { value: Repeat.RepeatWeekly, label: "매주" },
     { value: Repeat.RepeatMonthly, label: "매월" },
@@ -44,10 +47,12 @@
 
   let titleInput: HTMLInputElement | undefined = $state();
   let newChip = $state("");
-  /** 달력 · 시간 목록을 펼친 칸 */
-  let picking = $state<"start" | "due" | "time" | null>(null);
+  /** 펼친 목록 · 달력. 한 번에 하나만 연다 */
+  type Open = "status" | "priority" | "repeat" | "chips" | "start" | "due" | "time";
+  let open = $state<Open | null>(null);
 
   const multiDay = $derived(task.start !== "" && task.start !== task.due);
+  const attached = $derived(data.chips.filter((chip) => task.chipIds.includes(chip.id)));
   const progress = $derived(checkProgress(task));
   // 메모는 최근 것이 위로 온다. 상태 변경처럼 프로그램이 남긴 기록은 여기에 보여 주지 않는다.
   const notes = $derived(task.logs.filter((log) => !log.auto).reverse());
@@ -55,6 +60,8 @@
     const d = toDate(s);
     return `${d.getMonth() + 1}월 ${d.getDate()}일`;
   };
+  const dayLabel = (s: ISODate) => `${monthDay(s)} (${weekdayName(s)})`;
+  const repeatLabel = (repeat: Repeat) => REPEAT_OPTIONS.find((o) => o.value === repeat)?.label ?? "";
   /** 뒤로 가면 돌아갈 곳 */
   const backLabel = $derived(ui.day ? monthDay(ui.day) : "날짜 미정");
 
@@ -71,30 +78,42 @@
     if (!(await actions.update(task.id, patch))) input.value = original;
   }
 
-  /** 같은 칸을 다시 누르면 달력 · 시간 목록을 접는다. */
-  function togglePicker(field: "start" | "due" | "time") {
-    picking = picking === field ? null : field;
+  /** 같은 값을 다시 누르면 접는다. */
+  function toggle(which: Open) {
+    open = open === which ? null : which;
+  }
+
+  /** 목록에서 고른 값을 저장하고 목록을 닫는다. 이미 그 값이면 닫기만 한다. */
+  function pick(patch: TaskPatch, changed: boolean) {
+    open = null;
+    if (changed) actions.update(task.id, patch);
   }
 
   /** 달력에서 날짜를 골랐을 때. 시작일의 「지우기」(빈 글자)는 날짜 미정으로 만든다. */
   function pickDate(field: "start" | "due", value: ISODate | "") {
-    picking = null;
+    open = null;
     const next = editedRange(task, field, value);
     if (next.start !== task.start || next.due !== task.due) actions.setRange(task.id, next);
   }
 
   /** 시간 목록에서 골랐을 때. 「지우기」(빈 글자)는 시각을 지운다. */
   function pickTime(value: string) {
-    picking = null;
+    open = null;
     if (value !== task.time) actions.update(task.id, { time: value });
   }
 
-  /** 달력이 펼쳐져 있을 때의 Esc 는 달력만 접는다. 상세를 닫는 Esc 보다 먼저 받는다. */
+  /** 목록 · 달력이 펼쳐져 있을 때의 Esc 는 그것만 접는다. 상세를 닫는 Esc 보다 먼저 받는다. */
   function onWindowKeydown(e: KeyboardEvent) {
-    if (!picking || e.key !== "Escape") return;
+    if (!open || e.key !== "Escape") return;
     e.preventDefault();
     e.stopPropagation();
-    picking = null;
+    open = null;
+  }
+
+  /** 떠 있는 목록은 그 목록과 버튼 바깥을 누르면 닫는다. 칸 안에 펼친 달력 · 시간 목록은 같은 값을 다시 누르거나 고르면 접힌다. */
+  function onWindowClick(e: MouseEvent) {
+    if (open !== "status" && open !== "priority" && open !== "repeat" && open !== "chips") return;
+    if (!e.composedPath().some((n) => n instanceof Element && n.hasAttribute("data-popover-anchor"))) open = null;
   }
 
   /** 글 칸에서 Enter 를 누르면 칸을 벗어나 저장되게 한다. */
@@ -113,7 +132,26 @@
   }
 </script>
 
-<svelte:window onkeydowncapture={onWindowKeydown} />
+<svelte:window onkeydowncapture={onWindowKeydown} onclick={onWindowClick} />
+
+<!-- 시작일 · 마감일 달력. 바꿔 누르면 새로 열어서 그 날짜가 든 달부터 보여 준다 -->
+{#snippet datePicker(field: "start" | "due")}
+  <div class="drawer">
+    {#key field}
+      <DatePicker
+        inline
+        label={field === "start" ? "날짜 고르기" : "마감 고르기"}
+        value={field === "start" ? task.start : multiDay ? task.due : ""}
+        range={task.start ? { start: task.start, due: task.due } : undefined}
+        clearable={field === "start"}
+        today={clock.today}
+        weekFirst={prefs.weekFirst}
+        holidayName={(date) => data.holidayName(date)}
+        onpick={(date) => pickDate(field, date)}
+      />
+    {/key}
+  </div>
+{/snippet}
 
 <header class="panel-head back">
   <IconButton icon="chevronLeft" title="뒤로 (Esc)" onclick={() => ui.closeTask()} />
@@ -134,105 +172,116 @@
     onchange={(e) => save(e.currentTarget, { title: e.currentTarget.value }, task.title)}
   />
 
-  <div class="prop">
-    <Icon name="checkCircle" />
-    <Segmented options={STATUS_OPTIONS} value={task.status} onchange={(status) => actions.update(task.id, { status })}>
-      {#snippet option(o, selected)}
-        <StatusIcon status={o.value} />{#if selected}{o.label}{/if}
-      {/snippet}
-    </Segmented>
-  </div>
-  {#if task.status === Status.StatusHold}
-    <div class="prop">
+  <!-- 속성 목록: 아이콘 · 이름 · 값. 값을 누르면 목록이 뜨거나(상태 · 우선순위 · 반복 · 칩) 이 칸 안에 달력 · 시간 목록이 펼쳐진다 -->
+  <div class="props">
+    <Icon name="status" />
+    <span class="name">상태</span>
+    <span class="anchor" data-popover-anchor>
+      <button type="button" class="value" class:open={open === "status"} aria-expanded={open === "status"} onclick={() => toggle("status")}>
+        <StatusIcon status={task.status} size={15} />{STATUS_LABEL[task.status]}
+      </button>
+      {#if open === "status"}
+        <ListMenu items={STATUS_OPTIONS} isSelected={(o) => o.value === task.status} onpick={(o) => pick({ status: o.value }, o.value !== task.status)}>
+          {#snippet children(o)}<StatusIcon status={o.value} size={15} />{o.label}{/snippet}
+        </ListMenu>
+      {/if}
+    </span>
+    {#if task.status === Status.StatusHold}
       <span></span>
+      <span class="name">사유</span>
       <input
-        class="field wide"
+        class="field"
         value={task.holdReason}
         placeholder="멈춘 사유"
         autocomplete="off"
         onkeydown={blurOnEnter}
         onchange={(e) => save(e.currentTarget, { holdReason: e.currentTarget.value }, task.holdReason)}
       />
-    </div>
-  {/if}
-  <div class="prop">
-    <Icon name="flag" />
-    <Segmented options={PRIORITY_OPTIONS} value={task.priority} onchange={(priority) => actions.update(task.id, { priority })} />
-  </div>
+    {/if}
 
-  <div class="prop">
-    <Icon name="calendar" />
-    <!-- 기간이면 칸이 좁아 한 줄에 다 들어가지 않으므로 「부터」 · 「까지」 두 줄로 놓는다 -->
-    <div class="dates">
-      <div class="line">
-        <button type="button" class="date" class:open={picking === "start"} aria-expanded={picking === "start"} title={multiDay ? "시작일 고르기" : "날짜 고르기"} onclick={() => togglePicker("start")}>
-          {task.start ? `${monthDay(task.start)} (${weekdayName(task.start)})` : "날짜 없음"}
-        </button>
-        {#if task.start && task.time}
-          <button type="button" class="date" class:open={picking === "time"} aria-expanded={picking === "time"} title="시간 고르기" onclick={() => togglePicker("time")}>
-            {task.time}
-          </button>
-        {:else if task.start}
-          <button type="button" class="add-due" class:open={picking === "time"} aria-expanded={picking === "time"} onclick={() => togglePicker("time")}>+ 시간</button>
-        {/if}
-        {#if multiDay}
-          <span class="word">부터</span>
-        {:else if task.start}
-          <button type="button" class="add-due" class:open={picking === "due"} aria-expanded={picking === "due"} onclick={() => togglePicker("due")}>+ 마감일</button>
-        {/if}
-      </div>
-      {#if multiDay}
-        <div class="line">
-          <button type="button" class="date" class:open={picking === "due"} aria-expanded={picking === "due"} title="마감일 고르기" onclick={() => togglePicker("due")}>
-            {monthDay(task.due)} ({weekdayName(task.due)})
-          </button>
-          <span class="word">까지 · {diffDays(task.start, task.due) + 1}일</span>
-          <IconButton icon="x" title="마감일 빼기 (하루짜리로)" size={26} iconSize={13} onclick={() => pickDate("due", task.start)} />
-        </div>
+    <Icon name="priority" />
+    <span class="name">우선순위</span>
+    <span class="anchor" data-popover-anchor>
+      <button type="button" class="value" class:open={open === "priority"} aria-expanded={open === "priority"} onclick={() => toggle("priority")}>
+        <span class="prio" style:--prio-color={priorityColor(task.priority)}><PriorityIcon value={task.priority} size={15} /></span>{priorityOption(task.priority).label}
+      </button>
+      {#if open === "priority"}
+        <ListMenu items={PRIORITY_OPTIONS} isSelected={(o) => o.value === task.priority} onpick={(o) => pick({ priority: o.value }, o.value !== task.priority)}>
+          {#snippet children(o)}<span class="prio" style:--prio-color={priorityColor(o.value)}><PriorityIcon value={o.value} size={15} /></span>{o.label}{/snippet}
+        </ListMenu>
       {/if}
-    </div>
-  </div>
-  {#if picking === "time"}
-    <TimePicker inline value={task.time} onpick={pickTime} />
-  {:else if picking}
-    <!-- 오른쪽 칸은 스크롤되는 좁은 칸이라 떠 있는 달력은 잘린다. 칸 안에 펼친다.
-         시작일 · 마감일 칸을 바꿔 누르면 새로 열어서 그 날짜가 든 달부터 보여 준다 -->
-    {#key picking}
-    {@const field = picking === "due" ? "due" : "start"}
-    <DatePicker
-      inline
-      label={field === "start" ? "시작일 고르기" : "마감일 고르기"}
-      value={field === "start" ? task.start : multiDay ? task.due : ""}
-      range={task.start ? { start: task.start, due: task.due } : undefined}
-      clearable={field === "start"}
-      today={clock.today}
-      weekFirst={prefs.weekFirst}
-      holidayName={(date) => data.holidayName(date)}
-      onpick={(date) => pickDate(field, date)}
-    />
-    {/key}
-  {/if}
+    </span>
 
-  <div class="prop">
-    <Icon name="repeat" />
-    <Segmented options={REPEAT_OPTIONS} value={task.repeat} onchange={(repeat) => actions.update(task.id, { repeat })} />
-  </div>
+    <Icon name="calendar" />
+    <span class="name">날짜</span>
+    <span>
+      <button type="button" class="value" class:empty={!task.start} class:open={open === "start"} aria-expanded={open === "start"} onclick={() => toggle("start")}>
+        {task.start ? dayLabel(task.start) : "날짜 미정"}
+      </button>
+    </span>
+    {#if open === "start"}{@render datePicker("start")}{/if}
 
-  <div class="prop">
-    <Icon name="tag" />
-    <div class="chips">
-      {#each data.chips as chip (chip.id)}
-        {@const on = task.chipIds.includes(chip.id)}
-        <button type="button" class="chip" class:hue-soft={on} style:--h={chip.hue} aria-pressed={on} onclick={() => actions.toggleChip(task, chip.id)}>
-          {chip.name}
+    <!-- 시간 · 마감은 날짜가 있어야 정할 수 있다 -->
+    {#if task.start}
+      <Icon name="clock" />
+      <span class="name">시간</span>
+      <span>
+        <button type="button" class="value" class:empty={!task.time} class:open={open === "time"} aria-expanded={open === "time"} onclick={() => toggle("time")}>
+          {task.time || "비어 있음"}
         </button>
+      </span>
+      {#if open === "time"}
+        <div class="drawer"><TimePicker inline value={task.time} onpick={pickTime} /></div>
+      {/if}
+
+      <Icon name="calendarDue" />
+      <span class="name">마감</span>
+      <span class="due">
+        <button type="button" class="value" class:empty={!multiDay} class:open={open === "due"} aria-expanded={open === "due"} onclick={() => toggle("due")}>
+          {multiDay ? dayLabel(task.due) : "비어 있음"}
+        </button>
+        {#if multiDay}
+          <span class="days">{diffDays(task.start, task.due) + 1}일</span>
+          <IconButton icon="x" title="마감 빼기 (하루짜리로)" size={24} iconSize={13} onclick={() => pickDate("due", task.start)} />
+        {/if}
+      </span>
+      {#if open === "due"}{@render datePicker("due")}{/if}
+    {/if}
+
+    <Icon name="repeat" />
+    <span class="name">반복</span>
+    <span class="anchor" data-popover-anchor>
+      <button type="button" class="value" class:empty={task.repeat === Repeat.RepeatNone} class:open={open === "repeat"} aria-expanded={open === "repeat"} onclick={() => toggle("repeat")}>
+        {repeatLabel(task.repeat)}
+      </button>
+      {#if open === "repeat"}
+        <ListMenu items={REPEAT_OPTIONS} isSelected={(o) => o.value === task.repeat} onpick={(o) => pick({ repeat: o.value }, o.value !== task.repeat)}>
+          {#snippet children(o)}{o.label}{/snippet}
+        </ListMenu>
+      {/if}
+    </span>
+
+    <Icon name="tag" />
+    <span class="name">칩</span>
+    <!-- 붙은 칩만 보이고, + 를 누르면 모든 칩을 켜고 끄는 목록과 새 칩 칸이 뜬다 -->
+    <span class="anchor chips" data-popover-anchor>
+      {#each attached as chip (chip.id)}
+        <ChipPill hue={chip.hue}>{chip.name}</ChipPill>
       {/each}
-      <input class="new-chip" bind:value={newChip} onkeydown={addChip} placeholder="+ 새 칩" autocomplete="off" spellcheck="false" />
-    </div>
+      <IconButton icon="plus" title="칩 붙이기" size={26} iconSize={14} active={open === "chips"} onclick={() => toggle("chips")} />
+      {#if open === "chips"}
+        <ListMenu items={data.chips} multiple isSelected={(chip) => task.chipIds.includes(chip.id)} onpick={(chip) => actions.toggleChip(task, chip.id)}>
+          {#snippet children(chip)}<i class="dot hue-dot" style:--h={chip.hue}></i>{chip.name}{/snippet}
+          {#snippet footer()}
+            <input class="new-chip" bind:value={newChip} onkeydown={addChip} placeholder="새 칩 이름 + Enter" autocomplete="off" spellcheck="false" />
+          {/snippet}
+        </ListMenu>
+      {/if}
+    </span>
   </div>
 
   <div class="section">
-    체크리스트 {progress.done}/{progress.total}
+    <Icon name="checklist" size={15} />체크리스트 {progress.done}/{progress.total}
     <span class="progress"><i style:width="{progress.percent}%"></i></span>
   </div>
   <ul class="lines">
@@ -250,7 +299,7 @@
   </ul>
   <AddLine placeholder="단계 추가" onadd={(text) => actions.addCheck(task.id, text)} />
 
-  <div class="section">메모</div>
+  <div class="section"><Icon name="note" size={15} />메모</div>
   <AddLine placeholder="오늘 한 일" onadd={(text) => actions.addLog(task.id, text)} />
   <ul class="lines">
     {#each notes as note (note.id)}
@@ -270,132 +319,130 @@
     flex: 1;
     min-height: 0;
     overflow: auto;
-    padding: 0 26px 26px;
+    padding: 0 20px 26px;
   }
   .title {
     width: 100%;
-    padding: 2px 0 14px;
+    padding: 2px 0 12px;
     border: 0;
     outline: 0;
     background: none;
-    font-size: 21px;
+    font-size: 19px;
     font-weight: 700;
   }
 
-  /* 속성 한 줄: 왼쪽에 아이콘, 오른쪽에 값 */
-  .prop {
+  /* 속성 목록: 아이콘 · 이름 · 값 세 칸. 펼친 달력 · 시간 목록(.drawer)은 세 칸을 가로지른다 */
+  .props {
     display: grid;
-    grid-template-columns: 36px minmax(0, 1fr);
+    grid-template-columns: 18px 62px minmax(0, 1fr);
     align-items: center;
-    min-height: 48px;
+    column-gap: 8px;
+    row-gap: 2px;
   }
-  .prop > :global(svg) {
+  .props > :global(svg) {
     color: var(--tx-3);
   }
-  /* 고르는 버튼 줄은 내용 너비만큼만 차지한다 (그대로 두면 칸 끝까지 늘어난다) */
-  .prop > :global(.segmented) {
-    justify-self: start;
+  .name {
+    font-size: 13px;
+    color: var(--tx-3);
+    white-space: nowrap;
+  }
+  .anchor {
+    position: relative;
+  }
+  /* 값: 평소엔 글자만, 마우스를 올리거나 펼치면 옅은 칸. 글자가 이름 칸과 줄 맞게 안쪽 여백만큼 왼쪽으로 당긴다 */
+  .value {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    max-width: 100%;
+    height: 34px;
+    margin-left: -9px;
+    padding: 0 9px;
+    border-radius: 9px;
+    font-size: 13.5px;
+    white-space: nowrap;
+  }
+  .value:hover {
+    background: var(--fill);
+  }
+  .value.open {
+    background: var(--ac-soft);
+    color: var(--ac);
+  }
+  .value.empty {
+    color: var(--tx-3);
+  }
+  .prio {
+    display: grid;
+    color: var(--prio-color);
+  }
+  .due {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .days {
+    font-size: 12.5px;
+    color: var(--tx-3);
+    white-space: nowrap;
+  }
+  .drawer {
+    grid-column: 1 / -1;
   }
   .field {
     min-width: 0;
     height: 34px;
-    padding: 0 8px;
+    margin-left: -9px;
+    padding: 0 9px;
     border: 0;
-    border-radius: 10px;
+    border-radius: 9px;
     outline: 0;
     background: none;
-    font-size: 14px;
+    font-size: 13.5px;
   }
   .field:hover,
   .field:focus {
     background: var(--fill);
   }
-  .field.wide {
-    width: 100%;
-  }
-  /* 날짜: 옅은 칸 모양의 버튼. 기간이면 「시작일 부터」 · 「마감일 까지 · 날 수 · 빼기」 두 줄이다 */
-  .dates {
-    display: grid;
-    gap: 6px;
-    padding: 7px 0;
-    color: var(--tx-3);
-  }
-  .line {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
-  }
-  .date,
-  .add-due {
-    height: 34px;
-    padding: 0 12px;
-    border-radius: 10px;
-    font-size: 14px;
-    white-space: nowrap;
-  }
-  .date {
-    background: var(--fill);
-    color: var(--tx);
-    font-weight: 500;
-  }
-  .date:hover {
-    background: var(--fill-strong);
-  }
-  .add-due {
-    padding: 0 10px;
-    font-size: 13px;
-  }
-  .add-due:hover {
-    background: var(--fill);
-    color: var(--tx-2);
-  }
-  .date.open,
-  .add-due.open {
-    background: var(--ac-soft);
-    color: var(--ac);
-    box-shadow: inset 0 0 0 1.5px oklch(0.6 0.19 285 / 0.35);
-  }
-  .word {
-    font-size: 13px;
-    white-space: nowrap;
-  }
-  /* 오른쪽 칸을 좁혔을 때: 양옆 여백과 고르는 버튼의 안쪽 여백을 줄여 상태 버튼 줄이 잘리지 않게 한다 */
-  @container inspector (max-width: 330px) {
+  /* 오른쪽 칸을 좁혔을 때: 양옆 여백을 줄인다 */
+  @container inspector (max-width: 290px) {
     .body {
-      padding: 0 16px 26px;
-      --segment-pad: 8px;
+      padding: 0 14px 24px;
     }
   }
 
-  /* 칩: 붙은 것은 색이 차고, 안 붙은 것은 테두리만 있다 */
+  /* 칩: 붙은 칩만 보이고 + 로 목록을 연다 */
   .chips {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 7px;
-    padding: 12px 0;
+    gap: 5px;
+    padding: 5px 0;
   }
-  .chip {
-    display: inline-flex;
-    align-items: center;
-    height: 24px;
-    padding: 0 10px;
-    border-radius: 99px;
-    font-size: 12.5px;
-    font-weight: 500;
-    white-space: nowrap;
+  /* 칩 칸은 오른쪽 칸의 오른쪽 끝까지 닿아 있으므로, 목록을 오른쪽 끝에 맞춰 왼쪽으로 펼친다 (왼쪽에 맞추면 칸 밖으로 넘친다) */
+  .chips :global(.list-menu) {
+    left: auto;
+    right: 0;
   }
-  .chip:not(.hue-soft) {
-    color: var(--tx-3);
-    box-shadow: inset 0 0 0 1px var(--fill-strong);
+  .dot {
+    flex: none;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
   }
+  /* 입력 칸의 기본 너비가 목록을 넓히지 않게, 너비는 목록(칩 이름들)을 따른다 */
   .new-chip {
-    width: 74px;
-    height: 24px;
+    flex: none;
+    width: 0;
+    min-width: calc(100% - 2px);
+    height: 32px;
+    margin: 0 1px;
+    padding: 0 9px;
     border: 0;
+    border-radius: var(--r-sm);
     outline: 0;
-    background: none;
+    background: var(--fill);
     font-size: 13px;
   }
   .new-chip::placeholder {
@@ -405,8 +452,8 @@
   .section {
     display: flex;
     align-items: center;
-    gap: 12px;
-    margin: 28px 0 8px;
+    gap: 8px;
+    margin: 26px 0 6px;
     font-size: 12.5px;
     font-weight: 600;
     color: var(--tx-3);

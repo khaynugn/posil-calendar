@@ -229,7 +229,7 @@
           onclick={() => toggle("priority")}
         >
           {#if pickedPriority === Priority.PriorityNormal}
-            <Icon name="flag" size={16} /><span class="word">우선순위</span>
+            <Icon name="priority" size={16} /><span class="word">우선순위</span>
           {:else}
             <PriorityChip value={pickedPriority} />
           {/if}

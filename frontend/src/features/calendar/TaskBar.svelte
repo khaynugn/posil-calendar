@@ -16,7 +16,7 @@
   import { data } from "$lib/state/data.svelte";
   import { drag } from "$lib/state/drag.svelte";
   import { ui } from "$lib/state/ui.svelte";
-  import Icon from "$lib/ui/Icon.svelte";
+  import PriorityIcon from "$lib/ui/PriorityIcon.svelte";
   import type { Piece } from "./weekModel";
 
   interface Props {
@@ -96,7 +96,7 @@
   <span class="title">
     {#if piece.lead}{#if task.time}<span class="time">{task.time}</span>{/if}{task.title}{/if}
   </span>
-  {#if showFlag}<span class="flag" title="우선순위 높음"><Icon name="flag" size={13} /></span>{/if}
+  {#if showFlag}<span class="flag" title="우선순위 높음"><PriorityIcon value={task.priority} size={13} /></span>{/if}
   {#if piece.endsHere && !planned}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <i class="grip right" onpointerdown={(e) => startResize(e, "due")}></i>
