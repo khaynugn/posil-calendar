@@ -343,11 +343,16 @@
 </div>
 
 <style>
+  /*
+    스크롤 막대는 숨긴다 (휠 · 키보드로는 스크롤된다). 달력을 펼쳐 길어질 때 막대(15px)가 생기면
+    그만큼 칸이 좁아져 날짜 · 시각 줄이 줄바꿈된다. 최소 너비(PANEL_WIDTH.min)는 막대가 없는 폭으로 잰 값이다.
+  */
   .body {
     flex: 1;
     min-height: 0;
     overflow: auto;
     padding: 0 20px 26px;
+    scrollbar-width: none;
   }
   .title {
     width: 100%;
