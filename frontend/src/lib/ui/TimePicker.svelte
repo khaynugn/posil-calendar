@@ -1,6 +1,7 @@
 <!--
   시작 시각 하나를 고른다. 왼쪽 「시」 열(0~23시)과 오른쪽 「분」 열(5분 단위)이 따로 스크롤된다.
-  시를 누르면 고른 표시만 하고, 분을 누르면 그 시 · 분으로 정해진다 (onpick). 시를 고르기 전에는 분을 누를 수 없다.
+  시와 분은 어느 쪽을 먼저 눌러도 된다. 먼저 누른 쪽은 고른 표시만 하고, 나머지를 마저 누르면 그 시 · 분으로 정해진다 (onpick).
+  이미 시각이 있으면 시가 미리 골라져 있어서 분만 눌러도 바로 정해진다.
   처음 펼치면 고른 시각(없으면 9시 · 0분)이 열 가운데쯤 보이게 스크롤한다.
   기본은 버튼 바로 아래에 뜨는 모양이라 부모는 position: relative 인 자리에 넣는다.
   inline 이면 떠 있지 않고 놓인 자리에 펼쳐진다 (스크롤되는 좁은 칸 · 빠른 입력 창 안).
@@ -29,6 +30,23 @@
   // svelte-ignore state_referenced_locally
   let hour = $state(value.slice(0, 2));
   const minute = $derived(value.slice(3, 5));
+  // 시보다 먼저 누른 분. 시를 누르면 함께 정해진다.
+  let pendingMinute = $state("");
+
+  function commit(h: string, m: string) {
+    const t = `${h}:${m}`;
+    // 먼저 누른 분이 고른 시와 합쳐 min 보다 이르면 정하지 않고 분 표시만 푼다.
+    if (t < min) return void (pendingMinute = "");
+    onpick(t);
+  }
+  function pickHour(h: string) {
+    hour = h;
+    if (pendingMinute) commit(h, pendingMinute);
+  }
+  function pickMinute(m: string) {
+    if (hour) commit(hour, m);
+    else pendingMinute = m;
+  }
 
   /** 처음 펼칠 때 고른 칸(없으면 기본 칸)이 열 가운데쯤 보이게 한다. */
   function reveal(list: HTMLElement, fallback: string) {
@@ -44,7 +62,7 @@
       <div class="slots" use:reveal={min ? min.slice(0, 2) : "09"}>
         {#each HOURS as h (h)}
           <!-- "HH:MM" 은 글자 순서가 시각 순서와 같다. 그 시의 마지막 칸(55분)도 min 보다 이르면 그 시 전체를 막는다 -->
-          <button type="button" data-v={h} class:selected={h === hour} disabled={`${h}:55` < min} aria-pressed={h === hour} onclick={() => (hour = h)}>{h}</button>
+          <button type="button" data-v={h} class:selected={h === hour} disabled={`${h}:55` < min} aria-pressed={h === hour} onclick={() => pickHour(h)}>{h}</button>
         {/each}
       </div>
     </div>
@@ -52,8 +70,8 @@
       <div class="label">분</div>
       <div class="slots" use:reveal={"00"}>
         {#each MINUTES as m (m)}
-          {@const selected = hour !== "" && hour === value.slice(0, 2) && m === minute}
-          <button type="button" data-v={m} class:selected disabled={!hour || `${hour}:${m}` < min} aria-pressed={selected} onclick={() => onpick(`${hour}:${m}`)}>{m}</button>
+          {@const selected = (hour !== "" && hour === value.slice(0, 2) && m === minute) || m === pendingMinute}
+          <button type="button" data-v={m} class:selected disabled={hour !== "" && `${hour}:${m}` < min} aria-pressed={selected} onclick={() => pickMinute(m)}>{m}</button>
         {/each}
       </div>
     </div>
