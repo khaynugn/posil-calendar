@@ -22,6 +22,7 @@
 
   const planned = $derived(isPlanned(task));
   const isDone = $derived(!planned && task.status === Status.StatusDone);
+  // 달력 막대와 같은 바탕색: 칩 색, 칩이 없으면 plain, 완료는 흐리게
   const hue = $derived(data.hueOf(task));
   // 예정 건의 체크리스트 진행은 지금 건의 것이라 적지 않는다. 여러 날 업무는 끝나는 날만 적는다.
   const note = $derived(planned ? { text: task.start !== task.due ? `~${md(task.due)}` : "", late: false } : rowNote(task, clock.today));
@@ -48,7 +49,10 @@
 
 <div
   class="row"
-  class:done={isDone}
+  class:hue-soft={hue !== undefined && !isDone}
+  class:task-plain={hue === undefined}
+  class:task-done={isDone}
+  style:--h={hue}
   class:planned
   title={planned ? `반복 예정: ${task.title}` : task.title}
   role="button"
@@ -68,7 +72,6 @@
   <span class="title">{#if task.time}<span class="time">{task.time}</span>{/if}{task.title}</span>
   {#if showFlag}<span class="flag" title="우선순위 높음"><Icon name="flag" size={14} /></span>{/if}
   {#if note.text}<span class="note" class:late={note.late}>{note.text}</span>{/if}
-  {#if hue !== undefined}<i class="dot hue-dot" style:--h={hue}></i>{/if}
 </div>
 
 <style>
@@ -77,13 +80,15 @@
     align-items: center;
     gap: 10px;
     height: 46px;
+    /* 줄마다 바탕이 있어서 서로 붙지 않게 띄운다 */
+    margin-block: 4px;
     padding: 0 14px 0 8px;
     border-radius: var(--r-md);
     font-size: 14.5px;
     cursor: pointer;
   }
   .row:hover {
-    background: var(--fill);
+    filter: brightness(0.965);
   }
   .row:focus-visible {
     outline: 2px solid var(--ac);
@@ -107,11 +112,10 @@
     margin-right: 7px;
     font-size: 13px;
     font-variant-numeric: tabular-nums;
-    color: var(--tx-3);
+    opacity: 0.65;
   }
-  .done .title {
+  .task-done .title {
     text-decoration: line-through;
-    color: var(--tx-3);
   }
   .planned {
     opacity: 0.55;
@@ -127,17 +131,12 @@
   .note {
     flex: none;
     font-size: 13px;
-    color: var(--tx-3);
+    opacity: 0.7;
     white-space: nowrap;
   }
   .note.late {
+    opacity: 1;
     color: var(--red);
     font-weight: 600;
-  }
-  .dot {
-    flex: none;
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
   }
 </style>

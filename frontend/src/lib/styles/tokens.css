@@ -63,3 +63,16 @@
 .hue-dot {
   background: oklch(0.76 0.13 var(--h));
 }
+/* 업무 막대 · 목록 줄의 바탕. 칩이 없으면 plain, 완료는 같은 색상에서 흐리게 */
+.task-plain {
+  background: var(--plain-bar);
+  color: var(--plain-tx);
+}
+.task-done {
+  background: oklch(0.968 0.018 var(--h, 285));
+  color: oklch(0.64 0.04 var(--h, 285));
+}
+.task-done.task-plain {
+  background: var(--fill);
+  color: var(--tx-3);
+}

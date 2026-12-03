@@ -60,7 +60,7 @@
 <section class="view">
   <!--
     머리 줄은 왼쪽 · 가운데 · 오른쪽 세 칸이다. 양옆 칸의 너비를 같게 고정해서 입력 칸이 달력의 정가운데에 온다.
-    달력이 좁아지면 입력 칸을 아랫줄로 내려서, 좁아도 가운데를 지킨다.
+    달력이 좁아지면 가운데 맞추기를 그만두고 양옆을 내용 너비로 줄여 한 줄을 지킨다.
   -->
   <header class="head">
     <div class="side left">
@@ -87,8 +87,13 @@
     </div>
     <div class="side right">
       <TextButton onclick={() => ui.goToday()}>오늘</TextButton>
-      <TextButton icon={ui.hideDone ? "eyeOff" : "eye"} active={ui.hideDone} onclick={() => (ui.hideDone = !ui.hideDone)}>
-        {ui.hideDone ? "완료 보이기" : "완료 숨기기"}
+      <TextButton
+        icon={ui.hideDone ? "eyeOff" : "eye"}
+        active={ui.hideDone}
+        title={ui.hideDone ? "완료 보이기" : "완료 숨기기"}
+        onclick={() => (ui.hideDone = !ui.hideDone)}
+      >
+        <span class="word">{ui.hideDone ? "완료 보이기" : "완료 숨기기"}</span>
       </TextButton>
       <IconButton icon="panelRight" title={ui.panelOpen ? "오른쪽 칸 접기" : "오른쪽 칸 펴기"} active={ui.panelOpen} onclick={() => ui.togglePanel()} />
     </div>
@@ -168,21 +173,18 @@
     min-width: 0;
   }
 
-  /* 한 줄에 두면 입력 칸이 너무 좁아지는 너비: 달 이동과 버튼을 윗줄에, 입력 칸을 아랫줄 가운데에 둔다 */
+  /*
+    양옆을 같은 너비로 두면 입력 칸이 너무 좁아지는 너비: 양옆을 내용 너비로 줄이고 입력 칸이 남는 자리를 다 쓴다.
+    「완료 숨기기」는 아이콘만 남긴다 (이름은 마우스를 올리면 뜬다).
+  */
   @container calendar (max-width: 980px) {
     .head {
-      grid-template-columns: 1fr auto;
+      grid-template-columns: auto minmax(0, 1fr) auto;
       justify-content: normal;
-      row-gap: 8px;
-      /* 윗줄(달 이름)의 가운데가 오른쪽 칸 머리 줄(88px)의 가운데와 같은 높이에 오도록 위를 띄운다 */
-      padding-top: 26px;
-      padding-bottom: 16px;
+      column-gap: 12px;
     }
-    .add {
-      grid-row: 2;
-      grid-column: 1 / -1;
-      justify-self: center;
-      width: min(100%, 620px);
+    .word {
+      display: none;
     }
   }
 </style>

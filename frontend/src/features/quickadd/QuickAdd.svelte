@@ -213,7 +213,7 @@
             {#if pickedTime}
               <ChipPill hue={285}>{pickedTime}</ChipPill>
             {:else}
-              <Icon name="clock" size={16} />시간
+              <Icon name="clock" size={16} /><span class="word">시간</span>
             {/if}
           </button>
           {#if popover === "time" && !docked}{@render popup("time")}{/if}

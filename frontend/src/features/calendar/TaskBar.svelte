@@ -67,8 +67,8 @@
 <div
   class="bar"
   class:hue-soft={hue !== undefined && !isDone}
-  class:plain={hue === undefined}
-  class:done={isDone}
+  class:task-plain={hue === undefined}
+  class:task-done={isDone}
   class:doing={isDoing}
   class:hold={isHold}
   class:planned
@@ -131,9 +131,7 @@
     outline: 2px solid var(--ac);
     outline-offset: 1px;
   }
-  .plain {
-    background: var(--plain-bar);
-    color: var(--plain-tx);
+  .task-plain {
     --state-color: var(--plain-state);
   }
   /* 진행 중: 실선. 선택 표시(바깥 2px)와 헷갈리지 않게 안쪽으로 더 얇게 그린다 */
@@ -198,15 +196,7 @@
     border-bottom-right-radius: 0;
   }
 
-  .done {
-    background: oklch(0.968 0.018 var(--h, 285));
-    color: oklch(0.64 0.04 var(--h, 285));
-  }
-  .done.plain {
-    background: var(--fill);
-    color: var(--tx-3);
-  }
-  .done .title {
+  .task-done .title {
     text-decoration: line-through;
   }
 
