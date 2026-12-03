@@ -7,7 +7,7 @@ import { toast } from "./toast.svelte";
 const BEFORE_LOAD: Settings = {
   weekFirst: 0,
   skipOffDays: true,
-  hotkey: "Ctrl+Alt+Space",
+  hotkey: "Alt+`",
   closeToTray: true,
   autoStart: false,
   autoBackup: true,

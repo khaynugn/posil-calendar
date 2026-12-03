@@ -1,4 +1,4 @@
-// 전역 단축키 표기. Go 쪽(Wails)이 읽는 모양은 "Ctrl+Alt+Space" 처럼 '+' 로 이은 글자다.
+// 전역 단축키 표기. Go 쪽(Wails)이 읽는 모양은 "Alt+`" · "Ctrl+Alt+Space" 처럼 '+' 로 이은 글자다.
 
 /** 키보드 이벤트에서 단축키를 읽는 데 필요한 값 (KeyboardEvent 가 그대로 들어온다). */
 export interface KeyCombo {
@@ -22,8 +22,9 @@ export type HotkeyResult =
 
 const MODIFIER_CODES = /^(Control|Alt|Shift|Meta)(Left|Right)$/;
 
-/** 쓸 수 있는 키: 글자, 숫자, F1~F12, Space */
+/** 쓸 수 있는 키: 글자, 숫자, F1~F12, Space, `(숫자 1 왼쪽) */
 function keyName(code: string): string | undefined {
+  if (code === "Backquote") return "`";
   const letter = /^Key([A-Z])$/.exec(code)?.[1];
   if (letter) return letter;
   const digit = /^Digit(\d)$/.exec(code)?.[1];
@@ -37,7 +38,7 @@ function keyName(code: string): string | undefined {
  * 전역 단축키로 잡힌 조합은 다른 프로그램에서 먹지 않게 된다. 그래서 흔히 쓰는 조합은 받지 않는다.
  *   - Ctrl · Alt · Win 중 하나는 꼭 들어가야 한다.
  *   - 글자 · 숫자 · Space 는 보조 키(Ctrl · Alt · Shift · Win) 두 개와 함께여야 한다 (Ctrl+C, Alt+1 같은 조합을 막는다).
- *   - F1~F12 는 보조 키 하나면 되지만 Alt+F4(창 닫기)는 안 된다.
+ *   - F1~F12 와 ` 는 보조 키 하나면 되지만 Alt+F4(창 닫기)와 Ctrl+`(VS Code 터미널)는 안 된다.
  */
 export function hotkeyFromEvent(e: KeyCombo): HotkeyResult {
   if (MODIFIER_CODES.test(e.code)) return { ok: false, reason: "modifier-only" };
@@ -45,8 +46,9 @@ export function hotkeyFromEvent(e: KeyCombo): HotkeyResult {
   const key = keyName(e.code);
   if (!key) return { ok: false, reason: "unsupported" };
   const modifiers = [e.ctrlKey, e.altKey, e.shiftKey, e.metaKey].filter(Boolean).length;
-  const isFunctionKey = key.length > 1 && key !== "Space";
-  if ((!isFunctionKey && modifiers < 2) || (key === "F4" && e.altKey && modifiers === 1)) return { ok: false, reason: "too-common" };
+  const oneModifierOk = key === "`" || (key.length > 1 && key !== "Space"); // F1~F12 와 `
+  const taken = modifiers === 1 && ((key === "F4" && e.altKey) || (key === "`" && e.ctrlKey));
+  if ((!oneModifierOk && modifiers < 2) || taken) return { ok: false, reason: "too-common" };
   const parts = [e.ctrlKey && "Ctrl", e.altKey && "Alt", e.shiftKey && "Shift", e.metaKey && "Super", key].filter((p) => p !== false);
   return { ok: true, hotkey: parts.join("+") };
 }

@@ -12,7 +12,7 @@ type Settings struct {
 	WeekFirst int `json:"weekFirst"`
 	// 달력 막대에서 주말 · 공휴일을 비우고 가는 선으로 잇는다
 	SkipOffDays bool `json:"skipOffDays"`
-	// 빠른 입력 전역 단축키 (예: "Ctrl+Alt+Space")
+	// 빠른 입력 전역 단축키 (예: "Alt+`", "Ctrl+Alt+Space")
 	Hotkey string `json:"hotkey"`
 	// 창을 닫으면 끝내지 않고 트레이로 숨긴다
 	CloseToTray bool `json:"closeToTray"`
@@ -27,7 +27,8 @@ type Settings struct {
 }
 
 // DefaultHotkey 는 처음 실행했을 때의 빠른 입력 단축키다.
-const DefaultHotkey = "Ctrl+Alt+Space"
+// 한 손으로 누를 수 있고 Windows · VS Code · Chrome · Office 의 기본 단축키와 겹치지 않는 조합 (2026-12-03, 전에는 Ctrl+Alt+Space).
+const DefaultHotkey = "Alt+`"
 
 // DefaultSettings 는 한 번도 바꾸지 않았을 때의 설정이다.
 // Windows 시작 시 실행은 레지스트리를 건드리므로 사용자가 직접 켤 때까지 꺼 둔다.

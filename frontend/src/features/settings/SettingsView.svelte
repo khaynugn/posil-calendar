@@ -29,7 +29,7 @@
     if (!result.ok) {
       if (result.reason === "need-modifier") toast.show("Ctrl · Alt · Win 중 하나와 함께 눌러 주세요", true);
       if (result.reason === "too-common") toast.show("다른 프로그램이 흔히 쓰는 조합입니다. 보조 키를 두 개 눌러 주세요 (예: Ctrl + Alt + K)", true);
-      if (result.reason === "unsupported") toast.show("글자 · 숫자 · F1~F12 · Space 만 쓸 수 있습니다", true);
+      if (result.reason === "unsupported") toast.show("글자 · 숫자 · F1~F12 · Space · ` 만 쓸 수 있습니다", true);
       return;
     }
     recording = false;

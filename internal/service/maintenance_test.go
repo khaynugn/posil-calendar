@@ -29,7 +29,7 @@ func TestSettingsService(t *testing.T) {
 		t.Fatalf("저장된 설정 = %+v", saved)
 	}
 	// 바뀐 것만 Windows 에 반영한다.
-	if len(w.system.hotkeys) != 1 || w.system.hotkeys[0] != "Ctrl+Alt+Space → Ctrl+Shift+K" || len(w.system.autoStart) != 1 || len(w.system.closeToTray) != 1 {
+	if len(w.system.hotkeys) != 1 || w.system.hotkeys[0] != domain.DefaultHotkey+" → Ctrl+Shift+K" || len(w.system.autoStart) != 1 || len(w.system.closeToTray) != 1 {
 		t.Fatalf("Windows 에 반영한 것 = %+v", w.system)
 	}
 	if len(w.events.events) != 1 || w.events.events[0] != EventSettingsChanged {

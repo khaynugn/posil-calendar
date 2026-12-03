@@ -100,6 +100,7 @@ describe("단축키 표기", () => {
     expect(key("KeyK", { ctrlKey: true, shiftKey: true })).toEqual({ ok: true, hotkey: "Ctrl+Shift+K" });
     expect(key("Digit1", { metaKey: true, shiftKey: true })).toEqual({ ok: true, hotkey: "Shift+Super+1" });
     expect(key("F9", { altKey: true })).toEqual({ ok: true, hotkey: "Alt+F9" });
+    expect(key("Backquote", { altKey: true })).toEqual({ ok: true, hotkey: "Alt+`" });
   });
   it("쓸 수 없는 조합은 이유를 알려 준다", () => {
     expect(key("ControlLeft", { ctrlKey: true })).toEqual({ ok: false, reason: "modifier-only" });
@@ -110,6 +111,7 @@ describe("단축키 표기", () => {
     expect(key("Digit1", { metaKey: true })).toEqual({ ok: false, reason: "too-common" });
     expect(key("F4", { altKey: true })).toEqual({ ok: false, reason: "too-common" });
     expect(key("F4", { altKey: true, ctrlKey: true }).ok).toBe(true);
+    expect(key("Backquote", { ctrlKey: true })).toEqual({ ok: false, reason: "too-common" });
     expect(key("Comma", { ctrlKey: true })).toEqual({ ok: false, reason: "unsupported" });
     expect(key("F13", { ctrlKey: true })).toEqual({ ok: false, reason: "unsupported" });
   });
