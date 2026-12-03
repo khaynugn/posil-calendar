@@ -31,7 +31,8 @@ const (
 
 	// 빠른 입력 창은 투명 창 위에 입력 카드를 그린다. 달력 같은 팝업은 카드 아래 투명한 자리에 뜬다.
 	// 높이는 화면이 카드와 팝업 높이를 재서 맞춘다(FitQuick).
-	quickWidth, quickHeight        = 560, 58
+	// 너비 · 처음 높이는 입력 카드(560 x 58)에 그림자 자리(위 12 · 양옆 18 · 아래 24, QuickWindow .card)를 더한 값이다.
+	quickWidth, quickHeight        = 596, 94
 	quickMinHeight, quickMaxHeight = 40, 720
 	quickTopPercent                = 11 // 화면 위에서 몇 % 지점에 띄울지
 )

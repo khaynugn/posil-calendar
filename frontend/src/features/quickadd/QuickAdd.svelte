@@ -416,14 +416,17 @@
   }
 
   /*
-    빠른 입력 창의 입력 카드: 창은 투명하고 이 카드가 반투명 흰 바탕과 그라데이션 테두리를 그린다.
+    빠른 입력 창의 입력 카드: 창은 투명하고 이 카드가 흰 바탕 · 그라데이션 테두리 · 그림자를 그린다.
+    팝업처럼 불투명하게 두어 뒤 화면의 글자가 비치지 않고, 그림자로 카드와 팝업이 둘 다 떠 있어 보이게 한다.
+    그림자가 들어갈 자리는 QuickWindow 의 .card 여백이 남긴다 (위 12 · 양옆 18 · 아래 24px).
     모서리는 한 줄 높이(입력 칸 46 + 위아래 여백 6 · 6 = 58)의 절반이라 한 줄일 때 양 끝이 반원이다.
   */
   .window .sheet {
     position: relative;
     padding: 6px 12px;
     border-radius: 29px;
-    background: rgb(255 255 255 / 0.85);
+    background: var(--surface);
+    box-shadow: 0 6px 18px rgb(16 24 40 / 0.16);
   }
   /* 그라데이션 테두리: 안쪽을 비워 테두리만 남긴다 */
   .window .sheet::before {
@@ -452,10 +455,10 @@
   .window input {
     font-size: 16px;
   }
-  /* 입력 카드 아래 투명한 자리에 뜬 팝업. 가로 자리는 dockUnder 가 정한다. 아래 여백은 팝업 그림자가 창 끝에서 잘리지 않을 만큼 둔다 */
+  /* 입력 카드 아래 투명한 자리에 뜬 팝업. 가로 자리는 dockUnder 가 정한다. 아래 여백은 QuickWindow 의 .card 아래 여백(24px)과 합쳐 팝업 그림자가 잘리지 않을 만큼 둔다 */
   .drawer {
     display: flex;
-    padding: 4px 0 28px;
+    padding: 4px 0 12px;
   }
   /* 입력 카드와 팝업 사이는 위 여백 4px 하나로 맞춘다 (달력 · 시간 목록의 inline 모양이 가진 위 여백은 뺀다) */
   .drawer > :global(*) {

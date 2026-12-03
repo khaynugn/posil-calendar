@@ -92,5 +92,8 @@
   .away {
     visibility: hidden;
   }
-  /* 창은 투명해서 카드의 둥근 모서리 바깥은 뒤 화면이 그대로 보인다. 흰색을 조금 비워 뒤 화면이 옅게 비치게 한다 */
+  /* 창은 투명하다. 입력 카드(QuickAdd .window .sheet)의 그림자가 창 끝에서 잘리지 않게 둘레를 비워 둔다 (창 너비 · 높이는 shell.go) */
+  .card {
+    padding: 12px 18px 24px;
+  }
 </style>
