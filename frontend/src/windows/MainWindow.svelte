@@ -36,9 +36,11 @@
 
   /** 달력과 오른쪽 칸 바깥의 빈 곳을 누르면 날짜 선택이 풀린다. */
   function onclick(e: MouseEvent) {
-    if (ui.screen !== "calendar" || !ui.day || !(e.target instanceof Element)) return;
-    if (e.target.closest("[data-keep-selection], input, button, select, textarea, label")) return;
-    ui.clearDay();
+    if (ui.screen !== "calendar" || !ui.day) return;
+    // 누른 순간의 경로로 판단한다. 날짜 목록의 줄을 누르면 상세가 열리면서 그 줄이 여기 오기 전에 화면에서 빠지는데,
+    // e.target.closest 로 보면 떨어져 나간 줄이라 바깥을 누른 것으로 잘못 보고 선택을 풀었다.
+    const keep = e.composedPath().some((n) => n instanceof Element && n.matches("[data-keep-selection], input, button, select, textarea, label"));
+    if (!keep) ui.clearDay();
   }
 
   /** Esc: 열어 둔 상세를 닫고, 상세가 없으면 날짜 선택을 푼다. */
