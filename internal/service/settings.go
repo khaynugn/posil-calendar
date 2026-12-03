@@ -29,8 +29,13 @@ func NewSettingsService(st *store.Store, notify Notifier, system System) *Settin
 
 // Get 은 지금 설정을 돌려준다. 저장된 적이 없는 항목은 기본값이다.
 func (s *SettingsService) Get(ctx context.Context) (domain.Settings, error) {
+	return loadSettings(ctx, s.store)
+}
+
+// loadSettings 는 저장된 설정을 읽는다. 업무 서비스도 쉬는 날 기준을 읽으려고 쓴다.
+func loadSettings(ctx context.Context, st *store.Store) (domain.Settings, error) {
 	settings := domain.DefaultSettings()
-	raw, err := s.store.GetSetting(ctx, settingsKey, "")
+	raw, err := st.GetSetting(ctx, settingsKey, "")
 	if err != nil || raw == "" {
 		return settings, err
 	}

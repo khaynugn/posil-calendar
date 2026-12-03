@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -14,7 +15,7 @@ func TestSettingsService(t *testing.T) {
 	ctx := context.Background()
 
 	got, err := w.settings.Get(ctx)
-	if err != nil || got != domain.DefaultSettings() {
+	if err != nil || !reflect.DeepEqual(got, domain.DefaultSettings()) {
 		t.Fatalf("처음 설정 = %+v, %v", got, err)
 	}
 
@@ -43,7 +44,7 @@ func TestSettingsService(t *testing.T) {
 	if err := w.settings.Set(ctx, failed); err == nil {
 		t.Fatal("단축키 등록 실패를 알려야 한다")
 	}
-	if after, _ := w.settings.Get(ctx); after != saved {
+	if after, _ := w.settings.Get(ctx); !reflect.DeepEqual(after, saved) {
 		t.Fatalf("실패한 변경이 저장됐다: %+v", after)
 	}
 	bad := saved
@@ -92,6 +93,20 @@ func TestRepeatFlow(t *testing.T) {
 	}
 	if len(list) != 4 || strings.Join(repeating, ", ") != "주간보고 작성 2026-12-11, 아침 회의 2026-12-02" {
 		t.Fatalf("업무 %d건, 반복이 켜진 건 = %v", len(list), repeating)
+	}
+
+	// 매일 반복은 설정의 쉬는 요일을 따른다: 토요일에 일하면 금요일 다음 건이 토요일에 생긴다.
+	settings, _ := w.settings.Get(ctx)
+	settings.OffWeekdays = []int{0}
+	if err := w.settings.Set(ctx, settings); err != nil {
+		t.Fatal(err)
+	}
+	friday, _ := w.tasks.Create(ctx, domain.TaskInput{Title: "일일 점검", Start: "2026-12-04"})
+	if _, err := w.tasks.Update(ctx, friday.ID, domain.TaskPatch{Repeat: &daily}); err != nil {
+		t.Fatal(err)
+	}
+	if next, err := w.tasks.Update(ctx, friday.ID, domain.TaskPatch{Status: &done}); err != nil || next != "2026-12-05" {
+		t.Fatalf("토요일에 일하는 매일 반복의 다음 건 = %q, %v", next, err)
 	}
 }
 

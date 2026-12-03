@@ -34,12 +34,19 @@ func TestHolidays(t *testing.T) {
 		t.Fatalf("두 해 합계 = %d", got)
 	}
 
-	if !IsOffDay("2026-12-26") || !IsOffDay("2026-12-25") || IsOffDay("2026-12-24") || IsOffDay("없음") {
+	off := DefaultSettings()
+	if !off.IsOffDay("2026-12-26") || !off.IsOffDay("2026-12-25") || off.IsOffDay("2026-12-24") || off.IsOffDay("없음") {
 		t.Fatal("쉬는 날 판단이 틀렸다")
+	}
+	// 토요일에 일하고 공휴일에도 일하는 사람: 일요일만 쉰다.
+	off.OffWeekdays, off.HolidaysOff = []int{0}, false
+	if off.IsOffDay("2026-12-26") || off.IsOffDay("2026-12-25") || !off.IsOffDay("2026-12-27") {
+		t.Fatal("쉬는 요일 · 공휴일 설정을 따르지 않았다")
 	}
 }
 
 func TestNextOccurrence(t *testing.T) {
+	isOff := DefaultSettings().IsOffDay
 	base := Task{
 		ID: 7, Title: "주간보고 작성", Start: "2026-12-04", Due: "2026-12-04",
 		Status: StatusTodo, Priority: PriorityHigh, Repeat: RepeatWeekly, HoldReason: "대기",
@@ -47,10 +54,10 @@ func TestNextOccurrence(t *testing.T) {
 	}
 
 	// 기한 당일까지는 만들지 않는다. 기한이 지나면 다음 주 것을 만든다.
-	if _, ok := base.NextOccurrence("2026-12-04"); ok {
+	if _, ok := base.NextOccurrence("2026-12-04", isOff); ok {
 		t.Fatal("기한이 지나기 전에는 다음 건을 만들지 않는다")
 	}
-	next, ok := base.NextOccurrence("2026-12-05")
+	next, ok := base.NextOccurrence("2026-12-05", isOff)
 	if !ok || next.Start != "2026-12-11" || next.Due != "2026-12-11" || next.Repeat != RepeatWeekly {
 		t.Fatalf("다음 건 = %+v, %v", next, ok)
 	}
@@ -64,26 +71,26 @@ func TestNextOccurrence(t *testing.T) {
 	// 끝내면 기한 전이라도 바로 만든다.
 	early := base
 	early.Status = StatusDone
-	if next, ok := early.NextOccurrence("2026-12-01"); !ok || next.Start != "2026-12-11" {
+	if next, ok := early.NextOccurrence("2026-12-01", isOff); !ok || next.Start != "2026-12-11" {
 		t.Fatalf("일찍 끝낸 경우 = %+v, %v", next, ok)
 	}
 	// 오래 꺼 두었다 켜면 밀린 건을 건너뛰고 오늘 이후의 첫 건만 만든다.
-	if next, _ := base.NextOccurrence("2026-12-27"); next.Start != "2027-01-01" {
+	if next, _ := base.NextOccurrence("2026-12-27", isOff); next.Start != "2027-01-01" {
 		t.Fatalf("밀린 경우 = %s", next.Start)
 	}
 	// 여러 날짜리 업무를 일찍 끝내도 다음 건은 이 건의 마감 뒤에 시작한다 (겹치지 않는다).
 	sprint := Task{Title: "사흘짜리", Start: "2026-12-07", Due: "2026-12-09", Status: StatusDone, Repeat: RepeatDaily}
-	if next, ok := sprint.NextOccurrence("2026-12-07"); !ok || next.Start != "2026-12-10" || next.Due != "2026-12-12" {
+	if next, ok := sprint.NextOccurrence("2026-12-07", isOff); !ok || next.Start != "2026-12-10" || next.Due != "2026-12-12" {
 		t.Fatalf("매일 반복인 사흘짜리 = %s~%s, %v", next.Start, next.Due, ok)
 	}
 	long := Task{Title: "열흘짜리", Start: "2026-12-01", Due: "2026-12-10", Status: StatusDone, Repeat: RepeatWeekly}
-	if next, _ := long.NextOccurrence("2026-12-02"); next.Start != "2026-12-15" || next.Due != "2026-12-24" {
+	if next, _ := long.NextOccurrence("2026-12-02", isOff); next.Start != "2026-12-15" || next.Due != "2026-12-24" {
 		t.Fatalf("매주 반복인 열흘짜리 = %s~%s", next.Start, next.Due)
 	}
 	// 반복이 없거나 날짜가 없으면 만들지 않는다.
 	plain := base
 	plain.Repeat = RepeatNone
-	if _, ok := plain.NextOccurrence("2026-12-31"); ok {
+	if _, ok := plain.NextOccurrence("2026-12-31", isOff); ok {
 		t.Fatal("반복이 없는 업무다")
 	}
 
@@ -101,7 +108,7 @@ func TestNextOccurrence(t *testing.T) {
 	}
 	for _, c := range cases {
 		task := Task{Title: "x", Start: c.Start, Due: c.Due, Repeat: c.Repeat}
-		next, ok := task.NextOccurrence(c.Today)
+		next, ok := task.NextOccurrence(c.Today, isOff)
 		if !ok || next.Start != c.WantStart || next.Due != c.WantDue {
 			t.Errorf("%s: %s~%s (%v), 기대 %s~%s", c.Name, next.Start, next.Due, ok, c.WantStart, c.WantDue)
 		}

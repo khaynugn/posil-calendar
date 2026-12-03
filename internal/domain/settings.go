@@ -3,14 +3,20 @@ package domain
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
+	"time"
 )
 
 // Settings 는 사용자 설정 전체다. 화면의 「백업 · 설정」에서 바꾼다.
 type Settings struct {
 	// 주 시작 요일: 0 일요일, 1 월요일
 	WeekFirst int `json:"weekFirst"`
-	// 달력 막대에서 주말 · 공휴일을 비우고 가는 선으로 잇는다
+	// 쉬는 요일: 0 일요일 ~ 6 토요일. 매일 반복이 건너뛰고, SkipOffDays 를 켜면 막대에서 비운다
+	OffWeekdays []int `json:"offWeekdays"`
+	// 공휴일도 쉬는 날로 친다
+	HolidaysOff bool `json:"holidaysOff"`
+	// 달력 막대에서 쉬는 날을 비우고 점선으로 잇는다
 	SkipOffDays bool `json:"skipOffDays"`
 	// 빠른 입력 전역 단축키 (예: "Alt+`", "Ctrl+Alt+Space")
 	Hotkey string `json:"hotkey"`
@@ -35,7 +41,9 @@ const DefaultHotkey = "Alt+`"
 func DefaultSettings() Settings {
 	return Settings{
 		WeekFirst:   0,
-		SkipOffDays: false, // 여러 날 막대는 주말 · 공휴일도 끊지 않고 쭉 잇는다 (2026-12-03, 전에는 켜짐)
+		OffWeekdays: []int{0, 6},
+		HolidaysOff: true,
+		SkipOffDays: false, // 여러 날 막대는 쉬는 날도 끊지 않고 쭉 잇는다 (2026-12-03, 전에는 켜짐)
 		Hotkey:      DefaultHotkey,
 		CloseToTray: true,
 		AutoStart:   false,
@@ -48,13 +56,30 @@ func DefaultSettings() Settings {
 func (s Settings) Normalized() Settings {
 	s.Hotkey = strings.TrimSpace(s.Hotkey)
 	s.BackupDir = strings.TrimSpace(s.BackupDir)
+	// 순서 · 중복을 정리하고, 하나도 고르지 않았으면 null 이 아닌 빈 목록으로 저장한다 (화면은 배열로 읽는다).
+	s.OffWeekdays = append([]int{}, slices.Compact(slices.Sorted(slices.Values(s.OffWeekdays)))...)
 	return s
+}
+
+// IsOffDay 는 쉬는 날(쉬는 요일, 또는 HolidaysOff 일 때 공휴일)인지 알려준다.
+// 화면의 offDayChecker(frontend/src/lib/core/holidays.ts)가 같은 기준이다.
+func (s Settings) IsOffDay(date string) bool {
+	day, err := time.Parse(DateLayout, date)
+	if err != nil {
+		return false
+	}
+	return slices.Contains(s.OffWeekdays, int(day.Weekday())) || (s.HolidaysOff && HolidayName(date) != "")
 }
 
 // Validate 는 저장해도 되는 값인지 확인한다. 단축키가 실제로 등록되는지는 Windows 가 판단한다.
 func (s Settings) Validate() error {
 	if s.WeekFirst != 0 && s.WeekFirst != 1 {
 		return fmt.Errorf("주 시작 요일은 0(일) 또는 1(월)이어야 합니다: %d", s.WeekFirst)
+	}
+	for _, d := range s.OffWeekdays {
+		if d < 0 || d > 6 {
+			return fmt.Errorf("쉬는 요일은 0(일)부터 6(토)까지여야 합니다: %d", d)
+		}
 	}
 	if s.Hotkey == "" {
 		return errors.New("단축키가 비어 있습니다")

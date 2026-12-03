@@ -1,4 +1,4 @@
-import { isWeekend, type ISODate } from "./dates";
+import { weekday, type ISODate } from "./dates";
 
 /**
  * 공휴일 표: 날짜(YYYY-MM-DD) → 이름.
@@ -7,8 +7,11 @@ import { isWeekend, type ISODate } from "./dates";
  */
 export type Holidays = Readonly<Record<ISODate, string>>;
 
-/** 쉬는 날(주말 · 공휴일)인지 알려 주는 함수를 만든다. */
+/**
+ * 쉬는 날인지 알려 주는 함수를 만든다. 쉬는 요일(0 일요일 ~ 6 토요일)이거나, holidaysOff 일 때 공휴일이면 쉬는 날이다.
+ * 기본값은 설정의 기본값(토 · 일, 공휴일 쉼)과 같다. Go 의 Settings.IsOffDay 와 같은 기준이다.
+ */
 export const offDayChecker =
-  (holidays: Holidays) =>
+  (holidays: Holidays, offWeekdays: readonly number[] = [0, 6], holidaysOff = true) =>
   (d: ISODate): boolean =>
-    isWeekend(d) || holidays[d] !== undefined;
+    offWeekdays.includes(weekday(d)) || (holidaysOff && holidays[d] !== undefined);

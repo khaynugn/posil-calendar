@@ -10,10 +10,11 @@ import "time"
 // 반복을 멈추려면 지금 건의 반복을 끄거나 그 건을 지운다.
 
 // NextOccurrence 는 이 건의 다음 건을 돌려준다. 아직 만들 때가 아니면 ok 가 false 다.
+// isOff 는 쉬는 날인지 알려 주는 함수다 (Settings.IsOffDay). 매일 반복이 그날을 건너뛴다.
 // 다음 건은 today 이후이면서 이 건의 마감 뒤에 시작한다.
 //   - today 이후: 프로그램을 오래 꺼 두었다 켜도 밀린 건이 줄줄이 생기지 않는다.
 //   - 마감 뒤: 여러 날짜리 업무를 일찍 끝내도(매일 반복인 사흘짜리 등) 다음 건이 이 건과 겹치지 않는다.
-func (t Task) NextOccurrence(today string) (next Task, ok bool) {
+func (t Task) NextOccurrence(today string, isOff func(date string) bool) (next Task, ok bool) {
 	if t.Repeat == RepeatNone || t.Start == "" {
 		return Task{}, false
 	}
@@ -29,7 +30,7 @@ func (t Task) NextOccurrence(today string) (next Task, ok bool) {
 	if err != nil {
 		return Task{}, false
 	}
-	nextStart := nextRepeatDate(start, t.Repeat, max(today, due.AddDate(0, 0, 1).Format(DateLayout)))
+	nextStart := nextRepeatDate(start, t.Repeat, max(today, due.AddDate(0, 0, 1).Format(DateLayout)), isOff)
 	if nextStart.IsZero() {
 		return Task{}, false
 	}
@@ -52,14 +53,14 @@ func (t Task) NextOccurrence(today string) (next Task, ok bool) {
 }
 
 // nextRepeatDate 는 from 다음의 반복 날짜 중 earliest 이상인 첫 날짜를 돌려준다.
-//   - 매일: 쉬는 날(주말 · 공휴일)을 건너뛴 다음 날
+//   - 매일: 쉬는 날(isOff)을 건너뛴 다음 날
 //   - 매주: 7일 뒤
 //   - 매월: 다음 달 같은 날. 그 달에 없는 날이면 말일로 당기고, 말일에서 시작했으면 계속 말일로 둔다
 //   - 매년: 1년 뒤 같은 날. 없는 날(평년의 2/29)이면 2/28 로 당긴다. 매월과 달리 말일을 따라가지 않는다 (2/28 이 윤년에 2/29 로 옮겨 가지 않게)
 //
 // 화면의 예정 미리보기(frontend/src/lib/core/repeat.ts)가 같은 규칙을 따른다. 바꾸면 둘 다 바꾸고,
 // 두 쪽 테스트가 함께 읽는 testdata/repeat_cases.json 에 사례를 더한다.
-func nextRepeatDate(from time.Time, repeat Repeat, earliest string) time.Time {
+func nextRepeatDate(from time.Time, repeat Repeat, earliest string, isOff func(date string) bool) time.Time {
 	const limit = 5000 // 잘못된 값으로 끝없이 도는 일을 막는다 (매일 반복 기준 13년 남짓)
 	candidate := func(step int) time.Time {
 		switch repeat {
@@ -80,7 +81,7 @@ func nextRepeatDate(from time.Time, repeat Repeat, earliest string) time.Time {
 			return time.Time{}
 		}
 		date := day.Format(DateLayout)
-		if date < earliest || (repeat == RepeatDaily && IsOffDay(date)) {
+		if date < earliest || (repeat == RepeatDaily && isOff(date)) {
 			continue
 		}
 		return day

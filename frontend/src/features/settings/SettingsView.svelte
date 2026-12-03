@@ -1,5 +1,6 @@
 <!-- 백업 · 설정. 값을 바꾸면 바로 저장된다 -->
 <script lang="ts">
+  import { weekdayOrder, WEEKDAYS } from "$lib/core/dates";
   import { hotkeyFromEvent, hotkeyKeys } from "$lib/core/hotkey";
   import { actions } from "$lib/state/actions";
   import { prefs } from "$lib/state/prefs.svelte";
@@ -12,6 +13,14 @@
     { value: 0, label: "일" },
     { value: 1, label: "월" },
   ];
+
+  const offWeekdays = $derived(prefs.settings.offWeekdays ?? []);
+
+  /** 쉬는 요일 하나를 켜고 끈다. */
+  function toggleOffDay(day: number) {
+    const next = offWeekdays.includes(day) ? offWeekdays.filter((d) => d !== day) : [...offWeekdays, day];
+    prefs.update({ offWeekdays: next.sort((a, b) => a - b) });
+  }
 
   /** 단축키를 바꾸는 중: 다음에 누르는 조합을 새 단축키로 삼는다. */
   let recording = $state(false);
@@ -79,10 +88,25 @@
           <span>주 시작</span>
           <span class="push"><Segmented options={WEEK_FIRST} value={prefs.weekFirst} onchange={(weekFirst) => prefs.update({ weekFirst })} /></span>
         </div>
+        <!-- 쉬는 날: 매일 반복이 건너뛰고, 아래 스위치를 켜면 막대에서 비운다 -->
         <div class="row">
-          <span>막대에서 주말 · 공휴일 비우기</span>
+          <span>쉬는 요일</span>
+          <span class="push days" role="group" aria-label="쉬는 요일">
+            {#each weekdayOrder(prefs.weekFirst) as day (day)}
+              <button type="button" class="day" aria-pressed={offWeekdays.includes(day)} onclick={() => toggleOffDay(day)}>{WEEKDAYS[day]}</button>
+            {/each}
+          </span>
+        </div>
+        <div class="row">
+          <span>공휴일에 쉼</span>
           <span class="push">
-            <Switch label="막대에서 주말 · 공휴일 비우기" checked={prefs.settings.skipOffDays} onchange={(skipOffDays) => prefs.update({ skipOffDays })} />
+            <Switch label="공휴일에 쉼" checked={prefs.settings.holidaysOff} onchange={(holidaysOff) => prefs.update({ holidaysOff })} />
+          </span>
+        </div>
+        <div class="row">
+          <span>막대에서 쉬는 날 비우기</span>
+          <span class="push">
+            <Switch label="막대에서 쉬는 날 비우기" checked={prefs.settings.skipOffDays} onchange={(skipOffDays) => prefs.update({ skipOffDays })} />
           </span>
         </div>
         <div class="row">
@@ -208,6 +232,27 @@
     font: inherit;
     font-size: 12px;
     line-height: 1;
+  }
+  /* 쉬는 요일 버튼: 고른 요일은 강조색으로 칠한다 */
+  .days {
+    gap: 4px;
+  }
+  .day {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1px var(--line);
+    font-size: 13px;
+    color: var(--tx-2);
+  }
+  .day:hover {
+    background: var(--fill);
+  }
+  .day[aria-pressed="true"] {
+    background: var(--ac-soft);
+    box-shadow: none;
+    color: var(--ac);
+    font-weight: 700;
   }
   .recording {
     color: var(--ac);

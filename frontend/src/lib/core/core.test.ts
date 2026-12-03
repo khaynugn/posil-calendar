@@ -97,4 +97,8 @@ describe("쉬는 날 비우기", () => {
     expect(isActiveOn(report, "2026-12-25", isOffDay)).toBe(false);
     expect(isActiveOn(report, "2026-12-29", isOffDay)).toBe(false);
   });
+  it("설정한 쉬는 요일 · 공휴일을 따른다", () => {
+    const sundayOnly = offDayChecker({ "2026-12-25": "성탄절" }, [0], false);
+    expect(["2026-12-25", "2026-12-26", "2026-12-27"].map(sundayOnly)).toEqual([false, false, true]);
+  });
 });

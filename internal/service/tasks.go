@@ -65,14 +65,17 @@ func (s *TaskService) Update(ctx context.Context, id int64, patch domain.TaskPat
 		return "", err
 	}
 	// 고친 내용은 이미 저장됐으므로, 다음 건 만들기가 실패해도 화면은 다시 읽게 알린다.
-	nextStart, err = s.spawnNext(ctx, next, today, now)
+	settings, err := loadSettings(ctx, s.store)
+	if err == nil {
+		nextStart, err = s.spawnNext(ctx, next, today, now, settings.IsOffDay)
+	}
 	s.notify.Emit(EventTasksChanged)
 	return nextStart, err
 }
 
 // spawnNext 는 task 가 반복 업무이고 다음 건을 만들 때가 됐으면 만든다. 만들었으면 그 건의 시작일을, 아니면 빈 글자를 돌려준다.
-func (s *TaskService) spawnNext(ctx context.Context, task domain.Task, today string, now time.Time) (string, error) {
-	next, ok := task.NextOccurrence(today)
+func (s *TaskService) spawnNext(ctx context.Context, task domain.Task, today string, now time.Time, isOff func(string) bool) (string, error) {
+	next, ok := task.NextOccurrence(today, isOff)
 	if !ok {
 		return "", nil
 	}
@@ -97,13 +100,17 @@ func (s *TaskService) spawnDue(ctx context.Context) error {
 			s.notify.Emit(EventTasksChanged)
 		}
 	}()
+	settings, err := loadSettings(ctx, s.store)
+	if err != nil {
+		return err
+	}
 	// 새로 생긴 건은 시작일이 오늘 이후라서 다시 살필 필요가 없다. 한 바퀴면 된다.
 	tasks, err := s.store.ListTasks(ctx)
 	if err != nil {
 		return err
 	}
 	for _, task := range tasks {
-		nextStart, err := s.spawnNext(ctx, task, today, now)
+		nextStart, err := s.spawnNext(ctx, task, today, now, settings.IsOffDay)
 		if err != nil {
 			return err
 		}

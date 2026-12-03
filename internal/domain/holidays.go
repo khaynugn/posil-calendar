@@ -3,7 +3,6 @@ package domain
 import (
 	"fmt"
 	"strconv"
-	"time"
 )
 
 // 공휴일 표.
@@ -92,13 +91,4 @@ func Holidays(fromYear, toYear int) map[string]string {
 		add(year, movingHolidays[year])
 	}
 	return out
-}
-
-// IsOffDay 는 쉬는 날(주말 · 공휴일)인지 알려준다.
-func IsOffDay(date string) bool {
-	day, err := time.Parse(DateLayout, date)
-	if err != nil {
-		return false
-	}
-	return day.Weekday() == time.Saturday || day.Weekday() == time.Sunday || HolidayName(date) != ""
 }

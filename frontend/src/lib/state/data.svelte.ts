@@ -4,6 +4,7 @@ import { chipKey } from "$lib/core/chips";
 import { toDate, type ISODate } from "$lib/core/dates";
 import { offDayChecker, type Holidays } from "$lib/core/holidays";
 import { clock } from "./clock.svelte";
+import { prefs } from "./prefs.svelte";
 import { toast } from "./toast.svelte";
 
 // 공휴일을 받아 둘 범위(올해 기준). 달력을 이 범위 밖으로 넘기면 공휴일 표시가 없다.
@@ -21,8 +22,8 @@ class DataState {
   ready = $state(false);
 
   chipById = $derived(new Map(this.chips.map((c) => [c.id, c])));
-  /** 쉬는 날(주말 · 공휴일)인지 */
-  isOffDay = $derived(offDayChecker(this.holidays));
+  /** 쉬는 날(설정의 쉬는 요일, 공휴일에 쉼)인지 */
+  isOffDay = $derived(offDayChecker(this.holidays, prefs.settings.offWeekdays ?? [], prefs.settings.holidaysOff));
 
   /** 업무의 대표 색(첫 칩의 색상 각도). 칩이 없으면 undefined */
   hueOf(task: Task): number | undefined {

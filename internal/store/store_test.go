@@ -353,7 +353,7 @@ func TestSpawnNext(t *testing.T) {
 		t.Fatal(err)
 	}
 	prev, _ = s.GetTask(ctx, prev.ID)
-	next, ok := prev.NextOccurrence("2026-12-05")
+	next, ok := prev.NextOccurrence("2026-12-05", domain.DefaultSettings().IsOffDay)
 	if !ok {
 		t.Fatal("다음 건이 있어야 한다")
 	}

@@ -37,7 +37,6 @@ export const dow = (s: ISODate, weekFirst: WeekFirst): number => (weekday(s) - w
 
 export const weekStart = (s: ISODate, weekFirst: WeekFirst): ISODate => addDays(s, -dow(s, weekFirst));
 
-export const isWeekend = (s: ISODate): boolean => weekday(s) % 6 === 0;
 
 export const weekdayName = (s: ISODate): string => WEEKDAYS[weekday(s)] ?? "";
 
