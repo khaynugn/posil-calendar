@@ -2,6 +2,7 @@
   작은 달력. 날짜 하나를 고른다.
   기본은 버튼 바로 아래에 뜨는 모양이라 부모는 position: relative 인 자리에 이 부품을 넣는다.
   inline 이면 떠 있지 않고 놓인 자리에 펼쳐진다 (스크롤되는 좁은 칸 안에서 잘리지 않게).
+  min 을 주면 그보다 이른 날짜는 누를 수 없다 (마감일은 시작일보다 이를 수 없다).
 -->
 <script lang="ts">
   import { addDays, addMonths, monthStart, monthWeeks, toDate, weekday, weekdayOrder, WEEKDAYS, type ISODate, type WeekFirst } from "$lib/core/dates";
@@ -24,8 +25,11 @@
     /** 「지우기」를 보여 줄지 */
     clearable?: boolean;
     inline?: boolean;
+    /** 고를 수 있는 가장 이른 날짜 (이 날은 고를 수 있다). 없으면 빈 글자 */
+    min?: ISODate | "";
   }
-  let { label, value, today, weekFirst, holidayName, onpick, range, clearable = true, inline = false }: Props = $props();
+  let { label, value, today, weekFirst, holidayName, onpick, range, clearable = true, inline = false, min = "" }: Props = $props();
+  const tomorrow = $derived(addDays(today, 1));
 
   // 처음에는 골라 둔 날짜(없으면 오늘)가 든 달을 보여 준다. 그 뒤로는 화살표로만 바뀐다.
   // svelte-ignore state_referenced_locally
@@ -59,6 +63,7 @@
           class:today={d === today}
           class:end={d === range?.start || d === range?.due}
           class:selected={d === value}
+          disabled={d < min}
           title={holiday || undefined}
           onclick={() => onpick(d)}
         >
@@ -69,8 +74,8 @@
   </div>
 
   <div class="foot">
-    <button type="button" onclick={() => onpick(today)}><ChipPill hue={285}>오늘</ChipPill></button>
-    <button type="button" onclick={() => onpick(addDays(today, 1))}><ChipPill hue={285}>내일</ChipPill></button>
+    {#if today >= min}<button type="button" onclick={() => onpick(today)}><ChipPill hue={285}>오늘</ChipPill></button>{/if}
+    {#if tomorrow >= min}<button type="button" onclick={() => onpick(tomorrow)}><ChipPill hue={285}>내일</ChipPill></button>{/if}
     {#if value && clearable}<button type="button" class="clear" onclick={() => onpick("")}><ChipPill>지우기</ChipPill></button>{/if}
   </div>
 </div>
@@ -163,8 +168,13 @@
     border-radius: 50%;
     font-size: 13.5px;
   }
-  .grid button:hover {
+  /* 고른 날은 올려도 고른 모양 그대로 둔다 (.selected:hover) */
+  .grid button:hover:not(:disabled, .selected) {
     background: var(--fill);
+  }
+  .grid button:disabled {
+    opacity: 0.25;
+    cursor: default;
   }
   .grid .sat {
     color: var(--sat);

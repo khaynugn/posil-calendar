@@ -216,6 +216,7 @@
       value={which === "due" && !dueChosen ? "" : picked[which]}
       range={picked.start ? picked : undefined}
       clearable={which === "start" || dueChosen}
+      min={which === "due" ? picked.start : ""}
       today={clock.today}
       weekFirst={prefs.weekFirst}
       holidayName={(date) => data.holidayName(date)}

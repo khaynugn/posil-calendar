@@ -172,6 +172,7 @@
         value={field === "start" ? task.start : multiDay ? task.due : ""}
         range={task.start ? { start: task.start, due: task.due } : undefined}
         clearable={field === "start" || multiDay}
+        min={field === "due" ? task.start : ""}
         today={clock.today}
         weekFirst={prefs.weekFirst}
         holidayName={(date) => data.holidayName(date)}
