@@ -242,17 +242,17 @@
   .bars > :global(*) {
     pointer-events: auto;
   }
-  /* 쉬는 날을 건너뛴 자리를 잇는 가는 선 */
+  /* 쉬는 날을 건너뛴 자리를 잇는 점선 (6px 칠하고 4px 비움) */
   .bars > .connector {
+    --line: oklch(0.89 0.065 var(--h, 285));
     pointer-events: none;
     align-self: center;
-    height: 1.5px;
+    height: 2px;
     margin: 0 5px;
-    border-radius: 1px;
-    background: oklch(0.89 0.065 var(--h, 285));
+    background: repeating-linear-gradient(90deg, var(--line) 0 6px, transparent 6px 10px);
   }
   .connector.plain {
-    background: var(--plain-line);
+    --line: var(--plain-line);
   }
   /* 반복의 예정 건은 막대(TaskBar .planned)와 같이 흐리게 */
   .connector.planned {
