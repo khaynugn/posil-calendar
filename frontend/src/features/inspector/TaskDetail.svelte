@@ -257,7 +257,7 @@
       {#if open === "due"}{@render datePicker("due")}{/if}
     {:else}
       <Icon name="calendar" />
-      <span class="name">일정</span>
+      <span class="name top">일정</span>
       <span class="when">
         <span class="line">
           {@render dateButton("start")}
@@ -437,6 +437,15 @@
   /* 한 줄에 값 단추가 여럿(날짜 · 시각 · + 마감)일 때: 줄 전체를 안쪽 여백만큼 당기고 단추끼리는 붙인다 */
   .when {
     display: grid;
+  }
+  /* 값이 두 줄인 「일정」: 아이콘 · 이름을 두 줄 가운데가 아니라 첫 줄(날짜, 높이 34px)에 맞춘다 */
+  .props > :global(svg):has(+ .top) {
+    align-self: start;
+    margin-top: calc((34px - 17px) / 2);
+  }
+  .top {
+    align-self: start;
+    line-height: 34px;
   }
   .line {
     display: flex;
