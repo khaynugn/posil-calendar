@@ -46,7 +46,7 @@
 
   <div class="grid">
     {#each weekdayOrder(weekFirst) as day (day)}
-      <span class:sat={day === 6} class:sun={day === 0}>{WEEKDAYS[day]}</span>
+      <span class="weekday" class:sat={day === 6} class:sun={day === 0}>{WEEKDAYS[day]}</span>
     {/each}
     {#each days as d (d)}
       {@const holiday = holidayName(d)}
@@ -149,7 +149,8 @@
   .to {
     background: linear-gradient(90deg, var(--ac-soft) 50%, transparent 50%);
   }
-  .grid span {
+  /* 요일 머리글. 날짜 칸(.cell)도 span 이라 .grid span 으로 쓰면 칸까지 28px 로 줄어 36px 동그라미가 위아래 줄과 겹친다 */
+  .weekday {
     height: 28px;
     font-size: 12px;
     line-height: 28px;
