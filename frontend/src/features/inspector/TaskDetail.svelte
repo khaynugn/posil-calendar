@@ -274,7 +274,7 @@
           <span class="tilde">~</span>
           {@render timeButton("dueTime")}
         </span>
-        <button type="button" class="add-due" class:open={open === "due"} aria-expanded={open === "due"} onclick={() => toggle("due")}>
+        <button type="button" class="value add-due" class:open={open === "due"} aria-expanded={open === "due"} onclick={() => toggle("due")}>
           <Icon name="plus" />
           <span>마감 추가</span>
         </button>
@@ -450,23 +450,16 @@
   .line .value {
     margin-left: 0;
   }
-  /* 「마감 추가」: 한 줄 전체가 단추. 속성 목록의 칸(아이콘 · 이름)을 그대로 이어받아 + 와 글자가 위 줄들과 맞는다 */
+  /*
+    「마감 추가」: 다른 값 단추(.value)처럼 올리면 옅은 칸, 펼치면 보라 칸. 아이콘 칸부터 시작해 글자 폭만큼만 칠한다.
+    + 는 위 줄 아이콘과, 글자는 이름 칸과 맞는다 (아이콘 17px + 간격 9px = 아이콘 칸 18px + 칸 사이 8px).
+  */
   .add-due {
     grid-column: 1 / -1;
-    display: grid;
-    grid-template-columns: subgrid;
-    align-items: center;
-    height: 34px;
+    justify-self: start;
+    gap: 9px;
     font-size: 13px;
-    text-align: left;
-    white-space: nowrap;
     color: var(--tx-3);
-  }
-  .add-due:hover {
-    color: var(--tx-2);
-  }
-  .add-due.open {
-    color: var(--ac);
   }
   .tilde {
     padding: 0 1px;
