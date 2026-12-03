@@ -231,7 +231,7 @@
         </button>
       </span>
       {#if open === "time"}
-        <div class="drawer"><TimePicker inline value={task.time} onpick={pickTime} /></div>
+        <div class="drawer time"><TimePicker inline value={task.time} onpick={pickTime} /></div>
       {/if}
 
       <Icon name="calendarDue" />
@@ -389,6 +389,11 @@
   }
   .drawer {
     grid-column: 1 / -1;
+  }
+  /* 시간 목록은 작아서 칸을 가로지르지 않고 값 칸 아래에 붙인다 */
+  .drawer.time {
+    grid-column: 3;
+    margin-left: -9px;
   }
   .field {
     min-width: 0;

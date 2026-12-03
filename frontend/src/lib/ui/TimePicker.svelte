@@ -34,7 +34,7 @@
   }
 </script>
 
-<div class="picker" class:inline role="dialog" aria-label="시간 고르기">
+<div class="time-picker" class:inline role="dialog" aria-label="시간 고르기">
   <div class="cols">
     <div class="col">
       <div class="label">시</div>
@@ -62,15 +62,15 @@
 </div>
 
 <style>
-  /* 떠 있는 카드 모양은 DatePicker 와 같다 */
-  .picker {
+  /* 떠 있는 카드 모양은 DatePicker 와 같다. 너비는 숫자 두 열이 들어갈 만큼만 쓴다 */
+  .time-picker {
     position: absolute;
     top: calc(100% + 12px);
     left: 50%;
     z-index: 8;
-    width: 220px;
-    padding: 12px;
-    border-radius: 20px;
+    width: max-content;
+    padding: 8px;
+    border-radius: 16px;
     background: var(--surface);
     box-shadow:
       0 0 0 1px rgb(0 0 0 / 0.06),
@@ -81,10 +81,7 @@
   }
   .inline {
     position: static;
-    width: auto;
     margin: 4px 0 10px;
-    padding: 10px;
-    border-radius: 16px;
     box-shadow:
       0 0 0 1px rgb(0 0 0 / 0.06),
       0 10px 26px rgb(16 24 40 / 0.1);
@@ -92,32 +89,32 @@
   }
   .cols {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
+    grid-template-columns: 52px 52px;
+    gap: 4px;
   }
   .label {
-    margin-bottom: 4px;
-    font-size: 12px;
+    margin-bottom: 2px;
+    font-size: 11.5px;
     font-weight: 600;
     text-align: center;
     color: var(--tx-3);
   }
   /*
-    여섯 칸 높이만 보이고 나머지는 휠로 스크롤한다. 가운데 맞추기 계산(offsetTop)의 기준이 되도록 relative 로 둔다.
+    다섯 칸 높이만 보이고 나머지는 휠로 스크롤한다. 가운데 맞추기 계산(offsetTop)의 기준이 되도록 relative 로 둔다.
     좁은 열에 Windows 스크롤 막대(위아래 화살표 포함)가 붙으면 숫자보다 눈에 띄어서 숨긴다. 위아래가 잘린 칸이 더 있다는 표시다.
   */
   .slots {
     position: relative;
     display: grid;
     gap: 2px;
-    max-height: calc(6 * 32px + 5 * 2px);
+    max-height: calc(5 * 28px + 4 * 2px);
     overflow-y: auto;
     scrollbar-width: none;
   }
   .slots button {
-    height: 32px;
-    border-radius: 9px;
-    font-size: 14px;
+    height: 28px;
+    border-radius: 8px;
+    font-size: 13.5px;
     font-variant-numeric: tabular-nums;
   }
   .slots button:hover:not(:disabled) {
@@ -136,13 +133,13 @@
   }
   .foot {
     display: flex;
-    justify-content: flex-end;
-    margin-top: 10px;
-    padding-top: 10px;
+    justify-content: center;
+    margin-top: 6px;
+    padding-top: 6px;
     border-top: 1px solid var(--line);
   }
   .foot :global(.chip) {
-    height: 28px;
-    padding: 0 12px;
+    height: 24px;
+    padding: 0 10px;
   }
 </style>
