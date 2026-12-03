@@ -8,7 +8,13 @@
   반복의 예정 건(아직 저장되지 않은 앞으로 올 건)은 흐리게 그리고, 누르면 그 반복의 지금 건을 연다.
   예정 건은 지금 건과 id 가 같아서, 어느 건을 골라도 같은 반복의 모든 건에 선택 표시가 함께 보인다.
   예정 건은 옮기거나 기간을 바꾸거나 메뉴를 띄울 수 없다 (바꾸려면 지금 건을 바꾼다).
+  주를 넘겨 여러 덩어리로 나뉜 막대는 한 덩어리에 마우스를 올리면 나머지 덩어리도 함께 진해진다.
 -->
+<script lang="ts" module>
+  // 마우스가 올라가 있는 막대. 반복의 예정 건은 지금 건과 id 가 같으므로 시작일까지 붙여 한 건만 가리킨다.
+  const hover = $state({ key: "" });
+</script>
+
 <script lang="ts">
   import { Priority, Status, type Task } from "$lib/api";
   import { addDays, diffDays, type ISODate } from "$lib/core/dates";
@@ -36,6 +42,7 @@
   const showFlag = $derived(piece.lead && !planned && !isDone && task.priority === Priority.PriorityHigh);
   // 여러 날 업무는 끝나는 막대의 오른쪽 끝에 마감 시각을 적는다 (하루짜리는 막대가 짧아 시작 시각만).
   const showDueTime = $derived(piece.endsHere && task.dueTime !== "" && task.start !== task.due);
+  const hoverKey = $derived(`${task.id}:${task.start}`);
 
   function open() {
     ui.openTask(task.id);
@@ -75,6 +82,7 @@
   class:hold={isHold}
   class:planned
   class:selected={ui.taskId === task.id}
+  class:hovered={hover.key === hoverKey}
   class:flat-left={piece.flatLeft}
   class:flat-right={piece.flatRight}
   style:grid-column="{piece.col + 1} / span {piece.len}"
@@ -89,6 +97,8 @@
   onkeydown={(e) => e.key === "Enter" && e.target === e.currentTarget && open()}
   {ondragstart}
   ondragend={() => drag.endMove()}
+  onpointerenter={() => (hover.key = hoverKey)}
+  onpointerleave={() => hover.key === hoverKey && (hover.key = "")}
 >
   <!-- 끝을 잡는 손잡이는 마우스 전용이다. 키보드로는 상세의 날짜 칸에서 기간을 바꾼다 -->
   {#if piece.startsHere && !planned}
@@ -128,7 +138,8 @@
     /* 고른 막대는 선택 표시만 그린다. 상태 테두리와 함께 그리면 테두리가 두 줄로 보인다 */
     box-shadow: var(--pick-ring, var(--state-ring, none));
   }
-  .bar:hover {
+  .bar:hover,
+  .bar.hovered {
     filter: brightness(0.965);
   }
   .bar:focus-visible {
