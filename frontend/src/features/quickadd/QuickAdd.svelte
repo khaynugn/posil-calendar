@@ -455,9 +455,9 @@
   /* 입력 카드 아래 투명한 자리에 뜬 팝업. 가로 자리는 dockUnder 가 정한다. 아래 여백은 팝업 그림자가 창 끝에서 잘리지 않을 만큼 둔다 */
   .drawer {
     display: flex;
-    padding: 4px 0 28px;
+    padding: 8px 0 28px;
   }
-  /* 입력 카드와 팝업 사이는 위 여백 4px 하나로 맞춘다 (달력 · 시간 목록의 inline 모양이 가진 위 여백은 뺀다) */
+  /* 입력 카드와 팝업 사이는 위 여백 8px 하나로 맞춘다 (달력 · 시간 목록의 inline 모양이 가진 위 여백은 뺀다) */
   .drawer > :global(*) {
     margin-top: 0;
   }

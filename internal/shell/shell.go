@@ -31,7 +31,7 @@ const (
 
 	// 빠른 입력 창은 창 자체가 입력 카드다. 창을 카드 크기로 두고 달력 같은 팝업은 카드 안에서 아래로 펼친다.
 	// 높이는 화면이 카드 높이를 재서 맞춘다(FitQuick).
-	quickWidth, quickHeight        = 640, 58
+	quickWidth, quickHeight        = 560, 58
 	quickMinHeight, quickMaxHeight = 40, 720
 	quickTopPercent                = 11 // 화면 위에서 몇 % 지점에 띄울지
 )
