@@ -62,12 +62,12 @@ describe("buildWeek", () => {
 describe("lanesThatFit", () => {
   it("높이에 들어가는 줄 수를 구한다", () => {
     expect(lanesThatFit(140)).toBe(3);
-    expect(lanesThatFit(131)).toBe(3);
-    expect(lanesThatFit(130)).toBe(2);
+    expect(lanesThatFit(125)).toBe(3);
+    expect(lanesThatFit(124)).toBe(2);
   });
 
   it("주는 최소 높이 아래로 줄지 않으므로 낮은 창에서도 두 줄은 그린다", () => {
-    expect(MIN_WEEK_HEIGHT).toBe(122);
+    expect(MIN_WEEK_HEIGHT).toBe(118);
     expect(lanesThatFit(MIN_WEEK_HEIGHT)).toBe(2);
     expect(lanesThatFit(MIN_WEEK_HEIGHT, true)).toBe(2); // "+N개" 줄을 비워도 두 줄은 남는다
     expect(lanesThatFit(82)).toBe(2); // 창 높이 720 에 6주짜리 달
