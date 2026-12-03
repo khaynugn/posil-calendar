@@ -79,7 +79,8 @@
     display: flex;
     align-items: center;
     gap: 10px;
-    height: 46px;
+    /* 달력 막대(24px)와 같은 비율로 맞춘 높이 */
+    height: 42px;
     /* 줄마다 바탕이 있어서 서로 붙지 않게 띄운다 */
     margin-block: 4px;
     padding: 0 14px 0 8px;
