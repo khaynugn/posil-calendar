@@ -96,7 +96,8 @@
     <i class="grip left" onpointerdown={(e) => startResize(e, "start")}></i>
   {/if}
   <span class="title">
-    {#if piece.lead}{#if task.time}<span class="time">{task.time}</span>{/if}{task.title}{/if}
+    <!-- 제목은 주마다 첫 덩어리에 다시 적지만, 시작 시각은 시작일이 든 덩어리에만 적는다 -->
+    {#if piece.lead}{#if piece.startsHere && task.time}<span class="time">{task.time}</span>{/if}{task.title}{/if}
   </span>
   {#if showFlag}<span class="flag" title="우선순위 높음"><PriorityIcon value={task.priority} size={13} /></span>{/if}
   {#if showDueTime}<span class="due-time" title="마감 시각">~{task.dueTime}</span>{/if}
