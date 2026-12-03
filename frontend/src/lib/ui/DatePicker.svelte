@@ -156,9 +156,10 @@
     line-height: 28px;
     color: var(--tx-3);
   }
+  /* 칸이 좁으면(오른쪽 칸) 너비가 36px 보다 줄어든다. 높이도 너비를 따라야 동그라미가 타원이 되지 않는다 */
   .grid button {
     width: min(36px, 100%);
-    height: 36px;
+    aspect-ratio: 1;
     border-radius: 50%;
     font-size: 13.5px;
   }
