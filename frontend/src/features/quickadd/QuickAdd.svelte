@@ -93,6 +93,27 @@
     popover = popover === which ? null : which;
   }
 
+  /** 빠른 입력 창에서 팝업이 창 양 끝에 붙지 않게 두는 여백(px). 그림자가 창 끝에서 잘리지 않을 만큼 */
+  const DOCK_INSET = 8;
+
+  /**
+   * 빠른 입력 창: 입력 카드 아래에 펼친 팝업을 누른 단추 아래 가운데에 둔다 (달력 머리 줄의 떠 있는 팝업과 같은 자리).
+   * 창 밖으로 나가지 않게 양 끝에서 멈춘다.
+   */
+  function dockUnder(node: HTMLElement, which: Popover) {
+    const place = (current: Popover) => {
+      const button = root?.querySelector<HTMLElement>(`[data-popover="${current}"]`);
+      const popup = node.firstElementChild;
+      if (!root || !button || !(popup instanceof HTMLElement)) return;
+      const box = root.getBoundingClientRect();
+      const at = button.getBoundingClientRect();
+      const left = at.left + at.width / 2 - box.left - popup.offsetWidth / 2;
+      node.style.paddingLeft = `${Math.max(DOCK_INSET, Math.min(left, box.width - popup.offsetWidth - DOCK_INSET))}px`;
+    };
+    place(which);
+    return { update: place };
+  }
+
   /** 팝업을 닫고, 글을 이어 쓸 수 있게 커서를 입력 칸에 돌려준다. */
   function closePopover() {
     popover = null;
@@ -197,7 +218,7 @@
           {#if field === "start" || picked.start}
           {#if field === "due" && dueChosen}<span class="tilde">~</span>{/if}
           <span class="anchor" data-popover-anchor>
-            <button type="button" class="option" class:set={value !== ""} {title} onclick={() => toggle(field)}>
+            <button type="button" class="option" class:set={value !== ""} {title} data-popover={field} onclick={() => toggle(field)}>
               {#if value}
                 <ChipPill hue={285}>{md(value)} {weekdayName(value)}</ChipPill>
               {:else}
@@ -211,7 +232,7 @@
 
         {#if start}
           <span class="anchor" data-popover-anchor>
-            <button type="button" class="option" class:set={pickedTime !== ""} title="시간 고르기" onclick={() => toggle("time")}>
+            <button type="button" class="option" class:set={pickedTime !== ""} title="시간 고르기" data-popover="time" onclick={() => toggle("time")}>
               {#if pickedTime}
                 <ChipPill hue={285}>{pickedTime}</ChipPill>
               {:else}
@@ -228,6 +249,7 @@
             class="option"
             class:set={pickedPriority !== Priority.PriorityNormal}
             title="우선순위 고르기"
+            data-popover="priority"
             onclick={() => toggle("priority")}
           >
             {#if pickedPriority === Priority.PriorityNormal}
@@ -256,7 +278,7 @@
   </div>
 
   {#if docked && popover}
-    <div class="drawer" data-popover-anchor>{@render popup(popover)}</div>
+    <div class="drawer" data-popover-anchor use:dockUnder={popover}>{@render popup(popover)}</div>
   {/if}
 </div>
 
@@ -430,10 +452,9 @@
   .window input {
     font-size: 16px;
   }
-  /* 입력 카드 아래 투명한 자리에 뜬 팝업. 아래 여백은 팝업 그림자가 창 끝에서 잘리지 않을 만큼 둔다 */
+  /* 입력 카드 아래 투명한 자리에 뜬 팝업. 가로 자리는 dockUnder 가 정한다. 아래 여백은 팝업 그림자가 창 끝에서 잘리지 않을 만큼 둔다 */
   .drawer {
     display: flex;
-    justify-content: center;
     padding: 8px 0 28px;
   }
   .drawer :global(.picker) {

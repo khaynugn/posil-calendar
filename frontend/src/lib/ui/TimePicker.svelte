@@ -121,7 +121,8 @@
     font-size: 13.5px;
     font-variant-numeric: tabular-nums;
   }
-  .slots button:hover:not(:disabled) {
+  /* 고른 칸은 올려도 고른 모양(보라 바탕 · 흰 글자) 그대로 둔다. 옅은 바탕이 덮으면 흰 글자가 안 보인다 */
+  .slots button:hover:not(:disabled, .selected) {
     background: var(--fill);
   }
   .slots button:disabled {
