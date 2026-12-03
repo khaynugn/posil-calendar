@@ -389,7 +389,7 @@
   .anchor {
     position: relative;
   }
-  /* 값: 평소엔 글자만, 마우스를 올리거나 펼치면 옅은 칸. 글자가 이름 칸과 줄 맞게 안쪽 여백만큼 왼쪽으로 당긴다 */
+  /* 값: 바탕 없이 글자만. 마우스를 올리거나 펼치면 글자가 보라색이 된다. 글자가 이름 칸과 줄 맞게 안쪽 여백만큼 왼쪽으로 당긴다 */
   .value {
     display: inline-flex;
     align-items: center;
@@ -402,15 +402,13 @@
     font-size: 13.5px;
     white-space: nowrap;
   }
-  .value:hover {
-    background: var(--fill);
-  }
-  .value.open {
-    background: var(--ac-soft);
-    color: var(--ac);
-  }
   .value.empty {
     color: var(--tx-3);
+  }
+  /* 빈 값(흐린 글자)도 올리거나 펼치면 보라색이 되게 .empty 뒤에 둔다 */
+  .value:hover,
+  .value.open {
+    color: var(--ac);
   }
   /* 날짜 글자와 보이지 않는 가장 긴 날짜를 같은 칸에 겹쳐 둬서, 단추 폭이 늘 긴 쪽에 맞는다 */
   .date {
@@ -466,7 +464,11 @@
     color: var(--tx-3);
   }
   .add-due:hover,
-  .add-due.open {
+  .add-due.open,
+  /* 칩의 + 도 값과 같이 바탕 없이 글자색만 (IconButton 은 다른 화면과 함께 쓰므로 여기서만 바꾼다) */
+  .chips :global(.icon-button:hover),
+  .chips :global(.icon-button.active) {
+    background: none;
     color: var(--ac);
   }
   .tilde {
