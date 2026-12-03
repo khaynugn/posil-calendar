@@ -218,7 +218,7 @@
           {#if field === "start" || picked.start}
           {#if field === "due" && dueChosen}<span class="tilde">~</span>{/if}
           <span class="anchor" data-popover-anchor>
-            <button type="button" class="option" class:set={value !== ""} {title} data-popover={field} onclick={() => toggle(field)}>
+            <button type="button" class="option" class:set={value !== ""} class:open={popover === field} {title} data-popover={field} onclick={() => toggle(field)}>
               {#if value}
                 <ChipPill hue={285}>{md(value)} {weekdayName(value)}</ChipPill>
               {:else}
@@ -232,7 +232,7 @@
 
         {#if start}
           <span class="anchor" data-popover-anchor>
-            <button type="button" class="option" class:set={pickedTime !== ""} title="시간 고르기" data-popover="time" onclick={() => toggle("time")}>
+            <button type="button" class="option" class:set={pickedTime !== ""} class:open={popover === "time"} title="시간 고르기" data-popover="time" onclick={() => toggle("time")}>
               {#if pickedTime}
                 <ChipPill hue={285}>{pickedTime}</ChipPill>
               {:else}
@@ -248,6 +248,7 @@
             type="button"
             class="option"
             class:set={pickedPriority !== Priority.PriorityNormal}
+            class:open={popover === "priority"}
             title="우선순위 고르기"
             data-popover="priority"
             onclick={() => toggle("priority")}
@@ -345,8 +346,10 @@
     color: var(--tx-2);
     white-space: nowrap;
   }
-  .option:hover {
-    background: rgb(0 0 0 / 0.05);
+  /* 업무 상세의 값 단추처럼 바탕 없이 글자색만: 올리거나 팝업을 펼치면 보라 */
+  .option:hover,
+  .option.open {
+    color: var(--ac);
   }
   .option.set {
     padding: 0 3px;
