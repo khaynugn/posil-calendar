@@ -29,6 +29,13 @@ func TestTaskInputNormalizedAndValidate(t *testing.T) {
 	if in.Title != "a" || in.Start != "2026-12-04" || in.Priority != PriorityNormal {
 		t.Fatalf("기본값 채우기 실패: %+v", in)
 	}
+	// 하루짜리에서 종료 시각이 시작 시각보다 이르면 종료 시각을 지운다. 같거나 늦으면 그대로다.
+	if got := (TaskInput{Title: "a", Start: "2026-12-04", Time: "08:00", DueTime: "07:00"}).Normalized(); got.DueTime != "" {
+		t.Fatalf("하루짜리 거꾸로 된 종료 시각이 남았다: %+v", got)
+	}
+	if got := (TaskInput{Title: "a", Start: "2026-12-04", Time: "08:00", DueTime: "08:00"}).Normalized(); got.DueTime != "08:00" {
+		t.Fatalf("시작과 같은 종료 시각이 지워졌다: %+v", got)
+	}
 }
 
 func TestChipKey(t *testing.T) {
@@ -79,6 +86,14 @@ func TestApplyPatch(t *testing.T) {
 	}
 	if cleared, _, _ := timed.Apply(TaskPatch{DueTime: ptr("")}, today); cleared.DueTime != "" || cleared.Time != "09:30" {
 		t.Fatalf("마감 시각만 지우기 = %+v", cleared)
+	}
+	// 기간 20:00 ~ 09:05 를 하루짜리로 줄이면 거절하지 않고 종료 시각만 지운다. 기간일 때는 마감 시각이 시작 시각보다 일러도 된다.
+	overnight, _, err := base.Apply(TaskPatch{Time: ptr("20:00"), DueTime: ptr("09:05")}, today)
+	if err != nil || overnight.DueTime != "09:05" {
+		t.Fatalf("기간 시각 = %+v, %v", overnight, err)
+	}
+	if oneDay, _, err := overnight.Apply(TaskPatch{Start: ptr("2026-12-03"), Due: ptr("2026-12-03")}, today); err != nil || oneDay.Time != "20:00" || oneDay.DueTime != "" {
+		t.Fatalf("하루로 줄이기 = %+v, %v", oneDay, err)
 	}
 
 	// 보내지 않은 항목은 그대로다.

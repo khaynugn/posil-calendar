@@ -8,7 +8,7 @@
   import { onMount } from "svelte";
   import { Repeat, Status, type Task, type TaskPatch } from "$lib/api";
   import { md, toDate, weekdayName, type ISODate } from "$lib/core/dates";
-  import { checkProgress, editedRange, STATUS_LABEL } from "$lib/core/tasks";
+  import { checkProgress, editedRange, shiftedEndTime, STATUS_LABEL } from "$lib/core/tasks";
   import { actions } from "$lib/state/actions";
   import { clock } from "$lib/state/clock.svelte";
   import { data } from "$lib/state/data.svelte";
@@ -96,10 +96,15 @@
     if (next.start !== task.start || next.due !== task.due) actions.setRange(task.id, next);
   }
 
-  /** 시간 목록에서 골랐을 때. 「지우기」(빈 글자)는 시각을 지운다. */
+  /**
+   * 시간 목록에서 골랐을 때. 「지우기」(빈 글자)는 시각을 지운다.
+   * 하루짜리의 시작 시각을 바꾸면 종료 시각도 같은 길이만큼 함께 옮긴다 (종료가 시작보다 이르지 않게).
+   */
   function pickTime(which: "startTime" | "dueTime", value: string) {
     open = null;
-    if (which === "startTime" && value !== task.time) actions.update(task.id, { time: value });
+    if (which === "startTime" && value !== task.time) {
+      actions.update(task.id, { time: value, dueTime: multiDay ? task.dueTime : shiftedEndTime(task.time, task.dueTime, value) });
+    }
     if (which === "dueTime" && value !== task.dueTime) actions.update(task.id, { dueTime: value });
   }
 
@@ -153,7 +158,7 @@
     <button type="button" class="value" class:empty={!value} class:open={open === which} aria-expanded={open === which} onclick={() => toggle(which)}>
       {value || (multiDay ? "시간" : which === "startTime" ? "시작" : "종료")}
     </button>
-    {#if open === which}<TimePicker {value} onpick={(time) => pickTime(which, time)} />{/if}
+    {#if open === which}<TimePicker {value} min={which === "dueTime" && !multiDay ? task.time : ""} onpick={(time) => pickTime(which, time)} />{/if}
   </span>
 {/snippet}
 

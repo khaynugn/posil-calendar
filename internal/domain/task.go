@@ -61,7 +61,8 @@ type Log struct {
 // Start · Due 는 둘 다 빈 글자("날짜 미정")이거나 둘 다 날짜이며 Start <= Due 다.
 // Time 은 시작일의 시작 시각, DueTime 은 마감일의 끝나는 시각이다 ("HH:MM", 없으면 빈 글자).
 // 하루짜리 업무도 DueTime 을 가질 수 있다 (같은 날 끝나는 시각). 날짜 미정이면 둘 다 언제나 빈 글자다.
-// 같은 날 안에서 DueTime 이 Time 보다 이른지는 따지지 않는다: 막대 끝을 끌어 기간을 줄이는 것이 시각 때문에 거절되지 않게.
+// 하루짜리에서 DueTime 이 Time 보다 이르면 거절하지 않고 DueTime 을 지운다 (sameDayTimes):
+// 기간을 하루로 줄이는 것(막대 끝 끌기, 마감 지우기)이 시각 때문에 거절되지 않게.
 type Task struct {
 	ID         int64    `json:"id"`
 	Title      string   `json:"title"`
@@ -105,7 +106,17 @@ func (in TaskInput) Normalized() TaskInput {
 	if in.Start == "" {
 		in.Time, in.DueTime = "", ""
 	}
+	in.DueTime = sameDayDueTime(in.Start, in.Due, in.Time, in.DueTime)
 	return in
+}
+
+// sameDayDueTime 은 하루짜리 업무의 종료 시각이 시작 시각보다 이르면 빈 글자를, 아니면 dueTime 을 그대로 돌려준다.
+// "HH:MM" 은 글자 순서가 시각 순서와 같아서 글자로 비교한다.
+func sameDayDueTime(start, due, tm, dueTime string) string {
+	if start != "" && start == due && tm != "" && dueTime != "" && dueTime < tm {
+		return ""
+	}
+	return dueTime
 }
 
 // Validate 는 저장해도 되는 값인지 확인한다. Normalized 를 거친 값에 쓴다.
@@ -230,6 +241,7 @@ func (t Task) Apply(p TaskPatch, today string) (next Task, statusLog string, err
 	if t.Start == "" {
 		t.Time, t.DueTime = "", ""
 	}
+	t.DueTime = sameDayDueTime(t.Start, t.Due, t.Time, t.DueTime)
 	if p.Repeat != nil {
 		if !p.Repeat.Valid() {
 			return Task{}, "", fmt.Errorf("알 수 없는 반복: %q", *p.Repeat)

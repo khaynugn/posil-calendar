@@ -9,6 +9,7 @@ import {
   resizedRange,
   rowNote,
   searchTasks,
+  shiftedEndTime,
   summarizeDay,
   undatedTasks,
   withChip,
@@ -127,5 +128,23 @@ describe("기간 바꾸기", () => {
     // 앞뒤가 뒤집히거나 반대쪽이 비어 있으면 그날 하루짜리가 된다.
     expect(editedRange(range, "start", "2026-12-20")).toEqual({ start: "2026-12-20", due: "2026-12-20" });
     expect(editedRange({ start: "", due: "" }, "due", T)).toEqual({ start: T, due: T });
+  });
+});
+
+describe("shiftedEndTime", () => {
+  it("시작 시각을 옮기면 종료 시각도 같은 길이만큼 옮긴다", () => {
+    expect(shiftedEndTime("08:00", "09:30", "10:00")).toBe("11:30");
+    expect(shiftedEndTime("08:00", "09:30", "07:15")).toBe("08:45");
+    // 하루를 넘으면 23:55 에서 멈춘다.
+    expect(shiftedEndTime("08:00", "10:00", "23:00")).toBe("23:55");
+  });
+  it("길이를 모르면 새 시작보다 이를 때만 지운다", () => {
+    expect(shiftedEndTime("", "09:00", "08:00")).toBe("09:00");
+    expect(shiftedEndTime("", "09:00", "10:00")).toBe("");
+    expect(shiftedEndTime("08:00", "07:00", "06:00")).toBe("07:00");
+  });
+  it("종료 시각이 없거나 시작 시각을 지우면 그대로 둔다", () => {
+    expect(shiftedEndTime("08:00", "", "10:00")).toBe("");
+    expect(shiftedEndTime("08:00", "09:00", "")).toBe("09:00");
   });
 });

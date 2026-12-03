@@ -4,6 +4,7 @@
   처음 펼치면 고른 시각(없으면 9시 · 0분)이 열 가운데쯤 보이게 스크롤한다.
   기본은 버튼 바로 아래에 뜨는 모양이라 부모는 position: relative 인 자리에 넣는다.
   inline 이면 떠 있지 않고 놓인 자리에 펼쳐진다 (스크롤되는 좁은 칸 · 빠른 입력 창 안).
+  min 을 주면 그보다 이른 시 · 분은 누를 수 없다 (하루짜리 업무의 종료 시각).
 -->
 <script lang="ts">
   import ChipPill from "./ChipPill.svelte";
@@ -14,8 +15,10 @@
     /** 시각을 정했을 때. 「지우기」를 누르면 빈 글자가 온다 */
     onpick: (time: string) => void;
     inline?: boolean;
+    /** 고를 수 있는 가장 이른 시각 "HH:MM" (이 시각은 고를 수 있다). 없으면 빈 글자 */
+    min?: string;
   }
-  let { value, onpick, inline = false }: Props = $props();
+  let { value, onpick, inline = false, min = "" }: Props = $props();
 
   const pad = (n: number) => String(n).padStart(2, "0");
   const HOURS = Array.from({ length: 24 }, (_, i) => pad(i));
@@ -38,9 +41,10 @@
   <div class="cols">
     <div class="col">
       <div class="label">시</div>
-      <div class="slots" use:reveal={"09"}>
+      <div class="slots" use:reveal={min ? min.slice(0, 2) : "09"}>
         {#each HOURS as h (h)}
-          <button type="button" data-v={h} class:selected={h === hour} aria-pressed={h === hour} onclick={() => (hour = h)}>{h}</button>
+          <!-- "HH:MM" 은 글자 순서가 시각 순서와 같다. 그 시의 마지막 칸(55분)도 min 보다 이르면 그 시 전체를 막는다 -->
+          <button type="button" data-v={h} class:selected={h === hour} disabled={`${h}:55` < min} aria-pressed={h === hour} onclick={() => (hour = h)}>{h}</button>
         {/each}
       </div>
     </div>
@@ -49,7 +53,7 @@
       <div class="slots" use:reveal={"00"}>
         {#each MINUTES as m (m)}
           {@const selected = hour !== "" && hour === value.slice(0, 2) && m === minute}
-          <button type="button" data-v={m} class:selected disabled={!hour} aria-pressed={selected} onclick={() => onpick(`${hour}:${m}`)}>{m}</button>
+          <button type="button" data-v={m} class:selected disabled={!hour || `${hour}:${m}` < min} aria-pressed={selected} onclick={() => onpick(`${hour}:${m}`)}>{m}</button>
         {/each}
       </div>
     </div>

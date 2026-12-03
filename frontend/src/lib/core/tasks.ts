@@ -105,6 +105,22 @@ export function resizedRange(t: DateRange, edge: "start" | "due", date: ISODate)
   return edge === "due" ? { start: t.start, due: date < t.start ? t.start : date } : { start: date > t.due ? t.due : date, due: t.due };
 }
 
+const toMinutes = (hm: string) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5));
+const fromMinutes = (n: number) => `${String(Math.floor(n / 60)).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}`;
+/** 시간 목록에서 고를 수 있는 마지막 시각 (5분 단위) */
+const LAST_SLOT = toMinutes("23:55");
+
+/**
+ * 하루짜리 업무의 시작 시각을 바꿀 때의 새 종료 시각 ("HH:MM", 없으면 빈 글자).
+ * 원래 길이를 지켜 함께 옮기고, 하루를 넘으면 23:55 에서 멈춘다.
+ * 원래 시작 시각이 없거나 거꾸로 되어 있어 길이를 모르면, 새 시작보다 이를 때만 지운다.
+ */
+export function shiftedEndTime(oldStart: string, oldEnd: string, newStart: string): string {
+  if (oldEnd === "" || newStart === "") return oldEnd;
+  if (oldStart !== "" && oldEnd >= oldStart) return fromMinutes(Math.min(LAST_SLOT, toMinutes(newStart) + toMinutes(oldEnd) - toMinutes(oldStart)));
+  return oldEnd >= newStart ? oldEnd : "";
+}
+
 /**
  * 날짜 칸 하나를 고쳤을 때의 새 기간.
  * 비우면 날짜 미정이 되고, 반대쪽이 비어 있거나 앞뒤가 뒤집히면 그날 하루짜리가 된다.
