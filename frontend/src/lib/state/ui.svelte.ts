@@ -3,8 +3,11 @@ import { addMonths, monthStart, type ISODate } from "$lib/core/dates";
 import { clock } from "./clock.svelte";
 import { data } from "./data.svelte";
 
-/** 달력 오른쪽 칸의 너비(px). 화면이 좁으면 달력 자리를 남기려고 이보다 좁게 그려질 수 있다 (MainWindow). */
-export const PANEL_WIDTH = { min: 272, max: 640, initial: 300, step: 16 } as const;
+/**
+ * 달력 오른쪽 칸의 너비(px). 화면이 좁으면 달력 자리를 남기려고 이보다 좁게 그려질 수 있다 (MainWindow).
+ * 최소 280 은 상세의 「12월 10일 (목) 20:00」(날짜 · 시각 단추 한 줄)이 줄바꿈되지 않는 너비(274)에 6px 여유를 둔 값이다.
+ */
+export const PANEL_WIDTH = { min: 280, max: 640, initial: 300, step: 16 } as const;
 
 // 오른쪽 칸의 너비 · 접힘은 업무 자료가 아니라 이 PC 의 화면 모양이라서 Go 의 설정이 아니라 브라우저 저장소에 둔다.
 const PANEL_WIDTH_KEY = "panel.width";

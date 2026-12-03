@@ -25,9 +25,9 @@ const (
 
 	// 사용자가 맞춰 놓고 쓰던 창 크기다 (왼쪽 메뉴 208px, 오른쪽 칸 처음 너비 300px 를 뺀 나머지가 달력).
 	mainWidth, mainHeight = 1300, 855
-	// 최소 너비: 왼쪽 메뉴 208 + 달력 최소 770 + 오른쪽 칸 최소 272 + 오른쪽 여백 10.
+	// 최소 너비: 왼쪽 메뉴 208 + 달력 최소 770 + 오른쪽 칸 최소 280 + 오른쪽 여백 10.
 	// 달력 최소 너비는 화면 쪽 MainWindow.svelte 에, 오른쪽 칸 최소 너비는 ui.svelte.ts 의 PANEL_WIDTH 에 있다.
-	mainMinWidth, mainMinHeight = 1260, 720
+	mainMinWidth, mainMinHeight = 1268, 720
 
 	// 빠른 입력 창은 창 자체가 입력 카드다. 창을 카드 크기로 두고 달력 같은 팝업은 카드 안에서 아래로 펼친다.
 	// 높이는 화면이 카드 높이를 재서 맞춘다(FitQuick).
