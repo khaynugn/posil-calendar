@@ -151,7 +151,7 @@
   {@const value = which === "startTime" ? task.time : task.dueTime}
   <span class="anchor time" data-popover-anchor>
     <button type="button" class="value" class:empty={!value} class:open={open === which} aria-expanded={open === which} onclick={() => toggle(which)}>
-      {value || (which === "startTime" || multiDay ? "시간" : "종료")}
+      {value || (multiDay ? "시간" : which === "startTime" ? "시작" : "종료")}
     </button>
     {#if open === which}<TimePicker {value} onpick={(time) => pickTime(which, time)} />{/if}
   </span>
@@ -236,7 +236,8 @@
     </span>
 
     <!--
-      날짜 미정 · 하루짜리: 「일정」 한 줄에 날짜와 「시작 ~ 종료」 시각. 「+ 마감」으로 다른 날을 고르면 기간이 된다.
+      날짜 미정: 「일정」 한 줄뿐이다.
+      하루짜리: 「일정」(날짜) · 「시간」(시작 ~ 종료) · 「마감 추가」 세 줄. 마감 추가에서 다른 날을 고르면 바로 기간 모양이 된다.
       기간: 「시작」 · 「마감」 두 줄에 각각 날짜와 시각. 종료 시각과 마감 시각은 같은 값(dueTime)이다.
     -->
     {#if multiDay}
@@ -257,23 +258,23 @@
       {#if open === "due"}{@render datePicker("due")}{/if}
     {:else}
       <Icon name="calendar" />
-      <span class="name top">일정</span>
-      <span class="when">
+      <span class="name">일정</span>
+      <span class="line">{@render dateButton("start")}</span>
+      {#if open === "start"}{@render datePicker("start")}{/if}
+      {#if task.start}
+        <Icon name="clock" />
+        <span class="name">시간</span>
         <span class="line">
-          {@render dateButton("start")}
-          {#if task.start}
-            <button type="button" class="value add" class:open={open === "due"} aria-expanded={open === "due"} onclick={() => toggle("due")}>+ 마감</button>
-          {/if}
+          {@render timeButton("startTime")}
+          <span class="tilde">~</span>
+          {@render timeButton("dueTime")}
         </span>
-        {#if task.start}
-          <span class="line">
-            {@render timeButton("startTime")}
-            <span class="tilde">~</span>
-            {@render timeButton("dueTime")}
-          </span>
-        {/if}
-      </span>
-      {#if open === "start"}{@render datePicker("start")}{:else if open === "due"}{@render datePicker("due")}{/if}
+        <button type="button" class="add-due" class:open={open === "due"} aria-expanded={open === "due"} onclick={() => toggle("due")}>
+          <Icon name="plus" />
+          <span>마감 추가</span>
+        </button>
+        {#if open === "due"}{@render datePicker("due")}{/if}
+      {/if}
     {/if}
 
     <Icon name="repeat" />
@@ -434,19 +435,7 @@
     right: 0;
     transform: none;
   }
-  /* 한 줄에 값 단추가 여럿(날짜 · 시각 · + 마감)일 때: 줄 전체를 안쪽 여백만큼 당기고 단추끼리는 붙인다 */
-  .when {
-    display: grid;
-  }
-  /* 값이 두 줄인 「일정」: 아이콘 · 이름을 두 줄 가운데가 아니라 첫 줄(날짜, 높이 34px)에 맞춘다 */
-  .props > :global(svg):has(+ .top) {
-    align-self: start;
-    margin-top: calc((34px - 17px) / 2);
-  }
-  .top {
-    align-self: start;
-    line-height: 34px;
-  }
+  /* 한 줄에 값 단추가 여럿(날짜 · 시각)일 때: 줄 전체를 안쪽 여백만큼 당기고 단추끼리는 붙인다 */
   .line {
     display: flex;
     flex-wrap: wrap;
@@ -456,9 +445,23 @@
   .line .value {
     margin-left: 0;
   }
-  .add {
+  /* 「마감 추가」: 한 줄 전체가 단추. 속성 목록의 칸(아이콘 · 이름)을 그대로 이어받아 + 와 글자가 위 줄들과 맞는다 */
+  .add-due {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: subgrid;
+    align-items: center;
+    height: 34px;
     font-size: 13px;
+    text-align: left;
+    white-space: nowrap;
     color: var(--tx-3);
+  }
+  .add-due:hover {
+    color: var(--tx-2);
+  }
+  .add-due.open {
+    color: var(--ac);
   }
   .tilde {
     padding: 0 1px;
