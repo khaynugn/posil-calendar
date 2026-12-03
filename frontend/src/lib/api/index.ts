@@ -96,6 +96,7 @@ export const api = {
   },
   windows: {
     hideQuick: (): Promise<void> => WindowService.HideQuick(),
+    fitQuick: (height: number): Promise<void> => WindowService.FitQuick(height),
     showQuick: (): Promise<void> => WindowService.ShowQuick(),
     showMain: (): Promise<void> => WindowService.ShowMain(),
     // 아래 셋은 이 화면이 떠 있는 창에 대한 것이다 (제목 줄의 창 버튼).

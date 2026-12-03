@@ -3,6 +3,8 @@
   한 줄에 적은 글을 풀어(기간 · 우선순위 · 칩) 아래에 미리 보여 주고, Enter 로 저장한다.
   오른쪽 버튼으로 날짜 · 마감일 · 우선순위를 바로 고를 수도 있다. 글에 적은 값이 버튼으로 고른 값보다 먼저다.
   하루짜리가 기본이라 처음엔 「날짜」 버튼만 있고, 날짜를 고른 뒤에야 「+ 마감」이 나타난다.
+  팝업(달력 · 우선순위)은 달력 머리 줄에서는 버튼 아래에 떠 있고, 빠른 입력 창에서는 카드 안에서 아래로 펼쳐진다
+  (창이 곧 카드라 창 밖으로 띄울 수 없다. QuickWindow 가 늘어난 카드 높이에 창을 맞춘다).
   마감일을 직접 고르기 전에는 마감일이 시작일을 따라간다.
 -->
 <script lang="ts">
@@ -58,6 +60,8 @@
   const due = $derived(parsed.start ? parsed.due : picked.due || start);
   const priority = $derived(parsed.prio === 2 ? pickedPriority : PARSED_PRIORITY[parsed.prio]);
 
+  /** 팝업을 카드 안에 펼칠지 (빠른 입력 창) */
+  const docked = $derived(variant === "window");
   const dayCount = $derived(start ? diffDays(start, due) + 1 : 0);
   const isEmpty = $derived(!parsed.title && !parsed.start && !picked.start && parsed.chips.length === 0);
 
@@ -132,6 +136,35 @@
 
 <svelte:window onclick={onWindowClick} onkeydowncapture={onWindowKeydown} />
 
+{#snippet popup(which: Popover)}
+  {#if which === "priority"}
+    <SpreadMenu
+      inline={docked}
+      items={PRIORITY_OPTIONS}
+      isSelected={(o) => o.value === pickedPriority}
+      onpick={(o) => {
+        pickedPriority = o.value;
+        closePopover();
+      }}
+    >
+      {#snippet children(o)}<PriorityChip value={o.value} />{/snippet}
+    </SpreadMenu>
+  {:else}
+    <!-- 마감일은 직접 고르기 전까지 시작일과 같으므로, 고른 것으로 치지 않는다 -->
+    <DatePicker
+      inline={docked}
+      label={which === "start" ? "날짜 고르기" : "마감일 고르기"}
+      value={which === "due" && !dueChosen ? "" : picked[which]}
+      range={picked.start ? picked : undefined}
+      clearable={which === "start"}
+      today={clock.today}
+      weekFirst={prefs.weekFirst}
+      holidayName={(date) => data.holidayName(date)}
+      onpick={(date) => pickDate(which, date)}
+    />
+  {/if}
+{/snippet}
+
 <div class="quickadd {variant}" bind:this={root}>
   <div class="box">
     <label class="entry">
@@ -154,18 +187,7 @@
               {#if field === "start"}<Icon name="calendar" size={16} />{/if}{label}
             {/if}
           </button>
-          {#if popover === field}
-            <DatePicker
-              label={title}
-              {value}
-              range={picked.start ? picked : undefined}
-              clearable={field === "start"}
-              today={clock.today}
-              weekFirst={prefs.weekFirst}
-              holidayName={(date) => data.holidayName(date)}
-              onpick={(date) => pickDate(field, date)}
-            />
-          {/if}
+          {#if popover === field && !docked}{@render popup(field)}{/if}
         </span>
         {/if}
       {/each}
@@ -184,21 +206,14 @@
             <PriorityChip value={pickedPriority} />
           {/if}
         </button>
-        {#if popover === "priority"}
-          <SpreadMenu
-            items={PRIORITY_OPTIONS}
-            isSelected={(o) => o.value === pickedPriority}
-            onpick={(o) => {
-              pickedPriority = o.value;
-              closePopover();
-            }}
-          >
-            {#snippet children(o)}<PriorityChip value={o.value} />{/snippet}
-          </SpreadMenu>
-        {/if}
+        {#if popover === "priority" && !docked}{@render popup("priority")}{/if}
       </span>
     </div>
   </div>
+
+  {#if docked && popover}
+    <div class="drawer" data-popover-anchor>{@render popup(popover)}</div>
+  {/if}
 
   <!-- 아무것도 적거나 고르지 않았으면 미리 보기 줄을 두지 않는다 -->
   {#if !isEmpty}
@@ -351,22 +366,31 @@
 
   /* 빠른 입력 창: 테두리는 창이 두르므로 칸 자체는 꾸미지 않고 글자를 키운다 */
   .window .box {
-    height: 64px;
-    padding: 0 9px 0 10px;
+    height: 54px;
+    padding: 0 7px 0 8px;
   }
   .window .plus {
-    width: 34px;
-    height: 34px;
+    width: 30px;
+    height: 30px;
     background: var(--ring);
     color: #fff;
   }
   .window input {
-    font-size: 19px;
+    font-size: 17px;
+  }
+  /* 카드 안에 펼친 팝업 */
+  .drawer {
+    display: flex;
+    justify-content: center;
+    padding: 2px 0 8px;
+  }
+  .drawer :global(.picker) {
+    width: 300px;
   }
   .window .preview {
     display: flex;
-    height: 52px;
-    padding: 0 14px;
+    height: 46px;
+    padding: 0 12px;
     border-top: 1px solid rgb(0 0 0 / 0.07);
     color: var(--tx-2);
   }

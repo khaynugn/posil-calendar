@@ -1,6 +1,6 @@
 <!--
   버튼 바로 아래에 뜨는 가로 칩 줄. 칩들이 가운데에서 양옆으로 퍼지며 나타난다.
-  부모는 position: relative 인 자리에 이 부품을 넣는다.
+  부모는 position: relative 인 자리에 이 부품을 넣는다. inline 이면 떠 있지 않고 놓인 자리에 펼쳐진다.
   사용자가 요청한 움직임이라 Windows 의 애니메이션 끄기 설정과 상관없이 재생한다.
 -->
 <script lang="ts" generics="T">
@@ -13,14 +13,15 @@
     onpick: (item: T) => void;
     /** 항목 하나를 그린다 (보통 ChipPill) */
     children: Snippet<[T]>;
+    inline?: boolean;
   }
-  let { items, isSelected, onpick, children }: Props = $props();
+  let { items, isSelected, onpick, children, inline = false }: Props = $props();
 
   /** 칩 하나가 가운데에서 떨어져 있는 거리의 단위(px). 줄이 길수록 바깥 칩이 멀리서 날아온다. */
   const STEP = 52;
 </script>
 
-<div class="menu" role="menu">
+<div class="menu" class:inline role="menu">
   {#each items as item, i (i)}
     <button
       type="button"
@@ -47,6 +48,12 @@
     border-radius: 99px;
     transform: translateX(-50%);
     white-space: nowrap;
+  }
+  .inline {
+    position: relative;
+    top: auto;
+    left: auto;
+    transform: none;
   }
   /* 바탕은 가운데에서 가로로 펴진다 */
   .menu::before {

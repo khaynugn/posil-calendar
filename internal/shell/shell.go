@@ -30,10 +30,11 @@ const (
 	// 달력 최소 너비는 화면 쪽 MainWindow.svelte 에, 오른쪽 칸 최소 너비는 ui.svelte.ts 의 PANEL_WIDTH 에 있다.
 	mainMinWidth, mainMinHeight = 1260, 720
 
-	// 빠른 입력 창은 투명한 창이고 그 안에 카드를 그린다.
-	// 기한 달력 같은 팝업이 카드 아래로 뜨기 때문에 창 높이를 넉넉히 잡는다.
-	quickWidth, quickHeight = 780, 560
-	quickTopPercent         = 11 // 화면 위에서 몇 % 지점에 띄울지
+	// 빠른 입력 창은 창 자체가 입력 카드다. 뒤 화면이 뿌옇게 비치는 Windows 아크릴 효과는 창 사각형 전체에 칠해지므로,
+	// 창을 카드 크기로 두고 달력 같은 팝업은 카드 안에서 아래로 펼친다. 높이는 화면이 카드 높이를 재서 맞춘다(FitQuick).
+	quickWidth, quickHeight        = 640, 66
+	quickMinHeight, quickMaxHeight = 40, 720
+	quickTopPercent                = 11 // 화면 위에서 몇 % 지점에 띄울지
 )
 
 // StartOptions 는 프로그램을 띄울 때의 사용자 설정이다.
@@ -118,10 +119,13 @@ func (s *Shell) createQuickWindow() {
 		Hidden:          true,
 		DisableResize:   true,
 		HideOnFocusLost: true,
-		BackgroundType:  application.BackgroundTypeTransparent,
+		BackgroundType:  application.BackgroundTypeTranslucent,
 		Windows: application.WindowsWindow{
-			HiddenOnTaskbar:                   true,
-			DisableFramelessWindowDecorations: true,
+			HiddenOnTaskbar: true,
+			BackdropType:    application.Acrylic,
+			// 아크릴 색은 Windows 테마를 따라 어두워질 수 있다. 화면은 밝은 색 기준이라 밝게 고정한다.
+			Theme: application.Light,
+			// 테두리 장식(둥근 모서리 · 그림자)은 Windows 11 이 그린다. 화면 쪽 카드 모서리도 같은 8px 로 맞춘다.
 		},
 		URL: "/quick.html",
 	})
@@ -182,6 +186,11 @@ func (s *Shell) ShowQuick() {
 	s.quick.Show()
 	s.quick.Focus()
 	s.quick.EmitEvent(EventQuickShown)
+}
+
+// FitQuick 은 빠른 입력 창 높이를 화면이 잰 카드 높이에 맞춘다 (팝업을 펼치거나 미리 보기 줄이 생길 때).
+func (s *Shell) FitQuick(height int) {
+	s.quick.SetSize(quickWidth, min(max(height, quickMinHeight), quickMaxHeight))
 }
 
 // HideQuick 은 빠른 입력 창을 숨긴다.

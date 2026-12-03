@@ -1,7 +1,8 @@
 <!--
   빠른 입력 창: 다른 프로그램을 쓰는 중에 전역 단축키로 뜨는 작은 창.
   추가하면 입력 카드는 걷고 「12/4 (금)에 추가」 알림만 잠깐 보여 준 뒤 창을 닫는다.
-  창 자체는 투명하고, 그 안에 흰 카드를 그린다 (카드는 불투명하게: 비치면 뒤 프로그램의 글자가 카드 위에 보인다). 기한 달력 같은 팝업은 카드 아래의 투명한 자리에 뜬다.
+  창이 곧 카드다. 창 바탕은 Windows 아크릴(뒤 화면을 뿌옇게 비춤)이고, 카드는 그 위에 옅은 흰 막만 덮는다.
+  아크릴은 창 사각형 전체에 칠해지므로 창 높이를 카드 높이에 맞춘다 (팝업은 카드 안에서 펼쳐진다). 기한 달력 같은 팝업은 카드 아래의 투명한 자리에 뜬다.
 -->
 <script lang="ts">
   import { onMount } from "svelte";
@@ -37,6 +38,13 @@
     }, CONFIRM_MS);
   }
 
+  /** 카드 높이가 바뀔 때마다(팝업 · 미리 보기 줄) 창 높이를 맞춘다. */
+  function fitWindow(node: HTMLElement) {
+    const observer = new ResizeObserver(() => api.windows.fitQuick(Math.ceil(node.offsetHeight)).catch((e) => toast.error(e)));
+    observer.observe(node);
+    return { destroy: () => observer.disconnect() };
+  }
+
   onMount(() => {
     data.start();
     prefs.start(); // "다음주 수요일" 같은 말을 풀 때 주 시작 요일 설정이 필요하다
@@ -65,47 +73,31 @@
       hide();
     }
   }
-
-  /** 카드와 팝업 바깥(투명한 부분)을 누르면 닫는다. */
-  function onclick(e: MouseEvent) {
-    if (e.target === e.currentTarget) hide();
-  }
 </script>
 
 <svelte:window {onkeydown} />
 
-<div class="backdrop" role="presentation" {onclick}>
-  <div class="card" class:away={confirming}>
-    <QuickAdd bind:this={quickAdd} variant="window" {onadded} />
-  </div>
+<div class="card" class:away={confirming} use:fitWindow>
+  <QuickAdd bind:this={quickAdd} variant="window" {onadded} />
 </div>
-<!-- 추가 확인과 저장 실패 이유가 여기에 뜬다. 실패하면 창이 닫히지 않는다 -->
-<Toast />
+<!-- 추가 확인과 저장 실패 이유가 여기에 뜬다. 실패하면 창이 닫히지 않는다. 창이 카드 높이라 가운데에 띄운다 -->
+<Toast center />
 
 <style>
   :global(html),
   :global(body) {
     background: transparent;
   }
-  /* 알림은 창 아래가 아니라 입력 카드가 있던 자리에 띄운다 (창의 아래쪽은 팝업용으로 비워 둔 투명한 자리다) */
-  :global(.toast) {
-    top: 30px;
-    bottom: auto;
-  }
   /* 확인 알림만 보여 주는 동안: 자리는 그대로 두고 보이지만 않게 한다 (입력 칸의 커서가 유지된다) */
   .away {
     visibility: hidden;
   }
-  .backdrop {
-    height: 100%;
-    padding: 14px 30px;
-  }
+  /* 그림자와 둥근 모서리(8px)는 Windows 가 창에 그린다. 카드는 아크릴 위에 옅은 흰 막만 덮는다 */
   .card {
     position: relative;
     padding: 6px 12px;
-    border-radius: 24px;
-    background: var(--surface);
-    box-shadow: 0 14px 34px rgb(20 20 60 / 0.3);
+    border-radius: 8px;
+    background: rgb(255 255 255 / 0.5);
   }
   /* 그라데이션 테두리: 안쪽을 비워 테두리만 남긴다 */
   .card::before {
