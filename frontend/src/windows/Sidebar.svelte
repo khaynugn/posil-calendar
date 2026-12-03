@@ -1,6 +1,6 @@
 <!-- 왼쪽 메뉴: 화면 고르기, 칩 목록(만들기 · 걸러 보기 · 색 바꾸기 · 지우기), 마지막 백업 시각 -->
 <script lang="ts">
-  import { Kind, Status, type Chip } from "$lib/api";
+  import { Status, type Chip } from "$lib/api";
   import { dayAndTime } from "$lib/core/dates";
   import { CHIP_HUES } from "$lib/core/palette";
   import { actions } from "$lib/state/actions";
@@ -29,7 +29,7 @@
   const openCount = $derived.by(() => {
     const counts = new Map<number, number>();
     for (const task of data.tasks) {
-      if (task.kind !== Kind.KindTask || task.status === Status.StatusDone) continue;
+      if (task.status === Status.StatusDone) continue;
       for (const id of task.chipIds) counts.set(id, (counts.get(id) ?? 0) + 1);
     }
     return counts;

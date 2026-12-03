@@ -10,7 +10,7 @@
   예정 건은 옮기거나 기간을 바꾸거나 메뉴를 띄울 수 없다 (바꾸려면 지금 건을 바꾼다).
 -->
 <script lang="ts">
-  import { Kind, Priority, Status, type Task } from "$lib/api";
+  import { Priority, Status, type Task } from "$lib/api";
   import { addDays, diffDays, type ISODate } from "$lib/core/dates";
   import { isPlanned } from "$lib/core/repeat";
   import { data } from "$lib/state/data.svelte";
@@ -29,13 +29,11 @@
   const task = $derived(piece.item);
   // 예정 건은 지금 건을 복사한 것이라 상태도 따라오지만, 실제로 생길 때는 대기로 시작하므로 상태를 그리지 않는다.
   const planned = $derived(isPlanned(task));
-  const isEvent = $derived(task.kind === Kind.KindEvent);
-  const isDone = $derived(!isEvent && !planned && task.status === Status.StatusDone);
-  const isDoing = $derived(!isEvent && !planned && task.status === Status.StatusDoing);
-  const isHold = $derived(!isEvent && !planned && task.status === Status.StatusHold);
-  const multiDay = $derived(task.start !== task.due);
+  const isDone = $derived(!planned && task.status === Status.StatusDone);
+  const isDoing = $derived(!planned && task.status === Status.StatusDoing);
+  const isHold = $derived(!planned && task.status === Status.StatusHold);
   const hue = $derived(data.hueOf(task));
-  const showFlag = $derived(piece.lead && !planned && !isEvent && !isDone && task.priority === Priority.PriorityHigh);
+  const showFlag = $derived(piece.lead && !planned && !isDone && task.priority === Priority.PriorityHigh);
 
   function open() {
     ui.openTask(task.id);
@@ -68,10 +66,8 @@
 
 <div
   class="bar"
-  class:hue-soft={hue !== undefined && !isEvent && !isDone}
+  class:hue-soft={hue !== undefined && !isDone}
   class:plain={hue === undefined}
-  class:event={isEvent}
-  class:outlined={isEvent && multiDay}
   class:done={isDone}
   class:doing={isDoing}
   class:hold={isHold}
@@ -97,11 +93,8 @@
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <i class="grip left" onpointerdown={(e) => startResize(e, "start")}></i>
   {/if}
-  {#if piece.startsHere && isEvent && !multiDay}<i class="dot" class:hue-dot={hue !== undefined}></i>{/if}
   <span class="title">
-    {#if piece.lead}
-      {#if isEvent && task.time && piece.startsHere}<span class="time">{task.time}</span>{/if}{task.title}
-    {/if}
+    {#if piece.lead}{task.title}{/if}
   </span>
   {#if showFlag}<span class="flag" title="우선순위 높음"><Icon name="flag" size={13} /></span>{/if}
   {#if piece.endsHere && !planned}
@@ -155,36 +148,17 @@
   .selected {
     --pick-ring: 0 0 0 2px var(--ac);
   }
+  /* 글자가 막대 가장자리에 붙지 않게 띄운다 */
   .title {
     flex: 1;
     min-width: 0;
+    padding-left: 8px;
     overflow: hidden;
     text-overflow: ellipsis;
-  }
-  /* 앞에 점이 없는 덩어리는 글자가 가장자리에 붙지 않게 띄운다 */
-  .title:first-child,
-  .grip + .title {
-    padding-left: 8px;
-  }
-  .time {
-    margin-right: 6px;
-    font-weight: 400;
-    opacity: 0.65;
   }
   .flag {
     display: grid;
     color: var(--red);
-  }
-  .dot {
-    flex: none;
-    width: 10px;
-    height: 10px;
-    margin: 0 3px 0 7px;
-    border-radius: 50%;
-  }
-  /* 칩이 없으면 기본 색 점. 칩이 있으면 전역 .hue-dot 이 칩 색을 칠한다 */
-  .dot:not(.hue-dot) {
-    background: var(--plain-dot);
   }
 
   /* 양 끝의 손잡이: 좌우로 끌어 기간을 조절한다 */
@@ -216,22 +190,6 @@
     margin-right: 0;
     border-top-right-radius: 0;
     border-bottom-right-radius: 0;
-  }
-
-  /* 일정: 하루짜리는 점 + 글자만, 여러 날은 테두리만 */
-  .event {
-    background: none;
-    color: var(--tx);
-  }
-  .event:hover {
-    background: var(--fill);
-    filter: none;
-  }
-  .outlined {
-    --state-ring: inset 0 0 0 1.5px oklch(0.87 0.07 var(--h, 285));
-  }
-  .outlined.plain {
-    --state-ring: inset 0 0 0 1.5px var(--plain-line);
   }
 
   .done {

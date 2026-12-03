@@ -3,7 +3,7 @@ package service
 
 // 화면과 약속한 이벤트 이름. 화면 쪽 frontend/src/lib/api/events.ts 와 같은 값이어야 한다.
 const (
-	EventTasksChanged    = "tasks:changed"    // 업무 · 일정이 바뀜
+	EventTasksChanged    = "tasks:changed"    // 업무가 바뀜
 	EventChipsChanged    = "chips:changed"    // 칩이 바뀜
 	EventSettingsChanged = "settings:changed" // 설정이 바뀜
 	EventBackupChanged   = "backup:changed"   // 백업이 새로 생겼거나 백업 폴더가 바뀜

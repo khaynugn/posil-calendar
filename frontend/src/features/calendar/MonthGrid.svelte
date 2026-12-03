@@ -22,7 +22,7 @@
   import { BAR, buildWeek, lanesThatFit, monthOfWeek, revealTop, weekHeightFor, WEEKS_IN_VIEW } from "./weekModel";
 
   interface Props {
-    /** 달력에 그릴 업무 · 일정 (걸러 보기를 거친 것) */
+    /** 달력에 그릴 업무 (걸러 보기를 거친 것) */
     tasks: Task[];
   }
   let { tasks }: Props = $props();

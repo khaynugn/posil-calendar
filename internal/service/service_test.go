@@ -37,12 +37,12 @@ func TestCreateValidatesThenNotifies(t *testing.T) {
 		t.Fatalf("실패한 요청은 알리지 않는다: %v", rec.events)
 	}
 
-	// 종류 · 우선순위를 비워 보내도 기본값으로 저장된다.
+	// 우선순위를 비워 보내도 기본값으로 저장된다.
 	task, err := tasks.Create(ctx, domain.TaskInput{Title: " 견적 비교 ", Due: "2026-12-04"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if task.Title != "견적 비교" || task.Start != "2026-12-04" || task.Kind != domain.KindTask || task.Priority != domain.PriorityNormal {
+	if task.Title != "견적 비교" || task.Start != "2026-12-04" || task.Priority != domain.PriorityNormal {
 		t.Fatalf("저장된 업무 = %+v", task)
 	}
 	if len(rec.events) != 1 || rec.events[0] != EventTasksChanged {

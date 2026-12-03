@@ -3,7 +3,7 @@
   반복의 예정 건은 흐리게, 상태 단추 자리에 반복 아이콘을 두고, 누르면 그 반복의 지금 건을 연다 (끌기 · 메뉴 없음).
 -->
 <script lang="ts">
-  import { Kind, Priority, Status, type Task } from "$lib/api";
+  import { Priority, Status, type Task } from "$lib/api";
   import { md } from "$lib/core/dates";
   import { isPlanned } from "$lib/core/repeat";
   import { rowNote } from "$lib/core/tasks";
@@ -21,16 +21,11 @@
   let { task }: Props = $props();
 
   const planned = $derived(isPlanned(task));
-  const isEvent = $derived(task.kind === Kind.KindEvent);
-  const isDone = $derived(!isEvent && !planned && task.status === Status.StatusDone);
+  const isDone = $derived(!planned && task.status === Status.StatusDone);
   const hue = $derived(data.hueOf(task));
-  // 예정 건의 체크리스트 진행은 지금 건의 것이라 적지 않는다. 일정은 시각, 여러 날 업무는 끝나는 날만 적는다.
-  const note = $derived(
-    planned
-      ? { text: isEvent ? task.time : task.start !== task.due ? `~${md(task.due)}` : "", late: false }
-      : rowNote(task, clock.today),
-  );
-  const showFlag = $derived(!planned && !isEvent && !isDone && task.priority === Priority.PriorityHigh);
+  // 예정 건의 체크리스트 진행은 지금 건의 것이라 적지 않는다. 여러 날 업무는 끝나는 날만 적는다.
+  const note = $derived(planned ? { text: task.start !== task.due ? `~${md(task.due)}` : "", late: false } : rowNote(task, clock.today));
+  const showFlag = $derived(!planned && !isDone && task.priority === Priority.PriorityHigh);
 
   function open() {
     ui.openTask(task.id);
@@ -67,15 +62,13 @@
 >
   {#if planned}
     <span class="lead"><Icon name="repeat" size={15} /></span>
-  {:else if isEvent}
-    <span class="lead"><i class="dot" class:hue-dot={hue !== undefined} style:--h={hue}></i></span>
   {:else}
     <StatusButton status={task.status} onclick={() => actions.cycleStatus(task)} />
   {/if}
   <span class="title">{task.title}</span>
   {#if showFlag}<span class="flag" title="우선순위 높음"><Icon name="flag" size={14} /></span>{/if}
   {#if note.text}<span class="note" class:late={note.late}>{note.text}</span>{/if}
-  {#if !isEvent && hue !== undefined}<i class="dot hue-dot" style:--h={hue}></i>{/if}
+  {#if hue !== undefined}<i class="dot hue-dot" style:--h={hue}></i>{/if}
 </div>
 
 <style>
@@ -140,9 +133,5 @@
     width: 10px;
     height: 10px;
     border-radius: 50%;
-  }
-  /* 칩이 없으면 기본 색 점. 칩이 있으면 전역 .hue-dot 이 칩 색을 칠한다 */
-  .dot:not(.hue-dot) {
-    background: var(--plain-dot);
   }
 </style>

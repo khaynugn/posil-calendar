@@ -11,7 +11,7 @@ import (
 	"work-planner/internal/store"
 )
 
-// TaskService 는 업무 · 일정을 다루는 API 다.
+// TaskService 는 업무를 다루는 API 다.
 // 바꾸는 메서드는 오류만 돌려준다. 화면은 변경 알림을 받고 목록을 다시 읽는다.
 type TaskService struct {
 	store  *store.Store
@@ -26,12 +26,12 @@ func NewTaskService(st *store.Store, notify Notifier) *TaskService {
 	return &TaskService{store: st, notify: notify, now: time.Now}
 }
 
-// List 는 모든 업무 · 일정을 돌려준다.
+// List 는 모든 업무를 돌려준다.
 func (s *TaskService) List(ctx context.Context) ([]domain.Task, error) {
 	return s.store.ListTasks(ctx)
 }
 
-// Create 는 새 업무 · 일정을 저장하고 모든 창에 알린다.
+// Create 는 새 업무를 저장하고 모든 창에 알린다.
 func (s *TaskService) Create(ctx context.Context, in domain.TaskInput) (domain.Task, error) {
 	in = in.Normalized()
 	if err := in.Validate(); err != nil {
@@ -112,7 +112,7 @@ func (s *TaskService) spawnDue(ctx context.Context) error {
 	return nil
 }
 
-// Duplicate 는 업무 · 일정의 사본을 만들어 돌려준다. 무엇을 옮기는지는 store.DuplicateTask 에 적혀 있다.
+// Duplicate 는 업무의 사본을 만들어 돌려준다. 무엇을 옮기는지는 store.DuplicateTask 에 적혀 있다.
 func (s *TaskService) Duplicate(ctx context.Context, id int64) (domain.Task, error) {
 	task, err := s.store.DuplicateTask(ctx, id, s.now())
 	if err != nil {

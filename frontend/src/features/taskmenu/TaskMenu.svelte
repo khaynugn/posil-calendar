@@ -1,10 +1,10 @@
 <!--
-  업무 · 일정을 마우스 오른쪽 단추로 눌렀을 때 뜨는 메뉴: 상태 바꾸기(업무만), 복제, 삭제.
+  업무를 마우스 오른쪽 단추로 눌렀을 때 뜨는 메뉴: 상태 바꾸기, 복제, 삭제.
   달력 막대와 오른쪽 칸의 목록 줄이 ui.openMenu 로 연다. 본 창은 열 때마다 이 부품을 새로 만든다 (MainWindow).
   바깥을 누르거나, Esc 를 누르거나, 휠을 굴리거나, 창이 바뀌면 닫힌다.
 -->
 <script lang="ts">
-  import { Kind, Status, type Task } from "$lib/api";
+  import { Status, type Task } from "$lib/api";
   import { STATUS_LABEL } from "$lib/core/tasks";
   import { actions } from "$lib/state/actions";
   import { data } from "$lib/state/data.svelte";
@@ -83,17 +83,15 @@
 {#if task}
   <!-- data-keep-selection: 메뉴를 누르는 것은 "달력 바깥을 눌러 날짜 선택 풀기"로 치지 않는다 (MainWindow) -->
   <div class="menu" role="menu" aria-label={task.title} tabindex="-1" data-keep-selection bind:this={root} use:place>
-    {#if task.kind !== Kind.KindEvent}
-      {#each STATUSES as status (status)}
-        {@const current = task.status === status}
-        <button type="button" role="menuitemradio" aria-checked={current} onclick={() => setStatus(task, status)}>
-          <StatusIcon {status} size={16} />
-          <span>{STATUS_LABEL[status]}</span>
-          {#if current}<Icon name="check" size={14} />{/if}
-        </button>
-      {/each}
-      <hr />
-    {/if}
+    {#each STATUSES as status (status)}
+      {@const current = task.status === status}
+      <button type="button" role="menuitemradio" aria-checked={current} onclick={() => setStatus(task, status)}>
+        <StatusIcon {status} size={16} />
+        <span>{STATUS_LABEL[status]}</span>
+        {#if current}<Icon name="check" size={14} />{/if}
+      </button>
+    {/each}
+    <hr />
     <button type="button" role="menuitem" onclick={() => duplicate(task)}>
       <Icon name="copy" size={16} />
       <span>복제</span>

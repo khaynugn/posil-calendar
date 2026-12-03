@@ -1,6 +1,6 @@
-<!-- 제목 줄의 검색 칸. 제목으로 업무 · 일정을 찾고, 고르면 그 날짜로 가서 상세를 연다 (Ctrl K) -->
+<!-- 제목 줄의 검색 칸. 제목으로 업무를 찾고, 고르면 그 날짜로 가서 상세를 연다 (Ctrl K) -->
 <script lang="ts">
-  import { Kind, type Task } from "$lib/api";
+  import { type Task } from "$lib/api";
   import { periodLabel, searchTasks } from "$lib/core/tasks";
   import { data } from "$lib/state/data.svelte";
   import { ui } from "$lib/state/ui.svelte";
@@ -51,12 +51,7 @@
       {#each results as task (task.id)}
         <button type="button" class="result" title={task.title} onclick={() => pick(task)}>
           <span class="lead">
-            {#if task.kind === Kind.KindEvent}
-              {@const hue = data.hueOf(task)}
-              <i class="dot" class:hue-dot={hue !== undefined} style:--h={hue}></i>
-            {:else}
-              <StatusIcon status={task.status} />
-            {/if}
+            <StatusIcon status={task.status} />
           </span>
           <span class="title">{task.title}</span>
           <span class="period">{periodLabel(task) || "날짜 미정"}</span>
@@ -139,15 +134,6 @@
     place-items: center;
     width: 26px;
     height: 26px;
-  }
-  .dot {
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-  }
-  /* 칩이 없으면 기본 색 점. 칩이 있으면 전역 .hue-dot 이 칩 색을 칠한다 */
-  .dot:not(.hue-dot) {
-    background: var(--plain-dot);
   }
   .title {
     flex: 1;

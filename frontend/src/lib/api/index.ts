@@ -13,10 +13,10 @@ import {
 import { WindowService } from "../../../bindings/work-planner/internal/shell";
 import type { Check, Chip, Log, Settings, Task as RawTask, TaskInput, TaskPatch as RawPatch } from "../../../bindings/work-planner/internal/domain";
 
-export { Kind, Priority, Repeat, Status } from "../../../bindings/work-planner/internal/domain";
+export { Priority, Repeat, Status } from "../../../bindings/work-planner/internal/domain";
 export type { BackupInfo, Check, Chip, Log, Settings, TaskInput };
 
-/** 업무 · 일정 한 건. Go 가 보내는 모양에서 딸린 목록의 null 을 빈 배열로 바꾼 것이다. */
+/** 업무 한 건. Go 가 보내는 모양에서 딸린 목록의 null 을 빈 배열로 바꾼 것이다. */
 export type Task = Omit<RawTask, "chipIds" | "checks" | "logs"> & {
   chipIds: number[];
   checks: Check[];
@@ -33,7 +33,6 @@ const NO_CHANGE: RawPatch = {
   title: null,
   start: null,
   due: null,
-  time: null,
   status: null,
   priority: null,
   holdReason: null,

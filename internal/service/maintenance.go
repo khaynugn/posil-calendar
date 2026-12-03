@@ -104,7 +104,7 @@ func (m *Maintenance) remind(ctx context.Context, today string) error {
 func dueSummary(tasks []domain.Task, today string) (title, body string) {
 	var dueToday, overdue []string
 	for _, t := range tasks {
-		if t.Kind != domain.KindTask || t.Status == domain.StatusDone || t.Due == "" {
+		if t.Status == domain.StatusDone || t.Due == "" {
 			continue
 		}
 		switch {

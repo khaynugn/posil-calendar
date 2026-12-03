@@ -1,7 +1,7 @@
 // 사용자가 데이터를 바꾸는 동작 모음. 화면 조각은 api 를 직접 부르지 않고 여기를 거친다.
 // 실패하면 알림을 띄우고 false(또는 undefined)를 돌려주므로, 화면 조각은 try/catch 를 쓰지 않는다.
 // 저장이 끝나면 Go 가 변경 이벤트를 보내고 목록은 그때 다시 읽힌다 (data.svelte.ts).
-import { api, Kind, Priority, Status, type Chip, type ExportFormat, type Task, type TaskPatch } from "$lib/api";
+import { api, Priority, Status, type Chip, type ExportFormat, type Task, type TaskPatch } from "$lib/api";
 import { mdw, type ISODate } from "$lib/core/dates";
 import { nextChipHue } from "$lib/core/palette";
 import type { DateRange } from "$lib/core/tasks";
@@ -21,7 +21,6 @@ const NEXT_STATUS: Partial<Record<Status, Status>> = {
 };
 
 export interface NewTask {
-  kind: Kind;
   title: string;
   start: ISODate | "";
   due: ISODate | "";
@@ -61,11 +60,11 @@ async function chipIdsFor(names: string[]): Promise<number[]> {
 }
 
 export const actions = {
-  /** 업무 · 일정을 추가한다. 실패하면 undefined */
+  /** 업무를 추가한다. 실패하면 undefined */
   async add(input: NewTask): Promise<Task | undefined> {
     try {
       const { chipNames, ...fields } = input;
-      return await api.tasks.create({ ...fields, time: "", chipIds: await chipIdsFor(chipNames) });
+      return await api.tasks.create({ ...fields, chipIds: await chipIdsFor(chipNames) });
     } catch (e) {
       toast.error(e);
       return undefined;
@@ -74,7 +73,7 @@ export const actions = {
 
   /** 그 날짜(빈 글자면 날짜 미정)에 새 업무를 만들고 상세를 연다. */
   async createAt(day: ISODate | "") {
-    const task = await actions.add({ kind: Kind.KindTask, title: NEW_TITLE, start: day, due: day, priority: Priority.PriorityNormal, chipNames: [] });
+    const task = await actions.add({ title: NEW_TITLE, start: day, due: day, priority: Priority.PriorityNormal, chipNames: [] });
     if (!task) return;
     // 상세는 목록에 그 업무가 있어야 열리므로, 변경 이벤트를 기다리지 않고 바로 다시 읽는다.
     await data.reloadTasks();

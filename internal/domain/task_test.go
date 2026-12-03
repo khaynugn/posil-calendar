@@ -15,10 +15,6 @@ func TestTaskInputNormalizedAndValidate(t *testing.T) {
 		{"시작이 마감보다 늦음", TaskInput{Title: "a", Start: "2026-12-09", Due: "2026-12-08"}, true},
 		{"없는 날짜", TaskInput{Title: "a", Start: "2026-02-30", Due: "2026-03-01"}, true},
 		{"범위 밖 우선순위", TaskInput{Title: "a", Priority: 7}, true},
-		{"알 수 없는 종류", TaskInput{Title: "a", Kind: "memo"}, true},
-		{"날짜 없는 일정", TaskInput{Title: "회의", Kind: KindEvent}, true},
-		{"시각 있는 일정", TaskInput{Title: "회의", Kind: KindEvent, Start: "2026-12-02", Time: "14:00"}, false},
-		{"잘못된 시각", TaskInput{Title: "회의", Kind: KindEvent, Start: "2026-12-02", Time: "25:00"}, true},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -30,7 +26,7 @@ func TestTaskInputNormalizedAndValidate(t *testing.T) {
 	}
 
 	in := TaskInput{Title: "  a ", Due: "2026-12-04"}.Normalized()
-	if in.Title != "a" || in.Start != "2026-12-04" || in.Kind != KindTask || in.Priority != PriorityNormal {
+	if in.Title != "a" || in.Start != "2026-12-04" || in.Priority != PriorityNormal {
 		t.Fatalf("기본값 채우기 실패: %+v", in)
 	}
 }
@@ -51,7 +47,7 @@ func ptr[T any](v T) *T { return &v }
 
 func TestApplyPatch(t *testing.T) {
 	const today = "2026-12-04"
-	base := Task{Kind: KindTask, Title: "견적 비교", Start: "2026-12-03", Due: "2026-12-08", Status: StatusTodo, Priority: PriorityNormal, ChipIDs: []int64{1}}
+	base := Task{Title: "견적 비교", Start: "2026-12-03", Due: "2026-12-08", Status: StatusTodo, Priority: PriorityNormal, ChipIDs: []int64{1}}
 
 	// 완료로 바꾸면 완료일과 기록 글이 생기고, 다시 풀면 완료일이 지워진다.
 	done, log, err := base.Apply(TaskPatch{Status: ptr(StatusDone)}, today)
@@ -81,7 +77,6 @@ func TestApplyPatch(t *testing.T) {
 		t.Fatalf("칩 = %v", chips.ChipIDs)
 	}
 
-	event := Task{Kind: KindEvent, Title: "회의", Start: today, Due: today}
 	bad := []struct {
 		name string
 		task Task
@@ -92,9 +87,6 @@ func TestApplyPatch(t *testing.T) {
 		{"한쪽 날짜만 비움", base, TaskPatch{Start: ptr("")}},
 		{"범위 밖 우선순위", base, TaskPatch{Priority: ptr(Priority(9))}},
 		{"알 수 없는 상태", base, TaskPatch{Status: ptr(Status("later"))}},
-		{"잘못된 시각", base, TaskPatch{Time: ptr("9시")}},
-		{"날짜 없는 일정", event, TaskPatch{Start: ptr(""), Due: ptr("")}},
-		{"일정의 상태", event, TaskPatch{Status: ptr(StatusDone)}},
 	}
 	for _, c := range bad {
 		if _, _, err := c.task.Apply(c.p, today); err == nil {

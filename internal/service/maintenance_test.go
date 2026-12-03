@@ -59,7 +59,7 @@ func TestRepeatFlow(t *testing.T) {
 	weekly, daily := domain.RepeatWeekly, domain.RepeatDaily
 
 	report, _ := w.tasks.Create(ctx, domain.TaskInput{Title: "주간보고 작성", Due: "2026-12-04"})
-	meeting, _ := w.tasks.Create(ctx, domain.TaskInput{Kind: domain.KindEvent, Title: "아침 회의", Start: "2026-12-01"})
+	meeting, _ := w.tasks.Create(ctx, domain.TaskInput{Title: "아침 회의", Start: "2026-12-01"})
 	// 반복을 켠 것만으로는 다음 건이 생기지 않는다 (기한이 아직 안 지났다).
 	if next, err := w.tasks.Update(ctx, report.ID, domain.TaskPatch{Repeat: &weekly}); err != nil || next != "" {
 		t.Fatalf("반복 켜기 = %q, %v", next, err)
@@ -79,7 +79,7 @@ func TestRepeatFlow(t *testing.T) {
 		t.Fatalf("끝낸 뒤 다음 건 = %q, %v", next, err)
 	}
 
-	// 날이 바뀌면 지나간 일정의 다음 건이 생긴다. 같은 날 여러 번 살펴도 한 번만 만든다.
+	// 날이 바뀌면 기한이 지난 반복의 다음 건이 생긴다. 같은 날 여러 번 살펴도 한 번만 만든다.
 	w.clock = at(2, 8, 0)
 	w.keeper.Tick(ctx)
 	w.keeper.Tick(ctx)
@@ -105,7 +105,6 @@ func TestDueReminder(t *testing.T) {
 		{Title: "아주 지난 업무", Due: "2026-11-27"},
 		{Title: "다음 주 업무", Due: "2026-12-08"},
 		{Title: "날짜 없는 업무"},
-		{Kind: domain.KindEvent, Title: "오늘 회의", Start: "2026-12-04"},
 	} {
 		if _, err := w.tasks.Create(ctx, in); err != nil {
 			t.Fatal(err)
@@ -144,7 +143,7 @@ func TestDueReminder(t *testing.T) {
 
 func TestDueSummaryShortensLongTitles(t *testing.T) {
 	long := strings.Repeat("가", 200)
-	title, body := dueSummary([]domain.Task{{Kind: domain.KindTask, Title: long, Due: "2026-12-04", Status: domain.StatusTodo}}, "2026-12-04")
+	title, body := dueSummary([]domain.Task{{Title: long, Due: "2026-12-04", Status: domain.StatusTodo}}, "2026-12-04")
 	if title != "오늘 기한 1건" || len([]rune(body)) != reminderTitleRunes+1 || !strings.HasSuffix(body, "…") {
 		t.Fatalf("알림 = %q | %d글자", title, len([]rune(body)))
 	}

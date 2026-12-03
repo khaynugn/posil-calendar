@@ -1,12 +1,8 @@
-import { Kind } from "$lib/api";
 import { actions } from "$lib/state/actions";
 import { drag } from "$lib/state/drag.svelte";
 
-/** 지금 끌고 있는 것을 날짜 미정으로 보낼 수 있는지: 날짜가 있는 업무만 된다 (일정에는 날짜가 꼭 있어야 한다). */
-export const canDropToInbox = (): boolean => {
-  const task = drag.moving?.task;
-  return task !== undefined && task.kind === Kind.KindTask && task.start !== "";
-};
+/** 지금 끌고 있는 것을 날짜 미정으로 보낼 수 있는지: 날짜가 있는 업무만 된다. */
+export const canDropToInbox = (): boolean => (drag.moving?.task.start ?? "") !== "";
 
 /**
  * 끌어 온 업무를 놓으면 날짜 미정으로 보내는 자리로 만든다.

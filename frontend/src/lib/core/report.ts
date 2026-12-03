@@ -1,6 +1,6 @@
 // 업무 보고 글 만들기. 기간 안에 끝낸 일, 진행 중인 일(메모 포함), 멈춘 일, 다음 할 일을 글로 정리한다.
 import { addDays, md, mdw, weekStart, type ISODate, type WeekFirst } from "./dates";
-import { checkProgress, isDone, isEvent, STATUS, type TaskLike } from "./tasks";
+import { checkProgress, isDone, STATUS, type TaskLike } from "./tasks";
 
 export type ReportRange = "today" | "week" | "last" | "year" | "custom";
 export type ReportGroup = "status" | "chip";
@@ -65,11 +65,10 @@ export function buildReport(
   const overlaps = (t: ReportTask, a: ISODate, b: ISODate) => t.start !== "" && t.start <= b && t.due >= a;
   const notesOf = (t: ReportTask) => t.logs.filter((l) => !l.auto && inRange(l.date));
 
-  const work = tasks.filter((t) => !isEvent(t));
-  const done = work.filter((t) => isDone(t) && inRange(t.doneAt));
+  const done = tasks.filter((t) => isDone(t) && inRange(t.doneAt));
   // 진행 중: 기간에 걸쳐 있거나, 기간 안에 남긴 메모가 있는 것
-  const doing = work.filter((t) => t.status === STATUS.doing && (overlaps(t, from, to) || notesOf(t).length > 0));
-  const hold = work.filter((t) => t.status === STATUS.hold);
+  const doing = tasks.filter((t) => t.status === STATUS.doing && (overlaps(t, from, to) || notesOf(t).length > 0));
+  const hold = tasks.filter((t) => t.status === STATUS.hold);
 
   // 다음 할 일: 오늘 보고면 다음 근무일, 이번 주 보고면 다음 주, 지난 주 보고면 이번 주
   let nextDay = addDays(today, 1);
@@ -80,7 +79,7 @@ export function buildReport(
     last: [ws, addDays(ws, 6), "이번 주 할 일"],
   };
   const nextSpan = upcoming[o.range];
-  const next = nextSpan ? work.filter((t) => t.status === STATUS.todo && overlaps(t, nextSpan[0], nextSpan[1])) : [];
+  const next = nextSpan ? tasks.filter((t) => t.status === STATUS.todo && overlaps(t, nextSpan[0], nextSpan[1])) : [];
 
   const heading = (s: string) => (o.markdown ? "## " : "■ ") + s;
   const tag = (t: ReportTask) => (t.chipIds.length ? `[${t.chipIds.map(chipName).join("·")}] ` : "");

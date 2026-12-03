@@ -83,8 +83,7 @@
       <IconButton icon="chevronRight" title="다음 달" onclick={() => ui.shiftMonth(1)} />
     </div>
     <div class="add">
-      <!-- 날짜 없이 적은 일정은 보고 있던 날짜에 넣는다 -->
-      <QuickAdd bind:this={quickAdd} eventDay={ui.day ?? clock.today} onadded={(task) => ui.showDay(task.start)} />
+      <QuickAdd bind:this={quickAdd} onadded={(task) => ui.showDay(task.start)} />
     </div>
     <div class="side right">
       <TextButton onclick={() => ui.goToday()}>오늘</TextButton>

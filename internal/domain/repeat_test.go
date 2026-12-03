@@ -41,7 +41,7 @@ func TestHolidays(t *testing.T) {
 
 func TestNextOccurrence(t *testing.T) {
 	base := Task{
-		ID: 7, Kind: KindTask, Title: "주간보고 작성", Start: "2026-12-04", Due: "2026-12-04",
+		ID: 7, Title: "주간보고 작성", Start: "2026-12-04", Due: "2026-12-04",
 		Status: StatusTodo, Priority: PriorityHigh, Repeat: RepeatWeekly, HoldReason: "대기",
 		ChipIDs: []int64{5}, Checks: []Check{{ID: 1, Text: "초안", Done: true}}, Logs: []Log{{Text: "메모"}},
 	}
@@ -72,11 +72,11 @@ func TestNextOccurrence(t *testing.T) {
 		t.Fatalf("밀린 경우 = %s", next.Start)
 	}
 	// 여러 날짜리 업무를 일찍 끝내도 다음 건은 이 건의 마감 뒤에 시작한다 (겹치지 않는다).
-	sprint := Task{Kind: KindTask, Title: "사흘짜리", Start: "2026-12-07", Due: "2026-12-09", Status: StatusDone, Repeat: RepeatDaily}
+	sprint := Task{Title: "사흘짜리", Start: "2026-12-07", Due: "2026-12-09", Status: StatusDone, Repeat: RepeatDaily}
 	if next, ok := sprint.NextOccurrence("2026-12-07"); !ok || next.Start != "2026-12-10" || next.Due != "2026-12-12" {
 		t.Fatalf("매일 반복인 사흘짜리 = %s~%s, %v", next.Start, next.Due, ok)
 	}
-	long := Task{Kind: KindTask, Title: "열흘짜리", Start: "2026-12-01", Due: "2026-12-10", Status: StatusDone, Repeat: RepeatWeekly}
+	long := Task{Title: "열흘짜리", Start: "2026-12-01", Due: "2026-12-10", Status: StatusDone, Repeat: RepeatWeekly}
 	if next, _ := long.NextOccurrence("2026-12-02"); next.Start != "2026-12-15" || next.Due != "2026-12-24" {
 		t.Fatalf("매주 반복인 열흘짜리 = %s~%s", next.Start, next.Due)
 	}
@@ -100,7 +100,7 @@ func TestNextOccurrence(t *testing.T) {
 		t.Fatalf("사례 파일 읽기: %v", err)
 	}
 	for _, c := range cases {
-		task := Task{Kind: KindEvent, Title: "x", Start: c.Start, Due: c.Due, Repeat: c.Repeat}
+		task := Task{Title: "x", Start: c.Start, Due: c.Due, Repeat: c.Repeat}
 		next, ok := task.NextOccurrence(c.Today)
 		if !ok || next.Start != c.WantStart || next.Due != c.WantDue {
 			t.Errorf("%s: %s~%s (%v), 기대 %s~%s", c.Name, next.Start, next.Due, ok, c.WantStart, c.WantDue)
@@ -110,7 +110,7 @@ func TestNextOccurrence(t *testing.T) {
 
 func TestRepeatNeedsDate(t *testing.T) {
 	weekly := RepeatWeekly
-	undated := Task{Kind: KindTask, Title: "랙 위치 협의", Status: StatusTodo, Priority: PriorityNormal}
+	undated := Task{Title: "랙 위치 협의", Status: StatusTodo, Priority: PriorityNormal}
 	if _, _, err := undated.Apply(TaskPatch{Repeat: &weekly}, "2026-12-01"); err == nil {
 		t.Fatal("날짜 없는 업무에 반복을 켤 수 없다")
 	}

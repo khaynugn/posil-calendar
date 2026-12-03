@@ -21,11 +21,9 @@ const isOffDay = offDayChecker({});
 let seq = 0;
 const task = (title: string, start: string, due: string, over: Partial<TaskLike> = {}): TaskLike => ({
   id: ++seq,
-  kind: "task",
   title,
   start,
   due,
-  time: "",
   status: "todo",
   priority: 2,
   doneAt: "",
@@ -37,8 +35,6 @@ const titles = (list: TaskLike[]) => list.map((t) => t.title);
 
 describe("그날 정리", () => {
   const tasks = [
-    task("주간 회의", T, T, { kind: "event", time: "14:00" }),
-    task("팀 점심", T, T, { kind: "event", time: "12:00" }),
     task("가이드 보완", "2026-12-02", T, { priority: 1 }),
     task("설계서 갱신", "2026-12-03", "2026-12-09"),
     task("결과 회수", "2026-11-27", "2026-12-01", { status: "hold" }),
@@ -49,9 +45,8 @@ describe("그날 정리", () => {
     task("미리 끝낸 업무", "2026-12-10", "2026-12-10", { status: "done", doneAt: T }),
   ];
 
-  it("일정 · 기한 지남 · 할 일 · 완료로 나눈다", () => {
+  it("기한 지남 · 할 일 · 완료로 나눈다", () => {
     const day = summarizeDay(tasks, T, T, isOffDay);
-    expect(titles(day.events)).toEqual(["팀 점심", "주간 회의"]);
     expect(titles(day.overdue)).toEqual(["결과 회수"]);
     expect(titles(day.todo)).toEqual(["가이드 보완", "설계서 갱신"]);
     // 날짜 미정이던 업무도 그날 끝냈으면 완료에 나온다.
@@ -77,18 +72,16 @@ describe("걸러 보기 · 검색", () => {
   const tasks = [
     task("견적 비교", T, T, { chipIds: [4] }),
     task("VM 테스트", T, T, { chipIds: [3], status: "done", doneAt: T }),
-    task("연차", T, T, { kind: "event", status: "done" }),
     task("랙 위치 협의", "", "", { chipIds: [4] }),
   ];
 
   it("달력에는 날짜 있는 것만, 완료 숨기기는 끝낸 업무만 뺀다", () => {
-    expect(titles(calendarItems(tasks, false))).toEqual(["견적 비교", "VM 테스트", "연차"]);
-    // 일정에는 상태가 없으므로 완료 숨기기에 걸리지 않는다.
-    expect(titles(calendarItems(tasks, true))).toEqual(["견적 비교", "연차"]);
+    expect(titles(calendarItems(tasks, false))).toEqual(["견적 비교", "VM 테스트"]);
+    expect(titles(calendarItems(tasks, true))).toEqual(["견적 비교"]);
   });
   it("칩으로 거른다", () => {
     expect(titles(withChip(tasks, 4))).toEqual(["견적 비교", "랙 위치 협의"]);
-    expect(withChip(tasks, null)).toHaveLength(4);
+    expect(withChip(tasks, null)).toHaveLength(3);
   });
   it("제목으로 찾고 개수를 제한한다", () => {
     expect(titles(searchTasks(tasks, " vm "))).toEqual(["VM 테스트"]);
@@ -100,7 +93,6 @@ describe("걸러 보기 · 검색", () => {
 
 describe("한 줄 표시", () => {
   it("상황에 맞는 짧은 글을 고른다", () => {
-    expect(rowNote(task("회의", T, T, { kind: "event", time: "10:00" }), T)).toEqual({ text: "10:00", late: false });
     expect(rowNote(task("늦은 일", "2026-12-01", "2026-12-02"), T)).toEqual({ text: "2일 지남", late: true });
     expect(rowNote(task("끝낸 일", "2026-12-01", "2026-12-02", { status: "done" }), T)).toEqual({ text: "", late: false });
     expect(rowNote(task("긴 일", T, "2026-12-09"), T)).toEqual({ text: "~12/9", late: false });

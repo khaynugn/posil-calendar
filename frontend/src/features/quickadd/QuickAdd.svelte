@@ -1,12 +1,12 @@
 <!--
   할 일 추가 입력 칸. 달력 머리 줄과 빠른 입력 창이 함께 쓴다.
   한 줄에 적은 글을 풀어(기간 · 우선순위 · 칩) 아래에 미리 보여 주고, Enter 로 저장한다.
-  오른쪽 버튼으로 날짜 · 마감일 · 우선순위 · 업무/일정을 바로 고를 수도 있다. 글에 적은 값이 버튼으로 고른 값보다 먼저다.
+  오른쪽 버튼으로 날짜 · 마감일 · 우선순위를 바로 고를 수도 있다. 글에 적은 값이 버튼으로 고른 값보다 먼저다.
   하루짜리가 기본이라 처음엔 「날짜」 버튼만 있고, 날짜를 고른 뒤에야 「+ 마감」이 나타난다.
   마감일을 직접 고르기 전에는 마감일이 시작일을 따라간다.
 -->
 <script lang="ts">
-  import { Kind, Priority, type Task } from "$lib/api";
+  import { Priority, type Task } from "$lib/api";
   import { diffDays, md, mdw, weekdayName, type ISODate } from "$lib/core/dates";
   import { parseQuick } from "$lib/core/parseQuick";
   import { editedRange, type DateRange } from "$lib/core/tasks";
@@ -25,18 +25,12 @@
   interface Props {
     /** inline: 달력 머리 줄에 놓이는 모양, window: 빠른 입력 창 안의 큰 모양 */
     variant?: "inline" | "window";
-    /** 날짜 없이 적은 일정이 들어갈 날짜 (일정에는 날짜가 꼭 있어야 한다). 주지 않으면 오늘 */
-    eventDay?: ISODate;
     /** 저장을 마친 뒤 불린다 */
     onadded?: (task: Task) => void;
   }
-  let { variant = "inline", eventDay, onadded }: Props = $props();
+  let { variant = "inline", onadded }: Props = $props();
 
   const PARSED_PRIORITY = { 1: Priority.PriorityHigh, 2: Priority.PriorityNormal, 3: Priority.PriorityLow } as const;
-  const KIND_OPTIONS = [
-    { value: Kind.KindTask, label: "업무", hue: 250 },
-    { value: Kind.KindEvent, label: "일정", hue: 340 },
-  ] as const;
 
   const DATE_FIELDS = [
     { field: "start", label: "날짜", title: "날짜 고르기" },
@@ -45,7 +39,7 @@
   type DateField = (typeof DATE_FIELDS)[number]["field"];
   const NO_DATES: DateRange = { start: "", due: "" };
 
-  type Popover = DateField | "priority" | "kind";
+  type Popover = DateField | "priority";
 
   let text = $state("");
   let saving = $state(false);
@@ -54,21 +48,18 @@
   // 마감일을 직접 골랐는지. 고르기 전에는 시작일을 바꿀 때마다 마감일이 같은 날로 따라온다.
   let dueChosen = $state(false);
   let pickedPriority = $state(Priority.PriorityNormal);
-  let kind = $state<Kind>(Kind.KindTask);
   let popover = $state<Popover | null>(null);
   let root: HTMLDivElement | undefined = $state();
   let input: HTMLInputElement | undefined = $state();
 
   const parsed = $derived(parseQuick(text, clock.today, prefs.weekFirst));
-  const isEvent = $derived(kind === Kind.KindEvent);
-  // 저장될 값: 글에 적은 것 → 버튼으로 고른 것 → (일정만) 보고 있던 날짜 순으로 고른다.
-  const start = $derived(parsed.start || picked.start || (isEvent ? (eventDay ?? clock.today) : ""));
+  // 저장될 값: 글에 적은 것 → 버튼으로 고른 것 순으로 고른다.
+  const start = $derived(parsed.start || picked.start);
   const due = $derived(parsed.start ? parsed.due : picked.due || start);
   const priority = $derived(parsed.prio === 2 ? pickedPriority : PARSED_PRIORITY[parsed.prio]);
 
   const dayCount = $derived(start ? diffDays(start, due) + 1 : 0);
   const isEmpty = $derived(!parsed.title && !parsed.start && !picked.start && parsed.chips.length === 0);
-  const kindOption = $derived(KIND_OPTIONS.find((o) => o.value === kind) ?? KIND_OPTIONS[0]);
 
   export function focus() {
     input?.focus();
@@ -109,7 +100,7 @@
   async function submit() {
     if (!parsed.title || saving) return;
     saving = true;
-    const task = await actions.add({ kind, title: parsed.title, start, due, priority, chipNames: parsed.chips });
+    const task = await actions.add({ title: parsed.title, start, due, priority, chipNames: parsed.chips });
     saving = false;
     if (!task) return;
     toast.show(task.start ? `${mdw(task.start)}에 추가` : "날짜 미정에 추가");
@@ -206,24 +197,6 @@
           </SpreadMenu>
         {/if}
       </span>
-
-      <span class="anchor" data-popover-anchor>
-        <button type="button" class="option set kind" title="업무 · 일정 고르기" onclick={() => toggle("kind")}>
-          <ChipPill hue={kindOption.hue}>{kindOption.label}</ChipPill>
-        </button>
-        {#if popover === "kind"}
-          <SpreadMenu
-            items={KIND_OPTIONS}
-            isSelected={(o) => o.value === kind}
-            onpick={(o) => {
-              kind = o.value;
-              closePopover();
-            }}
-          >
-            {#snippet children(o)}<ChipPill hue={o.hue}>{o.label}</ChipPill>{/snippet}
-          </SpreadMenu>
-        {/if}
-      </span>
     </div>
   </div>
 
@@ -285,7 +258,7 @@
     color: var(--tx-3);
   }
 
-  /* 오른쪽 버튼: 기한 · 우선순위 · 업무/일정. 값을 고르면 버튼 자리에 칩으로 보인다 */
+  /* 오른쪽 버튼: 기한 · 우선순위. 값을 고르면 버튼 자리에 칩으로 보인다 */
   .options {
     flex: none;
     display: flex;
@@ -316,10 +289,6 @@
   .tilde {
     font-size: 13px;
     color: var(--tx-3);
-  }
-  .kind :global(.chip) {
-    height: 30px;
-    padding: 0 13px;
   }
   /* 칸이 좁으면 글자를 빼고 아이콘만 둔다 (설명은 버튼에 마우스를 올리면 뜬다) */
   @container quickadd (max-width: 440px) {

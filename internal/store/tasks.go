@@ -13,10 +13,11 @@ import (
 // ErrNotFound 는 찾는 대상이 없을 때 돌려준다.
 var ErrNotFound = errors.New("대상을 찾을 수 없습니다")
 
-const taskColumns = `id, kind, title, COALESCE(start_date, ''), COALESCE(due_date, ''), time,
+// kind · time 열은 업무 · 일정을 합친 뒤로 쓰지 않는다 (domain.Task 참고). 넣을 때는 기본값이 들어간다.
+const taskColumns = `id, title, COALESCE(start_date, ''), COALESCE(due_date, ''),
 	status, priority, hold_reason, repeat, COALESCE(done_at, '')`
 
-// ListTasks 는 모든 업무 · 일정을 칩 · 체크리스트 · 메모와 함께 돌려준다.
+// ListTasks 는 모든 업무를 칩 · 체크리스트 · 메모와 함께 돌려준다.
 func (s *Store) ListTasks(ctx context.Context) ([]domain.Task, error) {
 	return s.queryTasks(ctx, 0)
 }
@@ -38,9 +39,9 @@ func (s *Store) CreateTask(ctx context.Context, in domain.TaskInput, now time.Ti
 	var id int64
 	err := s.withTx(ctx, func(tx *sql.Tx) error {
 		res, err := tx.ExecContext(ctx,
-			`INSERT INTO tasks (kind, title, start_date, due_date, time, priority, created_at, updated_at)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-			in.Kind, in.Title, nullable(in.Start), nullable(in.Due), in.Time, in.Priority, stamp(now), stamp(now))
+			`INSERT INTO tasks (title, start_date, due_date, priority, created_at, updated_at)
+			 VALUES (?, ?, ?, ?, ?, ?)`,
+			in.Title, nullable(in.Start), nullable(in.Due), in.Priority, stamp(now), stamp(now))
 		if err != nil {
 			return err
 		}
@@ -66,10 +67,10 @@ func (s *Store) CreateTask(ctx context.Context, in domain.TaskInput, now time.Ti
 func (s *Store) UpdateTask(ctx context.Context, t domain.Task, statusLog string, now time.Time) error {
 	err := s.withTx(ctx, func(tx *sql.Tx) error {
 		res, err := tx.ExecContext(ctx,
-			`UPDATE tasks SET title = ?, start_date = ?, due_date = ?, time = ?, status = ?, priority = ?,
+			`UPDATE tasks SET title = ?, start_date = ?, due_date = ?, status = ?, priority = ?,
 			        hold_reason = ?, repeat = ?, done_at = ?, updated_at = ?
 			  WHERE id = ?`,
-			t.Title, nullable(t.Start), nullable(t.Due), t.Time, t.Status, t.Priority,
+			t.Title, nullable(t.Start), nullable(t.Due), t.Status, t.Priority,
 			t.HoldReason, t.Repeat, nullable(t.DoneAt), stamp(now), t.ID)
 		if err != nil {
 			return err
@@ -113,9 +114,9 @@ func (s *Store) SpawnNext(ctx context.Context, prevID int64, next domain.Task, n
 			return err
 		}
 		res, err = tx.ExecContext(ctx,
-			`INSERT INTO tasks (kind, title, start_date, due_date, time, status, priority, repeat, created_at, updated_at)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			next.Kind, next.Title, nullable(next.Start), nullable(next.Due), next.Time, next.Status, next.Priority, next.Repeat,
+			`INSERT INTO tasks (title, start_date, due_date, status, priority, repeat, created_at, updated_at)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+			next.Title, nullable(next.Start), nullable(next.Due), next.Status, next.Priority, next.Repeat,
 			stamp(now), stamp(now))
 		if err != nil {
 			return err
@@ -145,7 +146,7 @@ func (s *Store) SpawnNext(ctx context.Context, prevID int64, next domain.Task, n
 	return created, nil
 }
 
-// DuplicateTask 는 업무 · 일정의 사본을 만들어 돌려준다. 없으면 ErrNotFound.
+// DuplicateTask 는 업무의 사본을 만들어 돌려준다. 없으면 ErrNotFound.
 // 제목 · 기간 · 시각 · 우선순위 · 칩 · 체크리스트(끝냄 표시까지) · 사용자가 적은 메모를 옮긴다.
 // 상태는 대기로 돌아가고 반복은 꺼진다 (반복 표시가 두 건에 있으면 다음 건이 두 번 생긴다).
 // 상태가 바뀐 자동 기록은 원본의 이력이라 옮기지 않는다.
@@ -153,8 +154,8 @@ func (s *Store) DuplicateTask(ctx context.Context, id int64, now time.Time) (dom
 	var copyID int64
 	err := s.withTx(ctx, func(tx *sql.Tx) error {
 		res, err := tx.ExecContext(ctx,
-			`INSERT INTO tasks (kind, title, start_date, due_date, time, priority, created_at, updated_at)
-			 SELECT kind, title, start_date, due_date, time, priority, ?, ? FROM tasks WHERE id = ?`,
+			`INSERT INTO tasks (title, start_date, due_date, priority, created_at, updated_at)
+			 SELECT title, start_date, due_date, priority, ?, ? FROM tasks WHERE id = ?`,
 			stamp(now), stamp(now), id)
 		if err != nil {
 			return err
@@ -233,7 +234,7 @@ func (s *Store) queryTasks(ctx context.Context, only int64) ([]domain.Task, erro
 	tasks := []domain.Task{}
 	for rows.Next() {
 		t := domain.Task{ChipIDs: []int64{}, Checks: []domain.Check{}, Logs: []domain.Log{}}
-		if err := rows.Scan(&t.ID, &t.Kind, &t.Title, &t.Start, &t.Due, &t.Time,
+		if err := rows.Scan(&t.ID, &t.Title, &t.Start, &t.Due,
 			&t.Status, &t.Priority, &t.HoldReason, &t.Repeat, &t.DoneAt); err != nil {
 			return nil, fmt.Errorf("업무 읽기: %w", err)
 		}

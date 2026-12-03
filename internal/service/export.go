@@ -25,7 +25,7 @@ func NewExportService(st *store.Store, system System) *ExportService {
 	return &ExportService{store: st, system: system, now: time.Now}
 }
 
-// ExportTasks 는 모든 업무 · 일정을 파일로 내보낸다. format 은 "csv" 또는 "json" 이다.
+// ExportTasks 는 모든 업무를 파일로 내보낸다. format 은 "csv" 또는 "json" 이다.
 // 저장할 곳은 사용자가 고르고, 취소하면 false 를 돌려준다.
 func (e *ExportService) ExportTasks(ctx context.Context, format string) (bool, error) {
 	tasks, err := e.store.ListTasks(ctx)
@@ -77,7 +77,6 @@ func (e *ExportService) save(title, name string, filter FileFilter, body []byte)
 	return true, nil
 }
 
-var kindLabel = map[domain.Kind]string{domain.KindTask: "업무", domain.KindEvent: "일정"}
 var priorityLabel = map[domain.Priority]string{domain.PriorityHigh: "높음", domain.PriorityNormal: "보통", domain.PriorityLow: "낮음"}
 var repeatLabel = map[domain.Repeat]string{domain.RepeatDaily: "매일", domain.RepeatWeekly: "매주", domain.RepeatMonthly: "매월", domain.RepeatYearly: "매년"}
 
@@ -91,12 +90,8 @@ func tasksCSV(tasks []domain.Task, chips []domain.Chip) ([]byte, error) {
 	buf.WriteString("\xEF\xBB\xBF")
 	w := csv.NewWriter(&buf)
 	w.UseCRLF = true
-	rows := [][]string{{"종류", "제목", "시작일", "마감일", "시각", "상태", "우선순위", "칩", "멈춘 사유", "반복", "완료일", "체크리스트", "메모"}}
+	rows := [][]string{{"제목", "시작일", "마감일", "상태", "우선순위", "칩", "멈춘 사유", "반복", "완료일", "체크리스트", "메모"}}
 	for _, t := range tasks {
-		status, priority := "", ""
-		if t.Kind == domain.KindTask { // 일정에는 상태 · 우선순위가 없다
-			status, priority = t.Status.Label(), priorityLabel[t.Priority]
-		}
 		names := make([]string, 0, len(t.ChipIDs))
 		for _, id := range t.ChipIDs {
 			names = append(names, chipName[id])
@@ -118,7 +113,7 @@ func tasksCSV(tasks []domain.Task, chips []domain.Chip) ([]byte, error) {
 			}
 		}
 		rows = append(rows, []string{
-			kindLabel[t.Kind], t.Title, t.Start, t.Due, t.Time, status, priority,
+			t.Title, t.Start, t.Due, t.Status.Label(), priorityLabel[t.Priority],
 			strings.Join(names, ", "), t.HoldReason, repeatLabel[t.Repeat], t.DoneAt, checks, strings.Join(notes, "\n"),
 		})
 	}

@@ -1,11 +1,10 @@
 <!--
-  업무 · 일정 한 건의 상세. 칸을 고치면 바로 저장된다 (글 칸은 Enter 를 누르거나 칸을 벗어날 때).
-  일정에는 상태 · 우선순위 · 체크리스트 · 메모가 없고 대신 시각이 있다.
+  업무 한 건의 상세. 칸을 고치면 바로 저장된다 (글 칸은 Enter 를 누르거나 칸을 벗어날 때).
   날짜는 하루짜리가 기본이라 날짜 하나만 보이고, 「+ 마감일」을 눌러야 기간이 된다. 날짜를 누르면 이 칸 안에 작은 달력이 펼쳐진다.
 -->
 <script lang="ts">
   import { onMount } from "svelte";
-  import { Kind, Repeat, Status, type Task, type TaskPatch } from "$lib/api";
+  import { Repeat, Status, type Task, type TaskPatch } from "$lib/api";
   import { diffDays, md, toDate, weekdayName, type ISODate } from "$lib/core/dates";
   import { checkProgress, editedRange, STATUS_LABEL } from "$lib/core/tasks";
   import { actions } from "$lib/state/actions";
@@ -46,7 +45,6 @@
   /** 달력을 펼친 날짜 칸 */
   let picking = $state<"start" | "due" | null>(null);
 
-  const isEvent = $derived(task.kind === Kind.KindEvent);
   const multiDay = $derived(task.start !== "" && task.start !== task.due);
   const progress = $derived(checkProgress(task));
   // 메모는 최근 것이 위로 온다. 상태 변경처럼 프로그램이 남긴 기록은 여기에 보여 주지 않는다.
@@ -128,33 +126,31 @@
     onchange={(e) => save(e.currentTarget, { title: e.currentTarget.value }, task.title)}
   />
 
-  {#if !isEvent}
+  <div class="prop">
+    <Icon name="checkCircle" />
+    <Segmented options={STATUS_OPTIONS} value={task.status} onchange={(status) => actions.update(task.id, { status })}>
+      {#snippet option(o, selected)}
+        <StatusIcon status={o.value} />{#if selected}{o.label}{/if}
+      {/snippet}
+    </Segmented>
+  </div>
+  {#if task.status === Status.StatusHold}
     <div class="prop">
-      <Icon name="checkCircle" />
-      <Segmented options={STATUS_OPTIONS} value={task.status} onchange={(status) => actions.update(task.id, { status })}>
-        {#snippet option(o, selected)}
-          <StatusIcon status={o.value} />{#if selected}{o.label}{/if}
-        {/snippet}
-      </Segmented>
-    </div>
-    {#if task.status === Status.StatusHold}
-      <div class="prop">
-        <span></span>
-        <input
-          class="field wide"
-          value={task.holdReason}
-          placeholder="멈춘 사유"
-          autocomplete="off"
-          onkeydown={blurOnEnter}
-          onchange={(e) => save(e.currentTarget, { holdReason: e.currentTarget.value }, task.holdReason)}
-        />
-      </div>
-    {/if}
-    <div class="prop">
-      <Icon name="flag" />
-      <Segmented options={PRIORITY_OPTIONS} value={task.priority} onchange={(priority) => actions.update(task.id, { priority })} />
+      <span></span>
+      <input
+        class="field wide"
+        value={task.holdReason}
+        placeholder="멈춘 사유"
+        autocomplete="off"
+        onkeydown={blurOnEnter}
+        onchange={(e) => save(e.currentTarget, { holdReason: e.currentTarget.value }, task.holdReason)}
+      />
     </div>
   {/if}
+  <div class="prop">
+    <Icon name="flag" />
+    <Segmented options={PRIORITY_OPTIONS} value={task.priority} onchange={(priority) => actions.update(task.id, { priority })} />
+  </div>
 
   <div class="prop">
     <Icon name="calendar" />
@@ -190,28 +186,13 @@
       label={picking === "start" ? "시작일 고르기" : "마감일 고르기"}
       value={picking === "start" ? task.start : multiDay ? task.due : ""}
       range={task.start ? { start: task.start, due: task.due } : undefined}
-      clearable={picking === "start" && !isEvent}
+      clearable={picking === "start"}
       today={clock.today}
       weekFirst={prefs.weekFirst}
       holidayName={(date) => data.holidayName(date)}
       onpick={(date) => pickDate(picking ?? "start", date)}
     />
     {/key}
-  {/if}
-
-  {#if isEvent}
-    <div class="prop">
-      <Icon name="clock" />
-      <div>
-        <input
-          class="field"
-          type="time"
-          aria-label="시각"
-          value={task.time}
-          onchange={(e) => save(e.currentTarget, { time: e.currentTarget.value }, task.time)}
-        />
-      </div>
-    </div>
   {/if}
 
   <div class="prop">
@@ -232,40 +213,38 @@
     </div>
   </div>
 
-  {#if !isEvent}
-    <div class="section">
-      체크리스트 {progress.done}/{progress.total}
-      <span class="progress"><i style:width="{progress.percent}%"></i></span>
-    </div>
-    <ul class="lines">
-      {#each task.checks as check (check.id)}
-        <li>
-          <label>
-            <input type="checkbox" checked={check.done} onchange={(e) => toggleCheck(e.currentTarget, check)} />
-            <span class:checked={check.done}>{check.text}</span>
-          </label>
-          <button type="button" class="remove" title="단계 지우기" aria-label="단계 지우기" onclick={() => actions.removeCheck(check.id)}>
-            <Icon name="x" size={13} />
-          </button>
-        </li>
-      {/each}
-    </ul>
-    <AddLine placeholder="단계 추가" onadd={(text) => actions.addCheck(task.id, text)} />
+  <div class="section">
+    체크리스트 {progress.done}/{progress.total}
+    <span class="progress"><i style:width="{progress.percent}%"></i></span>
+  </div>
+  <ul class="lines">
+    {#each task.checks as check (check.id)}
+      <li>
+        <label>
+          <input type="checkbox" checked={check.done} onchange={(e) => toggleCheck(e.currentTarget, check)} />
+          <span class:checked={check.done}>{check.text}</span>
+        </label>
+        <button type="button" class="remove" title="단계 지우기" aria-label="단계 지우기" onclick={() => actions.removeCheck(check.id)}>
+          <Icon name="x" size={13} />
+        </button>
+      </li>
+    {/each}
+  </ul>
+  <AddLine placeholder="단계 추가" onadd={(text) => actions.addCheck(task.id, text)} />
 
-    <div class="section">메모</div>
-    <AddLine placeholder="오늘 한 일" onadd={(text) => actions.addLog(task.id, text)} />
-    <ul class="lines">
-      {#each notes as note (note.id)}
-        <li class="note">
-          <time>{md(note.date)}</time>
-          <span>{note.text}</span>
-          <button type="button" class="remove" title="메모 지우기" aria-label="메모 지우기" onclick={() => actions.removeLog(note.id)}>
-            <Icon name="x" size={13} />
-          </button>
-        </li>
-      {/each}
-    </ul>
-  {/if}
+  <div class="section">메모</div>
+  <AddLine placeholder="오늘 한 일" onadd={(text) => actions.addLog(task.id, text)} />
+  <ul class="lines">
+    {#each notes as note (note.id)}
+      <li class="note">
+        <time>{md(note.date)}</time>
+        <span>{note.text}</span>
+        <button type="button" class="remove" title="메모 지우기" aria-label="메모 지우기" onclick={() => actions.removeLog(note.id)}>
+          <Icon name="x" size={13} />
+        </button>
+      </li>
+    {/each}
+  </ul>
 </div>
 
 <style>

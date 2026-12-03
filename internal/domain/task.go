@@ -8,14 +8,6 @@ import (
 	"time"
 )
 
-// Kind 는 달력에 올라가는 항목의 종류다.
-type Kind string
-
-const (
-	KindTask  Kind = "task"  // 상태가 있는 업무
-	KindEvent Kind = "event" // 회의 · 휴가처럼 상태가 없는 일정
-)
-
 // Status 는 업무의 진행 상태다.
 type Status string
 
@@ -64,15 +56,14 @@ type Log struct {
 	Auto bool   `json:"auto"`
 }
 
-// Task 는 업무 또는 일정 한 건이다.
+// Task 는 업무 한 건이다. 예전에는 업무 · 일정(상태 없음, 시각 있음)으로 나눴으나 2026-12-03 에 하나로 합쳤다.
+// DB 의 kind · time 열은 남아 있지만 읽지도 쓰지도 않는다 (넣을 때는 기본값 task 와 빈 글자가 들어간다).
 // Start · Due 는 둘 다 빈 글자("날짜 미정")이거나 둘 다 날짜이며 Start <= Due 다.
 type Task struct {
 	ID         int64    `json:"id"`
-	Kind       Kind     `json:"kind"`
 	Title      string   `json:"title"`
 	Start      string   `json:"start"`
 	Due        string   `json:"due"`
-	Time       string   `json:"time"` // 일정 시각 "HH:MM", 없으면 빈 글자
 	Status     Status   `json:"status"`
 	Priority   Priority `json:"priority"`
 	HoldReason string   `json:"holdReason"`
@@ -85,11 +76,9 @@ type Task struct {
 
 // TaskInput 은 새 업무를 만들 때 화면이 보내는 값이다.
 type TaskInput struct {
-	Kind     Kind     `json:"kind"`
 	Title    string   `json:"title"`
 	Start    string   `json:"start"`
 	Due      string   `json:"due"`
-	Time     string   `json:"time"`
 	Priority Priority `json:"priority"`
 	ChipIDs  []int64  `json:"chipIds"`
 }
@@ -97,9 +86,6 @@ type TaskInput struct {
 // Normalized 는 앞뒤 공백을 지우고 비어 있는 값에 기본값을 채운 사본을 돌려준다.
 func (in TaskInput) Normalized() TaskInput {
 	in.Title = strings.TrimSpace(in.Title)
-	if in.Kind == "" {
-		in.Kind = KindTask
-	}
 	if in.Priority == 0 {
 		in.Priority = PriorityNormal
 	}
@@ -117,22 +103,11 @@ func (in TaskInput) Validate() error {
 	if in.Title == "" {
 		return errors.New("제목이 비어 있습니다")
 	}
-	if !in.Kind.Valid() {
-		return fmt.Errorf("알 수 없는 종류: %q", in.Kind)
-	}
 	if !in.Priority.Valid() {
 		return fmt.Errorf("알 수 없는 우선순위: %d", in.Priority)
 	}
-	if err := ValidateRange(in.Start, in.Due); err != nil {
-		return err
-	}
-	if in.Kind == KindEvent && in.Start == "" {
-		return errors.New("일정에는 날짜가 필요합니다")
-	}
-	return validateTime(in.Time)
+	return ValidateRange(in.Start, in.Due)
 }
-
-func (k Kind) Valid() bool { return k == KindTask || k == KindEvent }
 
 func (s Status) Valid() bool {
 	return s == StatusTodo || s == StatusDoing || s == StatusHold || s == StatusDone
@@ -185,7 +160,6 @@ type TaskPatch struct {
 	Title      *string   `json:"title"`
 	Start      *string   `json:"start"`
 	Due        *string   `json:"due"`
-	Time       *string   `json:"time"`
 	Status     *Status   `json:"status"`
 	Priority   *Priority `json:"priority"`
 	HoldReason *string   `json:"holdReason"`
@@ -211,9 +185,6 @@ func (t Task) Apply(p TaskPatch, today string) (next Task, statusLog string, err
 	if err := ValidateRange(t.Start, t.Due); err != nil {
 		return Task{}, "", err
 	}
-	if t.Kind == KindEvent && t.Start == "" {
-		return Task{}, "", errors.New("일정에는 날짜가 필요합니다")
-	}
 	if p.Repeat != nil {
 		if !p.Repeat.Valid() {
 			return Task{}, "", fmt.Errorf("알 수 없는 반복: %q", *p.Repeat)
@@ -223,12 +194,6 @@ func (t Task) Apply(p TaskPatch, today string) (next Task, statusLog string, err
 	// 다음 건의 날짜는 이 건의 날짜에서 계산하므로, 반복하는 건에는 날짜가 있어야 한다.
 	if t.Repeat != RepeatNone && t.Start == "" {
 		return Task{}, "", errors.New("반복하는 업무에는 날짜가 필요합니다")
-	}
-	if p.Time != nil {
-		if err := validateTime(*p.Time); err != nil {
-			return Task{}, "", err
-		}
-		t.Time = *p.Time
 	}
 	if p.Priority != nil {
 		if !p.Priority.Valid() {
@@ -243,9 +208,6 @@ func (t Task) Apply(p TaskPatch, today string) (next Task, statusLog string, err
 		t.ChipIDs = uniqueIDs(p.ChipIDs)
 	}
 	if p.Status != nil && *p.Status != t.Status {
-		if t.Kind == KindEvent {
-			return Task{}, "", errors.New("일정에는 상태가 없습니다")
-		}
 		if !p.Status.Valid() {
 			return Task{}, "", fmt.Errorf("알 수 없는 상태: %q", *p.Status)
 		}
@@ -257,16 +219,6 @@ func (t Task) Apply(p TaskPatch, today string) (next Task, statusLog string, err
 		}
 	}
 	return t, statusLog, nil
-}
-
-func validateTime(s string) error {
-	if s == "" {
-		return nil
-	}
-	if _, err := time.Parse("15:04", s); err != nil {
-		return fmt.Errorf("시각 형식이 잘못되었습니다: %q", s)
-	}
-	return nil
 }
 
 // uniqueIDs 는 순서를 지키면서 겹치는 번호를 뺀다.

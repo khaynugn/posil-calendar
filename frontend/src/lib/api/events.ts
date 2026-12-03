@@ -2,7 +2,7 @@ import { Events } from "@wailsio/runtime";
 
 // Go 쪽 internal/service/events.go, internal/shell/shell.go 와 같은 값이어야 한다.
 export const EVENTS = {
-  /** 업무 · 일정이 바뀜 */
+  /** 업무가 바뀜 */
   tasksChanged: "tasks:changed",
   /** 칩이 바뀜 */
   chipsChanged: "chips:changed",
