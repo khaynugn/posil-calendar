@@ -18,6 +18,26 @@
 
   let calendar: ReturnType<typeof CalendarView> | undefined = $state();
 
+  /*
+    오른쪽 칸을 접고 펴는 애니메이션. 칸 자리(격자의 둘째 칸) 너비만 0 과 칸 너비 사이로 바꾸고,
+    칸 자체는 늘 제 너비로 그려서 글이 다시 줄 맞춰지지 않고 오른쪽으로 밀려 나가고 들어온다 (본 카드가 넘친 부분을 가린다).
+    너비를 끌어 바꾸는 동안에는 바로 따라가야 하므로, 접고 펴는 동안에만 transition 을 건다.
+  */
+  let cardWidth = $state(0);
+  let sliding = $state(false);
+  let lastOpen = ui.panelOpen;
+  $effect.pre(() => {
+    if (ui.panelOpen !== lastOpen) sliding = true;
+    lastOpen = ui.panelOpen;
+  });
+  // 달력에 770px 는 남긴다 (아래 .card.split 설명)
+  const panelPx = $derived(Math.max(0, Math.min(ui.panelWidth, cardWidth - 770)));
+  const showPanel = $derived(ui.screen === "calendar" && (ui.panelOpen || sliding));
+
+  function endSlide(e: TransitionEvent) {
+    if (e.target === e.currentTarget && e.propertyName === "grid-template-columns") sliding = false;
+  }
+
   onMount(() => {
     data.start();
     prefs.start();
@@ -60,10 +80,19 @@
   <TitleBar onquick={quickAdd} />
   <div class="body">
     <Sidebar />
-    <main class="card" class:split={ui.screen === "calendar" && ui.panelOpen} style:--panel-w="{ui.panelWidth}px">
+    <main
+      class="card"
+      class:split={ui.screen === "calendar"}
+      class:sliding
+      bind:clientWidth={cardWidth}
+      style:--panel-px="{panelPx}px"
+      style:--panel-col="{ui.panelOpen ? panelPx : 0}px"
+      ontransitionend={endSlide}
+      ontransitioncancel={endSlide}
+    >
       {#if ui.screen === "calendar"}
         <CalendarView bind:this={calendar} />
-        {#if ui.panelOpen}<Inspector />{/if}
+        {#if showPanel}<Inspector />{/if}
       {:else if ui.screen === "report"}
         <ReportView />
       {:else}
@@ -108,8 +137,13 @@
     770px 는 가장 긴 공휴일 이름 "24 부처님오신날" 이 잘리지 않는 너비(768px)에 2px 여유를 둔 값이다
     (WeekRow 의 칸 여백과 맞물린 값. 공휴일 표에 더 긴 이름이 생기면 다시 잰다).
     창의 최소 너비(internal/shell 의 mainMinWidth)도 이 값으로 계산했다.
+    칸 너비(--panel-px)는 위 스크립트의 panelPx 가 계산하고, 접을 때 칸 자리(--panel-col)만 0 이 된다.
+    접혀 있어도 칸 자리를 두 칸으로 둔다: 칸 수가 같아야 너비가 애니메이션된다.
   */
   .card.split {
-    grid-template-columns: minmax(0, 1fr) min(var(--panel-w), 100% - 770px);
+    grid-template-columns: minmax(0, 1fr) var(--panel-col);
+  }
+  .card.sliding {
+    transition: grid-template-columns 0.24s cubic-bezier(0.2, 0, 0, 1);
   }
 </style>

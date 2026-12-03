@@ -316,7 +316,6 @@
 
   <div class="section">
     <Icon name="checklist" size={15} />체크리스트 {progress.done}/{progress.total}
-    <span class="progress"><i style:width="{progress.percent}%"></i></span>
   </div>
   <ul class="lines">
     {#each task.checks as check (check.id)}
@@ -534,27 +533,17 @@
     color: var(--tx-3);
   }
 
+  /* 체크리스트 · 메모의 머리. 위 속성 목록과는 흐린 구분선으로 나눈다 */
   .section {
     display: flex;
     align-items: center;
     gap: 8px;
-    margin: 26px 0 6px;
+    margin: 18px 0 6px;
+    padding-top: 18px;
+    border-top: 1px solid var(--line-soft);
     font-size: 12.5px;
     font-weight: 600;
     color: var(--tx-3);
-  }
-  .progress {
-    flex: 1;
-    height: 4px;
-    border-radius: 2px;
-    background: var(--fill-strong);
-    overflow: hidden;
-  }
-  .progress i {
-    display: block;
-    height: 100%;
-    border-radius: 2px;
-    background: var(--green);
   }
 
   /* 체크리스트 · 메모의 한 줄. 지우기 버튼은 마우스를 올리거나 키보드로 옮겨 갔을 때만 보인다 */

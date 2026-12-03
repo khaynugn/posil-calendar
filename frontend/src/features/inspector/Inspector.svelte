@@ -60,10 +60,12 @@
 </aside>
 
 <style>
+  /* 너비는 본 창이 정한다(--panel-px). 접고 펴는 동안 칸 자리보다 넓어도 그대로 두고 넘친 부분은 본 카드가 가린다 */
   .inspector {
     position: relative;
     display: flex;
     flex-direction: column;
+    width: var(--panel-px);
     min-width: 0;
     min-height: 0;
     border-left: 1px solid var(--line);

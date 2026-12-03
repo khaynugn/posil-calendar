@@ -93,10 +93,11 @@
     visibility: hidden;
   }
   /* 창은 투명해서 카드의 둥근 모서리 바깥은 뒤 화면이 그대로 보인다. 흰색을 조금 비워 뒤 화면이 옅게 비치게 한다 */
+  /* 모서리는 한 줄 높이(입력 칸 46 + 위아래 여백 6 · 6 = 58)의 절반이라 한 줄일 때 양 끝이 반원이다. 앱 안의 입력 칸(QuickAdd .inline)도 같은 모양 */
   .card {
     position: relative;
     padding: 6px 12px;
-    border-radius: 24px;
+    border-radius: 29px;
     background: rgb(255 255 255 / 0.85);
   }
   /* 그라데이션 테두리: 안쪽을 비워 테두리만 남긴다 */

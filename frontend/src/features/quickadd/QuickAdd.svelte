@@ -346,10 +346,11 @@
   }
 
   /* 달력 머리 줄: 평소엔 옅은 칸, 커서가 들어오면 그라데이션 테두리. 미리 보기는 아래에 말풍선으로 뜬다 */
+  /* 모서리는 높이의 절반: 빠른 입력 창(QuickWindow .card)처럼 양 끝이 반원이다 */
   .inline .box {
     height: 48px;
     padding: 0 7px 0 8px;
-    border-radius: 15px;
+    border-radius: 24px;
     background: var(--fill);
   }
   .inline .box:focus-within {
