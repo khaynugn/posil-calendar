@@ -135,10 +135,14 @@
 
 <svelte:window onkeydowncapture={onWindowKeydown} onclick={onWindowClick} />
 
-<!-- 날짜 단추: 누르면 그 줄 아래에 달력이 펼쳐진다 -->
+<!--
+  날짜 단추: 누르면 그 줄 아래에 달력이 펼쳐진다.
+  폭은 가장 긴 날짜(두 자리 월 · 일)에 맞춰 고정한다. 그래야 「시작」 · 「마감」 줄의 시각 단추가 위아래로 맞는다.
+-->
 {#snippet dateButton(field: "start" | "due")}
-  <button type="button" class="value" class:empty={!task.start} class:open={open === field} aria-expanded={open === field} onclick={() => toggle(field)}>
-    {task.start ? dayLabel(field === "start" ? task.start : task.due) : "날짜 미정"}
+  <button type="button" class="value date" class:empty={!task.start} class:open={open === field} aria-expanded={open === field} onclick={() => toggle(field)}>
+    <span>{task.start ? dayLabel(field === "start" ? task.start : task.due) : "날짜 미정"}</span>
+    <span class="sizer" aria-hidden="true">12월 30일 (목)</span>
   </button>
 {/snippet}
 
@@ -396,6 +400,17 @@
   }
   .value.empty {
     color: var(--tx-3);
+  }
+  /* 날짜 글자와 보이지 않는 가장 긴 날짜를 같은 칸에 겹쳐 둬서, 단추 폭이 늘 긴 쪽에 맞는다 */
+  .date {
+    display: inline-grid;
+    justify-items: start;
+  }
+  .date > span {
+    grid-area: 1 / 1;
+  }
+  .sizer {
+    visibility: hidden;
   }
   .prio {
     display: grid;
