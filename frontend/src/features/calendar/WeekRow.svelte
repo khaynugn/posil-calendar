@@ -246,9 +246,9 @@
   .bars > .connector {
     pointer-events: none;
     align-self: center;
-    height: 3px;
+    height: 1.5px;
     margin: 0 5px;
-    border-radius: 2px;
+    border-radius: 1px;
     background: oklch(0.89 0.065 var(--h, 285));
   }
   .connector.plain {
