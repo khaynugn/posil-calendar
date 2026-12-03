@@ -59,7 +59,7 @@
         onclick={() => ui.toggleDay(day.date)}
         ondblclick={() => actions.createAt(day.date)}
       >
-        <span class="num">{dayLabel(day.date)}</span>
+        <span class="num"><span class="digits">{dayLabel(day.date)}</span></span>
         {#if holiday}<span class="holiday" title={holiday}>{holiday}</span>{/if}
         {#if day.hidden}<span class="more">+{day.hidden}</span>{/if}
       </button>
@@ -109,11 +109,11 @@
     /*
       숫자는 왼쪽 위에 놓고 공휴일 이름은 그 옆에 붙인다. "+N" 만 오른쪽 위로 보낸다.
       글자에서 칸 가장자리까지의 여백이 왼쪽 · 위쪽 · 오른쪽 모두 같게(화면에서 재면 13px) 맞춘 값이다:
-      숫자 왼쪽(여백 7 + 숫자 동그라미 안쪽 5), 위쪽(여백 8 + 동그라미 안에서 글자 위 5), 오른쪽(여백 12). 나머지 1px 는 글자 자체의 빈 테두리다.
+      숫자 왼쪽(여백 7 + 숫자 동그라미 안쪽 5), 위쪽(여백 7 + 동그라미 안에서 글자 위 6), 오른쪽(여백 12). 나머지 1px 는 글자 자체의 빈 테두리다.
       오른쪽 여백은 긴 공휴일 이름이 "…" 까지 포함해 넘지 않는 한도다.
       달력이 가장 좁을 때(770px)에도 "24 부처님오신날" 이 다 보이는 값이라, 바꾸면 그 너비에서 다시 재야 한다.
     */
-    padding: 8px 12px 8px 7px;
+    padding: 7px 12px 8px 7px;
     border-right: 1px solid var(--line-soft);
     cursor: pointer;
   }
@@ -140,6 +140,13 @@
     font-size: 13px;
     font-weight: 500;
     color: var(--tx-2);
+  }
+  /*
+    글줄 위아래의 빈 공간을 잘라 숫자 획(대문자 높이에서 기준선까지)만 남긴다. 그래야 동그라미 위아래 가운데에 온다 (자르지 않으면 2px 위로 뜬다).
+    text-box 는 grid 상자에는 듣지 않아서 안쪽 span(grid 칸)에 준다.
+  */
+  .digits {
+    text-box: trim-both cap alphabetic;
   }
   .sat .num {
     color: var(--sat);
