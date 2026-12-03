@@ -35,7 +35,7 @@ const DefaultHotkey = "Alt+`"
 func DefaultSettings() Settings {
 	return Settings{
 		WeekFirst:   0,
-		SkipOffDays: true,
+		SkipOffDays: false, // 여러 날 막대는 주말 · 공휴일도 끊지 않고 쭉 잇는다 (2026-12-03, 전에는 켜짐)
 		Hotkey:      DefaultHotkey,
 		CloseToTray: true,
 		AutoStart:   false,

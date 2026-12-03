@@ -6,7 +6,7 @@ import { toast } from "./toast.svelte";
 // 저장된 값을 읽어 오기 전에 잠깐 쓰는 값. Go 쪽 기본값(internal/domain/settings.go)과 같게 둔다.
 const BEFORE_LOAD: Settings = {
   weekFirst: 0,
-  skipOffDays: true,
+  skipOffDays: false,
   hotkey: "Alt+`",
   closeToTray: true,
   autoStart: false,
