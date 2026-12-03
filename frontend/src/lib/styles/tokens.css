@@ -11,6 +11,12 @@
   --month-edge: oklch(0.6 0.19 285 / 0.45);
   --hover: oklch(0.985 0.004 285);
   --dot-plain: #c3c8d1;
+  /* 칩이 없는 업무 · 일정의 기본 색: 앱 바탕과 같은 보라에서 하늘로 넘어가는 옅은 그라데이션. 칩 색은 모두 단색이라 칩과 헷갈리지 않는다 */
+  --plain-bar: linear-gradient(110deg, oklch(0.94 0.035 300), oklch(0.945 0.03 235));
+  --plain-tx: oklch(0.38 0.06 270);
+  --plain-state: oklch(0.72 0.09 270);
+  --plain-line: oklch(0.89 0.04 270);
+  --plain-dot: linear-gradient(135deg, oklch(0.78 0.12 300), oklch(0.78 0.1 235));
   --switch-off: #d6dae1;
   /* 색 바탕(메뉴 · 제목 줄) 위에 올리는 반투명 흰색 */
   --glass: rgb(255 255 255 / 0.6);

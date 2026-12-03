@@ -58,6 +58,11 @@ func (s *Store) EnsureChip(ctx context.Context, name string, hue int) (chip doma
 	return chip, created, nil
 }
 
+// SetChipHue 는 칩의 색을 바꾼다.
+func (s *Store) SetChipHue(ctx context.Context, id int64, hue int) error {
+	return s.execOne(ctx, "칩 색 바꾸기", `UPDATE chips SET hue = ? WHERE id = ?`, hue, id)
+}
+
 // DeleteChip 은 칩을 지운다. 그 칩을 달고 있던 업무에서는 칩만 떨어진다.
 func (s *Store) DeleteChip(ctx context.Context, id int64) error {
 	return s.execOne(ctx, "칩 지우기", `DELETE FROM chips WHERE id = ?`, id)

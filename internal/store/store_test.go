@@ -128,6 +128,15 @@ func TestEnsureChipIgnoresSpacingAndCase(t *testing.T) {
 	if err != nil || len(chips) != 1 {
 		t.Fatalf("칩 목록 = %+v, %v", chips, err)
 	}
+	if err := s.SetChipHue(ctx, first.ID, 150); err != nil {
+		t.Fatal(err)
+	}
+	if chips, _ := s.ListChips(ctx); chips[0].Hue != 150 {
+		t.Fatalf("색을 바꾼 칩 = %+v", chips[0])
+	}
+	if err := s.SetChipHue(ctx, first.ID+99, 150); err == nil {
+		t.Fatal("없는 칩의 색 바꾸기는 실패해야 한다")
+	}
 }
 
 func TestSettings(t *testing.T) {

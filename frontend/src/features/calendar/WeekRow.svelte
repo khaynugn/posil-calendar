@@ -245,7 +245,7 @@
     background: oklch(0.89 0.065 var(--h, 285));
   }
   .connector.plain {
-    background: var(--fill-strong);
+    background: var(--plain-line);
   }
   /* 반복의 예정 건은 막대(TaskBar .planned)와 같이 흐리게 */
   .connector.planned {

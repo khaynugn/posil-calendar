@@ -1,8 +1,9 @@
 <!--
   할 일 추가 입력 칸. 달력 머리 줄과 빠른 입력 창이 함께 쓴다.
   한 줄에 적은 글을 풀어(기간 · 우선순위 · 칩) 아래에 미리 보여 주고, Enter 로 저장한다.
-  오른쪽 버튼으로 시작일 · 마감일 · 우선순위 · 업무/일정을 바로 고를 수도 있다. 글에 적은 값이 버튼으로 고른 값보다 먼저다.
-  마감일을 직접 고르기 전에는 마감일이 시작일을 따라간다 (하루짜리 업무는 시작일만 고르면 된다).
+  오른쪽 버튼으로 날짜 · 마감일 · 우선순위 · 업무/일정을 바로 고를 수도 있다. 글에 적은 값이 버튼으로 고른 값보다 먼저다.
+  하루짜리가 기본이라 처음엔 「날짜」 버튼만 있고, 날짜를 고른 뒤에야 「+ 마감」이 나타난다.
+  마감일을 직접 고르기 전에는 마감일이 시작일을 따라간다.
 -->
 <script lang="ts">
   import { Kind, Priority, type Task } from "$lib/api";
@@ -39,8 +40,8 @@
   const EXAMPLE = "금요일까지 견적 비교 !높음 #구매";
 
   const DATE_FIELDS = [
-    { field: "start", label: "시작", title: "시작일 고르기" },
-    { field: "due", label: "마감", title: "마감일 고르기" },
+    { field: "start", label: "날짜", title: "날짜 고르기" },
+    { field: "due", label: "+ 마감", title: "마감일 고르기" },
   ] as const;
   type DateField = (typeof DATE_FIELDS)[number]["field"];
   const NO_DATES: DateRange = { start: "", due: "" };
@@ -101,7 +102,8 @@
   /** 달력에서 날짜를 골랐을 때. 「지우기」(빈 글자)는 시작일 · 마감일을 함께 지운다. */
   function pickDate(field: DateField, value: ISODate | "") {
     picked = editedRange(field === "start" && !dueChosen ? NO_DATES : picked, field, value);
-    dueChosen = picked.start !== "" && (dueChosen || field === "due");
+    // 마감일을 시작일과 같은 날로 고르면 하루짜리로 돌아간 것으로 친다 (「+ 마감」 버튼이 다시 보인다).
+    dueChosen = picked.start !== picked.due && (dueChosen || field === "due");
     closePopover();
   }
 
@@ -150,8 +152,10 @@
     <!-- data-keep-selection: 팝업의 빈 곳을 누른 것을 "달력 바깥을 눌러 날짜 선택 풀기"로 치지 않는다 (MainWindow) -->
     <div class="options" data-keep-selection>
       {#each DATE_FIELDS as { field, label, title } (field)}
-        {@const value = picked[field]}
-        {#if field === "due"}<span class="tilde">~</span>{/if}
+        <!-- 마감일은 직접 고르기 전까지 시작일과 같으므로, 고른 것으로 치지 않는다 -->
+        {@const value = field === "due" && !dueChosen ? "" : picked[field]}
+        {#if field === "start" || picked.start}
+        {#if field === "due" && dueChosen}<span class="tilde">~</span>{/if}
         <span class="anchor" data-popover-anchor>
           <button type="button" class="option" class:set={value !== ""} {title} onclick={() => toggle(field)}>
             {#if value}
@@ -164,6 +168,8 @@
             <DatePicker
               label={title}
               {value}
+              range={picked.start ? picked : undefined}
+              clearable={field === "start"}
               today={clock.today}
               weekFirst={prefs.weekFirst}
               holidayName={(date) => data.holidayName(date)}
@@ -171,6 +177,7 @@
             />
           {/if}
         </span>
+        {/if}
       {/each}
 
       <span class="anchor" data-popover-anchor>

@@ -139,9 +139,9 @@
     outline-offset: 1px;
   }
   .plain {
-    background: oklch(0.945 0.006 285);
-    color: #414856;
-    --state-color: oklch(0.72 0.02 285);
+    background: var(--plain-bar);
+    color: var(--plain-tx);
+    --state-color: var(--plain-state);
   }
   .doing {
     --state-ring: inset 0 0 0 2px var(--state-color);
@@ -181,9 +181,9 @@
     margin: 0 3px 0 7px;
     border-radius: 50%;
   }
-  /* 칩이 없으면 회색 점. 칩이 있으면 전역 .hue-dot 이 칩 색을 칠한다 */
+  /* 칩이 없으면 기본 색 점. 칩이 있으면 전역 .hue-dot 이 칩 색을 칠한다 */
   .dot:not(.hue-dot) {
-    background: var(--dot-plain);
+    background: var(--plain-dot);
   }
 
   /* 양 끝의 손잡이: 좌우로 끌어 기간을 조절한다 */
@@ -230,7 +230,7 @@
     --state-ring: inset 0 0 0 1.5px oklch(0.87 0.07 var(--h, 285));
   }
   .outlined.plain {
-    --state-ring: inset 0 0 0 1.5px var(--fill-strong);
+    --state-ring: inset 0 0 0 1.5px var(--plain-line);
   }
 
   .done {

@@ -40,6 +40,18 @@ func (s *ChipService) Ensure(ctx context.Context, name string, hue int) (domain.
 	return chip, nil
 }
 
+// SetHue 는 칩의 색을 바꾼다. 막대 색은 칩 목록에서 읽으므로 칩 목록만 다시 읽게 알린다.
+func (s *ChipService) SetHue(ctx context.Context, id int64, hue int) error {
+	if err := domain.ValidateHue(hue); err != nil {
+		return err
+	}
+	if err := s.store.SetChipHue(ctx, id, hue); err != nil {
+		return err
+	}
+	s.notify.Emit(EventChipsChanged)
+	return nil
+}
+
 // Delete 는 칩을 지운다. 그 칩을 달고 있던 업무에서도 칩이 떨어지므로 업무 목록도 다시 읽게 알린다.
 func (s *ChipService) Delete(ctx context.Context, id int64) error {
 	if err := s.store.DeleteChip(ctx, id); err != nil {

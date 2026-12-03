@@ -24,6 +24,11 @@ func ValidateChip(name string, hue int) error {
 	if ChipKey(name) == "" {
 		return errors.New("칩 이름이 비어 있습니다")
 	}
+	return ValidateHue(hue)
+}
+
+// ValidateHue 는 칩 색(색상 각도)이 저장해도 되는 값인지 확인한다.
+func ValidateHue(hue int) error {
 	if hue < 0 || hue > 359 {
 		return fmt.Errorf("색상 각도는 0~359 여야 합니다: %d", hue)
 	}

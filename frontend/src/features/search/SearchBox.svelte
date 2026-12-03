@@ -145,9 +145,9 @@
     height: 10px;
     border-radius: 50%;
   }
-  /* 칩이 없으면 회색 점. 칩이 있으면 전역 .hue-dot 이 칩 색을 칠한다 */
+  /* 칩이 없으면 기본 색 점. 칩이 있으면 전역 .hue-dot 이 칩 색을 칠한다 */
   .dot:not(.hue-dot) {
-    background: var(--dot-plain);
+    background: var(--plain-dot);
   }
   .title {
     flex: 1;

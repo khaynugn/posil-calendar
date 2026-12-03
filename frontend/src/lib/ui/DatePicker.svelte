@@ -1,6 +1,7 @@
 <!--
-  버튼 바로 아래에 뜨는 작은 달력. 날짜 하나를 고른다.
-  부모는 position: relative 인 자리에 이 부품을 넣는다.
+  작은 달력. 날짜 하나를 고른다.
+  기본은 버튼 바로 아래에 뜨는 모양이라 부모는 position: relative 인 자리에 이 부품을 넣는다.
+  inline 이면 떠 있지 않고 놓인 자리에 펼쳐진다 (스크롤되는 좁은 칸 안에서 잘리지 않게).
 -->
 <script lang="ts">
   import { addDays, addMonths, monthStart, monthWeeks, toDate, weekday, weekdayOrder, WEEKDAYS, type ISODate, type WeekFirst } from "$lib/core/dates";
@@ -18,18 +19,25 @@
     holidayName: (date: ISODate) => string;
     /** 날짜를 골랐을 때. 「지우기」를 누르면 빈 글자가 온다 */
     onpick: (date: ISODate | "") => void;
+    /** 함께 보여 줄 기간. 양 끝은 옅은 동그라미로, 사이 날짜는 옅은 띠로 칠한다 (시작일 · 마감일을 고를 때) */
+    range?: { start: ISODate; due: ISODate };
+    /** 「지우기」를 보여 줄지 */
+    clearable?: boolean;
+    inline?: boolean;
   }
-  let { label, value, today, weekFirst, holidayName, onpick }: Props = $props();
+  let { label, value, today, weekFirst, holidayName, onpick, range, clearable = true, inline = false }: Props = $props();
 
   // 처음에는 골라 둔 날짜(없으면 오늘)가 든 달을 보여 준다. 그 뒤로는 화살표로만 바뀐다.
   // svelte-ignore state_referenced_locally
-  let month = $state(monthStart(value || today));
+  let month = $state(monthStart(value || range?.start || today));
 
   const shown = $derived(toDate(month));
+  // 이틀 이상인 기간만 띠를 칠한다
+  const band = $derived(range && range.start !== range.due ? range : undefined);
   const days = $derived(monthWeeks(month, weekFirst).flatMap((ws) => Array.from({ length: 7 }, (_, i) => addDays(ws, i))));
 </script>
 
-<div class="picker" role="dialog" aria-label={label}>
+<div class="picker" class:inline role="dialog" aria-label={label}>
   <div class="head">
     <b>{shown.getFullYear()}년 {shown.getMonth() + 1}월</b>
     <IconButton icon="chevronLeft" title="이전 달" size={32} iconSize={15} onclick={() => (month = addMonths(month, -1))} />
@@ -42,25 +50,28 @@
     {/each}
     {#each days as d (d)}
       {@const holiday = holidayName(d)}
-      <button
-        type="button"
-        class:out={d.slice(0, 7) !== month.slice(0, 7)}
-        class:sat={weekday(d) === 6}
-        class:sun={weekday(d) === 0 || holiday !== ""}
-        class:today={d === today}
-        class:selected={d === value}
-        title={holiday || undefined}
-        onclick={() => onpick(d)}
-      >
-        {toDate(d).getDate()}
-      </button>
+      <span class="cell" class:between={band && d > band.start && d < band.due} class:from={d === band?.start} class:to={d === band?.due}>
+        <button
+          type="button"
+          class:out={d.slice(0, 7) !== month.slice(0, 7)}
+          class:sat={weekday(d) === 6}
+          class:sun={weekday(d) === 0 || holiday !== ""}
+          class:today={d === today}
+          class:end={d === range?.start || d === range?.due}
+          class:selected={d === value}
+          title={holiday || undefined}
+          onclick={() => onpick(d)}
+        >
+          {toDate(d).getDate()}
+        </button>
+      </span>
     {/each}
   </div>
 
   <div class="foot">
     <button type="button" onclick={() => onpick(today)}><ChipPill hue={285}>오늘</ChipPill></button>
     <button type="button" onclick={() => onpick(addDays(today, 1))}><ChipPill hue={285}>내일</ChipPill></button>
-    {#if value}<button type="button" class="clear" onclick={() => onpick("")}><ChipPill>지우기</ChipPill></button>{/if}
+    {#if value && clearable}<button type="button" class="clear" onclick={() => onpick("")}><ChipPill>지우기</ChipPill></button>{/if}
   </div>
 </div>
 
@@ -88,6 +99,24 @@
       transform: translateX(-50%) translateY(-8px) scale(0.96);
     }
   }
+  .inline {
+    position: static;
+    width: auto;
+    margin: 4px 0 10px;
+    padding: 12px 10px 10px;
+    border-radius: 16px;
+    box-shadow:
+      0 0 0 1px rgb(0 0 0 / 0.06),
+      0 10px 26px rgb(16 24 40 / 0.1);
+    transform: none;
+    animation-name: unfold;
+  }
+  @keyframes unfold {
+    from {
+      opacity: 0;
+      transform: translateY(-6px);
+    }
+  }
   .head {
     display: flex;
     align-items: center;
@@ -101,9 +130,24 @@
   }
   .grid {
     display: grid;
-    grid-template-columns: repeat(7, 1fr);
+    grid-template-columns: repeat(7, minmax(0, 1fr));
     row-gap: 2px;
     justify-items: center;
+  }
+  /* 날짜 한 칸. 기간의 띠는 칸 전체 폭으로 칠해야 옆 칸과 끊기지 않고 이어진다 */
+  .cell {
+    justify-self: stretch;
+    display: grid;
+    place-items: center;
+  }
+  .between {
+    background: var(--ac-soft);
+  }
+  .from {
+    background: linear-gradient(90deg, transparent 50%, var(--ac-soft) 50%);
+  }
+  .to {
+    background: linear-gradient(90deg, var(--ac-soft) 50%, transparent 50%);
   }
   .grid span {
     height: 28px;
@@ -112,7 +156,7 @@
     color: var(--tx-3);
   }
   .grid button {
-    width: 36px;
+    width: min(36px, 100%);
     height: 36px;
     border-radius: 50%;
     font-size: 13.5px;
@@ -131,6 +175,11 @@
   }
   .grid .today {
     box-shadow: inset 0 0 0 1.5px var(--ac);
+    font-weight: 700;
+  }
+  .grid .end {
+    background: var(--ac-soft);
+    color: var(--ac);
     font-weight: 700;
   }
   .grid .selected,

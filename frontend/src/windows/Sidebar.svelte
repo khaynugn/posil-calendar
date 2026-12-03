@@ -1,6 +1,6 @@
-<!-- 왼쪽 메뉴: 화면 고르기, 칩 목록(만들기 · 걸러 보기 · 지우기), 마지막 백업 시각 -->
+<!-- 왼쪽 메뉴: 화면 고르기, 칩 목록(만들기 · 걸러 보기 · 색 바꾸기 · 지우기), 마지막 백업 시각 -->
 <script lang="ts">
-  import { Kind, Status } from "$lib/api";
+  import { Kind, Status, type Chip } from "$lib/api";
   import { dayAndTime } from "$lib/core/dates";
   import { CHIP_HUES } from "$lib/core/palette";
   import { actions } from "$lib/state/actions";
@@ -22,6 +22,8 @@
   let formOpen = $state(false);
   let name = $state("");
   let hue = $state<number>(CHIP_HUES[0]);
+  /** 색 줄을 펼친 칩. 칩 앞의 색 점을 누르면 펼쳐지고, 색을 고르거나 점을 다시 누르면 닫힌다. */
+  let recoloring = $state<number | null>(null);
 
   // 칩마다 아직 끝나지 않은 업무 수
   const openCount = $derived.by(() => {
@@ -55,6 +57,10 @@
     if (await actions.createChip(name.trim(), hue)) formOpen = false;
   }
 
+  async function recolor(chip: Chip, h: number) {
+    if (await actions.setChipHue(chip, h)) recoloring = null;
+  }
+
   /** 폼이 열리면 이름 칸에 바로 쓸 수 있게 한다. */
   function focusOnOpen(node: HTMLInputElement) {
     node.focus();
@@ -73,25 +79,44 @@
     <IconButton icon={formOpen ? "x" : "plus"} title={formOpen ? "닫기" : "칩 만들기"} size={30} iconSize={15} onCanvas onclick={toggleForm} />
   </div>
 
+  <!-- 색 고르기 줄. 칩 만들기와 칩 색 바꾸기가 같이 쓴다 -->
+  {#snippet swatches(current: number, onpick: (h: number) => void)}
+    <div class="swatches">
+      {#each CHIP_HUES as h (h)}
+        <button type="button" class="hue-dot" class:picked={current === h} style:--h={h} title="색 선택" aria-label="색 선택" aria-pressed={current === h} onclick={() => onpick(h)}></button>
+      {/each}
+    </div>
+  {/snippet}
+
   {#each data.chips as chip (chip.id)}
     <div class="chip-row" class:current={ui.chipId === chip.id}>
       <button type="button" class="item" title="이 칩만 보기" aria-pressed={ui.chipId === chip.id} onclick={() => filterBy(chip.id)}>
-        <i class="dot hue-dot" style:--h={chip.hue}></i>
+        <!-- 색 점 자리. 점은 그 위에 따로 놓인 「색 바꾸기」 버튼이 그린다 (버튼 안에 버튼을 넣을 수 없어서) -->
+        <i class="dot-space"></i>
         <span class="name">{chip.name}</span>
         <span class="count">{openCount.get(chip.id) ?? ""}</span>
       </button>
+      <button
+        type="button"
+        class="recolor"
+        title="색 바꾸기"
+        aria-label="색 바꾸기"
+        aria-expanded={recoloring === chip.id}
+        onclick={() => (recoloring = recoloring === chip.id ? null : chip.id)}
+      >
+        <i class="dot hue-dot" class:open={recoloring === chip.id} style:--h={chip.hue}></i>
+      </button>
       <span class="remove"><ConfirmButton icon="x" title="칩 지우기" size={26} iconSize={13} onconfirm={() => actions.removeChip(chip)} /></span>
     </div>
+    {#if recoloring === chip.id}
+      <div class="recolor-row">{@render swatches(chip.hue, (h) => recolor(chip, h))}</div>
+    {/if}
   {/each}
 
   {#if formOpen}
     <div class="form">
       <input use:focusOnOpen bind:value={name} {onkeydown} placeholder="칩 이름" autocomplete="off" spellcheck="false" />
-      <div class="swatches">
-        {#each CHIP_HUES as h (h)}
-          <button type="button" class="hue-dot" class:picked={hue === h} style:--h={h} title="색 선택" aria-label="색 선택" aria-pressed={hue === h} onclick={() => (hue = h)}></button>
-        {/each}
-      </div>
+      {@render swatches(hue, (h) => (hue = h))}
     </div>
   {/if}
 
@@ -151,12 +176,43 @@
     font-size: 12.5px;
     color: var(--tx-2);
   }
-  .dot {
+  .dot,
+  .dot-space {
     flex: none;
     width: 10px;
     height: 10px;
     margin: 0 8px;
     border-radius: 50%;
+  }
+  /* 칩 앞의 색 점 = 색 바꾸기 버튼. 줄의 점 자리 위에 겹쳐 놓는다 */
+  .recolor {
+    position: absolute;
+    top: 8px;
+    left: 4px;
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+  }
+  .recolor .dot {
+    margin: 0;
+    transition: transform 0.15s;
+  }
+  .recolor:hover .dot,
+  .recolor .dot.open {
+    transform: scale(1.3);
+  }
+  .recolor .dot.open {
+    outline: 2px solid oklch(0.76 0.13 var(--h));
+    outline-offset: 2px;
+  }
+  .recolor-row {
+    flex: none;
+    padding: 0 0 8px 5px;
+  }
+  .recolor-row .swatches {
+    margin-top: 6px;
   }
   .name {
     flex: 1;
@@ -207,12 +263,14 @@
     box-shadow: 0 0 0 1px rgb(0 0 0 / 0.07);
     font-size: 14px;
   }
+  /* 8색이 왼쪽 칸 너비(약 180px)에 다 들어가게 간격은 남는 폭을 나눠 쓴다. 점은 줄어들지 않게 고정한다 (줄면 타원이 된다) */
   .swatches {
     display: flex;
-    gap: 9px;
-    margin: 12px 10px 0;
+    justify-content: space-between;
+    margin: 12px 8px 0;
   }
   .swatches button {
+    flex: none;
     width: 16px;
     height: 16px;
     border-radius: 50%;

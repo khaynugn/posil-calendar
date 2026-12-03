@@ -63,6 +63,7 @@ export const api = {
     list: async (): Promise<Chip[]> => (await ChipService.List()) ?? [],
     /** 같은 이름의 칩이 있으면 그것을, 없으면 새로 만들어 돌려준다. */
     ensure: (name: string, hue: number): Promise<Chip> => ChipService.Ensure(name, hue),
+    setHue: (id: number, hue: number): Promise<void> => ChipService.SetHue(id, hue),
     delete: (id: number): Promise<void> => ChipService.Delete(id),
   },
   settings: {

@@ -151,6 +151,8 @@ export const actions = {
     return ok(api.chips.ensure(name, hue));
   },
 
+  setChipHue: (chip: Chip, hue: number) => (chip.hue === hue ? Promise.resolve(true) : ok(api.chips.setHue(chip.id, hue))),
+
   async removeChip(chip: Chip) {
     if (!(await ok(api.chips.delete(chip.id)))) return;
     if (ui.chipId === chip.id) ui.chipId = null;
