@@ -1,7 +1,7 @@
 <!--
   업무 한 건의 상세. 칸을 고치면 바로 저장된다 (글 칸은 Enter 를 누르거나 칸을 벗어날 때).
-  속성은 「아이콘 · 이름 · 값」 줄로 놓는다. 상태 · 우선순위 · 반복 · 칩은 값을 누르면 목록이 뜨고,
-  날짜 · 시간 · 마감은 오른쪽 칸이 스크롤되는 좁은 칸이라 떠 있는 팝업이 잘리므로 그 줄 아래에 펼친다.
+  속성은 「아이콘 · 이름 · 값」 줄로 놓는다. 상태 · 우선순위 · 시간 · 반복 · 칩은 값을 누르면 그 아래에 목록이 떠서 다른 줄을 덮고,
+  날짜 · 마감 달력은 오른쪽 칸 너비를 거의 다 써서 떠 있으면 칸 밖으로 잘리므로 그 줄 아래에 펼친다.
   날짜는 하루짜리가 기본이고, 마감을 고르면 기간이 된다. 시간 · 마감은 날짜가 있을 때만 보인다.
 -->
 <script lang="ts">
@@ -110,9 +110,9 @@
     open = null;
   }
 
-  /** 떠 있는 목록은 그 목록과 버튼 바깥을 누르면 닫는다. 칸 안에 펼친 달력 · 시간 목록은 같은 값을 다시 누르거나 고르면 접힌다. */
+  /** 떠 있는 목록은 그 목록과 버튼 바깥을 누르면 닫는다. 칸 안에 펼친 날짜 · 마감 달력은 같은 값을 다시 누르거나 고르면 접힌다. */
   function onWindowClick(e: MouseEvent) {
-    if (open !== "status" && open !== "priority" && open !== "repeat" && open !== "chips") return;
+    if (open === null || open === "start" || open === "due") return;
     if (!e.composedPath().some((n) => n instanceof Element && n.hasAttribute("data-popover-anchor"))) open = null;
   }
 
@@ -225,14 +225,12 @@
     {#if task.start}
       <Icon name="clock" />
       <span class="name">시간</span>
-      <span>
+      <span class="anchor time" data-popover-anchor>
         <button type="button" class="value" class:empty={!task.time} class:open={open === "time"} aria-expanded={open === "time"} onclick={() => toggle("time")}>
           {task.time || "비어 있음"}
         </button>
+        {#if open === "time"}<TimePicker value={task.time} onpick={pickTime} />{/if}
       </span>
-      {#if open === "time"}
-        <div class="drawer time"><TimePicker inline value={task.time} onpick={pickTime} /></div>
-      {/if}
 
       <Icon name="calendarDue" />
       <span class="name">마감</span>
@@ -390,10 +388,11 @@
   .drawer {
     grid-column: 1 / -1;
   }
-  /* 시간 목록은 작아서 칸을 가로지르지 않고 값 칸 아래에 붙인다 */
-  .drawer.time {
-    grid-column: 3;
-    margin-left: -9px;
+  /* 시간 목록도 다른 목록(ListMenu)처럼 값의 왼쪽 끝에 맞춰 바로 아래에 띄운다 */
+  .time :global(.time-picker) {
+    top: calc(100% + 4px);
+    left: -9px;
+    transform: none;
   }
   .field {
     min-width: 0;
