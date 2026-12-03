@@ -6,12 +6,10 @@ import (
 	"fmt"
 	"log/slog"
 	"sync/atomic"
-	"unsafe"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 	"github.com/wailsapp/wails/v3/pkg/services/notifications"
-	"github.com/wailsapp/wails/v3/pkg/w32"
 )
 
 // 창에 보내는 이벤트 이름. 화면 쪽 frontend/src/lib/api/events.ts 와 같은 값이어야 한다.
@@ -32,8 +30,8 @@ const (
 	// 달력 최소 너비는 화면 쪽 MainWindow.svelte 에, 오른쪽 칸 최소 너비는 ui.svelte.ts 의 PANEL_WIDTH 에 있다.
 	mainMinWidth, mainMinHeight = 1260, 720
 
-	// 빠른 입력 창은 창 자체가 입력 카드다. 뒤 화면이 뿌옇게 비치는 Windows 아크릴 효과는 창 사각형 전체에 칠해지므로,
-	// 창을 카드 크기로 두고 달력 같은 팝업은 카드 안에서 아래로 펼친다. 높이는 화면이 카드 높이를 재서 맞춘다(FitQuick).
+	// 빠른 입력 창은 창 자체가 입력 카드다. 창을 카드 크기로 두고 달력 같은 팝업은 카드 안에서 아래로 펼친다.
+	// 높이는 화면이 카드 높이를 재서 맞춘다(FitQuick).
 	quickWidth, quickHeight        = 640, 66
 	quickMinHeight, quickMaxHeight = 40, 720
 	quickTopPercent                = 11 // 화면 위에서 몇 % 지점에 띄울지
@@ -121,19 +119,15 @@ func (s *Shell) createQuickWindow() {
 		Hidden:          true,
 		DisableResize:   true,
 		HideOnFocusLost: true,
-		BackgroundType:  application.BackgroundTypeTranslucent,
+		// 창은 투명하고, 둥근 반투명 카드는 화면 쪽(QuickWindow.svelte)이 그린다.
+		// Windows 아크릴(뒤 화면 흐림)은 창 사각형 전체에 칠해져 모서리를 8px 보다 둥글게 만들 수 없어서 쓰지 않는다.
+		BackgroundType: application.BackgroundTypeTransparent,
 		Windows: application.WindowsWindow{
 			HiddenOnTaskbar: true,
-			BackdropType:    application.Acrylic,
-			// 아크릴 색은 Windows 테마를 따라 어두워질 수 있다. 화면은 밝은 색 기준이라 밝게 고정한다.
-			Theme: application.Light,
-			// 그림자는 Windows 가 그린다. 둥근 모서리는 roundCorners 로 따로 부탁한다 (화면 쪽 카드 모서리도 같은 8px).
+			// 창 장식을 켜면 Windows 가 투명 창 둘레에 그림자와 8px 모서리 틀을 그린다. 카드 모양만 보이게 끈다.
+			DisableFramelessWindowDecorations: true,
 		},
-		// 창 장식을 켜면 Windows 가 시스템 메뉴의 닫기(x) 단추를 아크릴 위에 그린다. 닫기는 Esc · 바깥 누르기로 하므로 숨긴다.
-		CloseButtonState:    application.ButtonHidden,
-		MinimiseButtonState: application.ButtonHidden,
-		MaximiseButtonState: application.ButtonHidden,
-		URL:                 "/quick.html",
+		URL: "/quick.html",
 	})
 }
 
@@ -189,22 +183,9 @@ func (s *Shell) ShowQuick() {
 	} else if screen != nil {
 		s.quick.SetRelativePosition((screen.WorkArea.Width-quickWidth)/2, screen.WorkArea.Height*quickTopPercent/100)
 	}
-	roundCorners(s.quick.NativeWindow())
 	s.quick.Show()
 	s.quick.Focus()
 	s.quick.EmitEvent(EventQuickShown)
-}
-
-// roundCorners 는 Windows 11 에게 창 모서리를 둥글게(8px) 그려 달라고 한다.
-// 아크릴 창은 기본으로 각진 채 그려진다. Windows 10 은 이 값을 모르고 무시한다.
-// 둥근 정도는 Windows 가 정한 8px(ROUND) · 4px(ROUNDSMALL) 둘뿐이다.
-func roundCorners(hwnd unsafe.Pointer) {
-	const dwmwaWindowCornerPreference, dwmwcpRound = 33, 2
-	if hwnd == nil {
-		return
-	}
-	pref := uint32(dwmwcpRound)
-	w32.DwmSetWindowAttribute(w32.HWND(hwnd), dwmwaWindowCornerPreference, unsafe.Pointer(&pref), unsafe.Sizeof(pref))
 }
 
 // FitQuick 은 빠른 입력 창 높이를 화면이 잰 카드 높이에 맞춘다 (팝업을 펼치거나 미리 보기 줄이 생길 때).
