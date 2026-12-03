@@ -6,6 +6,7 @@
   테두리 색은 따로 정하지 않고 막대 바탕(칩 색)과 같은 색상에서 더 진하게 뽑는다.
   상태를 바꾸는 것은 오른쪽 단추 메뉴, 오른쪽 칸, 상세에서 한다.
   반복의 예정 건(아직 저장되지 않은 앞으로 올 건)은 흐리게 그리고, 누르면 그 반복의 지금 건을 연다.
+  예정 건은 지금 건과 id 가 같아서, 어느 건을 골라도 같은 반복의 모든 건에 선택 표시가 함께 보인다.
   예정 건은 옮기거나 기간을 바꾸거나 메뉴를 띄울 수 없다 (바꾸려면 지금 건을 바꾼다).
 -->
 <script lang="ts">
@@ -75,7 +76,7 @@
   class:doing={isDoing}
   class:hold={isHold}
   class:planned
-  class:selected={!planned && ui.taskId === task.id}
+  class:selected={ui.taskId === task.id}
   class:flat-left={piece.flatLeft}
   class:flat-right={piece.flatRight}
   style:grid-column="{piece.col + 1} / span {piece.len}"
@@ -248,5 +249,9 @@
   .planned {
     opacity: 0.45;
     cursor: pointer;
+  }
+  /* 고른 반복의 예정 건은 선택 테두리가 흐려지지 않게 덜 흐리게 한다 (지금 건보다는 흐리게) */
+  .planned.selected {
+    opacity: 0.75;
   }
 </style>
