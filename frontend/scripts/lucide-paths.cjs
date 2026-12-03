@@ -41,7 +41,9 @@ function toPath([tag, a]) {
 const out = {};
 for (const name of names) {
   const src = fs.readFileSync(path.join(root, 'dist/esm/icons', name + '.mjs'), 'utf8');
-  const nodes = Function(`return ${src.match(/const __iconNode = ([\s\S]*?);\s*const /)[1]}`)();
+  // 예전 판은 `const __iconNode = [...]`, 새 판(1.x)은 `const __iconData = { name, size, node: [...] }` 로 도형 목록을 둔다.
+  const old = src.match(/const __iconNode = ([\s\S]*?);\s*const /);
+  const nodes = old ? Function(`return ${old[1]}`)() : Function(`return ${src.match(/const __iconData = ([\s\S]*?);\s*__iconData/)[1]}`)().node;
   out[name] = nodes.map(toPath).join('');
 }
 process.stdout.write(JSON.stringify(out, null, 1));
