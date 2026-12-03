@@ -322,34 +322,38 @@
     flex: 1;
     min-width: 0;
   }
-  /* 두 줄: 위는 입력 칸, 아래는 기한 · 시간 · 우선순위 단추. 값을 다 골라도 입력 칸이 좁아지지 않는다 */
+  /*
+    두 줄: 위는 입력 칸, 아래는 기한 · 시간 · 우선순위 단추. 값을 다 골라도 입력 칸이 좁아지지 않는다.
+    + 동그라미는 왼쪽 칸에서 두 줄의 세로 가운데에 둔다. 입력 칸과 단추 줄은 오른쪽 칸에 같은 왼쪽 선으로 쌓는다.
+  */
   .box {
     /* 너비를 재는 기준(container)이 되면 쌓임 맥락도 따로 생긴다. 팝업이 아래 미리 보기 말풍선보다 위에 오도록 순서를 준다. */
     position: relative;
     z-index: 7;
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: 12px;
     border: 2px solid transparent;
     container: quickadd / inline-size;
   }
+  /* label 은 + 를 눌러도 입력 칸에 커서가 가게 하려고 둔다. 칸 나누기에는 끼지 않는다 */
   .entry {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    height: 38px;
-    cursor: text;
+    display: contents;
   }
   .plus {
-    flex: none;
+    grid-row: 1 / span 2;
     display: grid;
     place-items: center;
+    width: 32px;
+    height: 32px;
     border-radius: 50%;
   }
   input {
-    flex: 1;
+    grid-column: 2;
     min-width: 0;
+    height: 30px;
+    padding: 0;
     border: 0;
     outline: 0;
     background: none;
@@ -359,13 +363,14 @@
   }
 
   /* 아래 줄 단추: 기한 · 시간 · 우선순위. 값을 고르면 버튼 자리에 칩으로 보인다.
-     첫 단추의 아이콘이 입력 글자와 같은 세로줄에 오게 민다 (+ 동그라미 28 + 사이 12 - 단추 안 여백 9) */
+     첫 단추의 아이콘이 입력 글자와 같은 세로줄에 오게 단추 안 여백(9px)만큼 왼쪽으로 당긴다 */
   .options {
+    grid-column: 2;
     display: flex;
     align-items: center;
     gap: 2px;
-    height: 28px;
-    margin-left: 31px;
+    height: 26px;
+    margin-left: -9px;
   }
   .anchor {
     position: relative;
@@ -375,7 +380,7 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    height: 28px;
+    height: 26px;
     padding: 0 9px;
     border-radius: 9px;
     font-size: 13px;
@@ -412,8 +417,8 @@
   /* 달력 머리 줄: 평소엔 옅은 칸, 커서가 들어오면 그라데이션 테두리. 미리 보기는 아래에 말풍선으로 뜬다 */
   /* 모서리는 빠른 입력 창의 입력 카드(.window .sheet)와 같다 */
   .inline .box {
-    padding: 2px 8px 6px;
-    border-radius: 22px;
+    padding: 6px 10px;
+    border-radius: 18px;
     background: var(--fill);
   }
   .inline .box:focus-within {
@@ -424,9 +429,11 @@
       0 0 0 5px oklch(0.93 0.045 285 / 0.75),
       0 12px 30px oklch(0.6 0.16 285 / 0.18);
   }
+  /* 단추 아래 팝업이 입력 칸의 아래 여백 · 테두리 · 강조 테두리(5px)를 덮지 않게 더 내린다 */
+  .inline .anchor > :global(:not(button)) {
+    top: calc(100% + 18px);
+  }
   .inline .plus {
-    width: 28px;
-    height: 28px;
     background: var(--ac-soft);
     color: var(--ac);
   }
@@ -460,8 +467,8 @@
   */
   .window .sheet {
     position: relative;
-    padding: 4px 12px;
-    border-radius: 22px;
+    padding: 4px 10px;
+    border-radius: 18px;
     background: var(--surface);
     box-shadow: 0 6px 18px rgb(16 24 40 / 0.16);
   }
@@ -480,11 +487,9 @@
     pointer-events: none;
   }
   .window .box {
-    padding: 0 8px 4px;
+    padding: 4px;
   }
   .window .plus {
-    width: 28px;
-    height: 28px;
     background: var(--ring);
     color: #fff;
   }
