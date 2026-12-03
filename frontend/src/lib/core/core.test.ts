@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { dow, monthWeeks, weekStart, weekdayOrder } from "./dates";
 import { offDayChecker } from "./holidays";
-import { isActiveOn, layoutWeek, runsOf, type Span } from "./layout";
+import { calendarOrder, isActiveOn, laneOrder, layoutWeek, runsOf, type Span } from "./layout";
 import { parseQuick } from "./parseQuick";
 
 const T = "2026-12-01"; // 화요일
@@ -73,6 +73,24 @@ describe("layoutWeek", () => {
       [2, 0],
       [1, 1],
     ]);
+  });
+});
+
+describe("달력 순서", () => {
+  it("먼저 시작한 것, 같은 날이면 시각 있는 것을 시각순으로, 그다음 등록순", () => {
+    const items = [
+      { ...span(1, "2026-12-03", "2026-12-03"), time: "" },
+      { ...span(2, "2026-12-03", "2026-12-03"), time: "14:00" },
+      { ...span(3, "2026-12-03", "2026-12-03"), time: "09:30" },
+      { ...span(4, "2026-12-02", "2026-12-03"), time: "" },
+    ];
+    expect([...items].sort(calendarOrder).map((t) => t.id)).toEqual([4, 3, 2, 1]);
+  });
+  it("오른쪽 칸 순서는 달력 칸의 줄 순서를 따른다 (빈 줄에 나중 것이 들어간 경우)", () => {
+    // 1 은 월~화, 2 는 화~금, 3 은 수요일 하루. 3 은 1 이 비운 첫 줄에 들어가 수요일 칸에서 2 보다 위에 있다.
+    const items = [span(1, "2026-11-30", "2026-12-01"), span(2, "2026-12-01", "2026-12-04"), span(3, "2026-12-02", "2026-12-02")];
+    const onWednesday = [items[1]!, items[2]!];
+    expect(onWednesday.sort(laneOrder(items, "2026-11-29", (t) => String(t.id))).map((t) => t.id)).toEqual([3, 2]);
   });
 });
 

@@ -90,7 +90,7 @@ func tasksCSV(tasks []domain.Task, chips []domain.Chip) ([]byte, error) {
 	buf.WriteString("\xEF\xBB\xBF")
 	w := csv.NewWriter(&buf)
 	w.UseCRLF = true
-	rows := [][]string{{"제목", "시작일", "마감일", "상태", "우선순위", "칩", "멈춘 사유", "반복", "완료일", "체크리스트", "메모"}}
+	rows := [][]string{{"제목", "시작일", "마감일", "시각", "상태", "우선순위", "칩", "멈춘 사유", "반복", "완료일", "체크리스트", "메모"}}
 	for _, t := range tasks {
 		names := make([]string, 0, len(t.ChipIDs))
 		for _, id := range t.ChipIDs {
@@ -113,7 +113,7 @@ func tasksCSV(tasks []domain.Task, chips []domain.Chip) ([]byte, error) {
 			}
 		}
 		rows = append(rows, []string{
-			t.Title, t.Start, t.Due, t.Status.Label(), priorityLabel[t.Priority],
+			t.Title, t.Start, t.Due, t.Time, t.Status.Label(), priorityLabel[t.Priority],
 			strings.Join(names, ", "), t.HoldReason, repeatLabel[t.Repeat], t.DoneAt, checks, strings.Join(notes, "\n"),
 		})
 	}

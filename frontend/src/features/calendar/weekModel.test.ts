@@ -3,7 +3,7 @@ import { offDayChecker } from "$lib/core/holidays";
 
 const isOffDay = offDayChecker({ "2026-12-25": "성탄절" });
 import type { Span } from "$lib/core/layout";
-import { buildWeek, lanesThatFit, MIN_WEEK_HEIGHT, monthOfWeek, revealTop, weekHeightFor } from "./weekModel";
+import { buildWeek, fitWeek, lanesThatFit, MIN_WEEK_HEIGHT, monthOfWeek, revealTop, weekHeightFor } from "./weekModel";
 
 describe("연속 달력", () => {
   it("주 높이는 달력 높이의 5분의 1, 막대 두 줄 높이보다 낮아지지 않는다", () => {
@@ -49,7 +49,13 @@ describe("buildWeek", () => {
     const items = [span(1, "2026-12-03", "2026-12-03"), span(2, "2026-12-03", "2026-12-03"), span(3, "2026-12-03", "2026-12-04")];
     const week = buildWeek(items, "2026-11-29", 2, never);
     expect(week.pieces).toHaveLength(2);
-    expect(week.days.map((d) => d.hidden)).toEqual([0, 0, 0, 0, 1, 0, 0]); // 기간이 긴 것이 위로 가므로 하루짜리 하나가 밀린다
+    expect(week.days.map((d) => d.hidden)).toEqual([0, 0, 0, 0, 1, 1, 0]); // 등록순으로 줄을 받으므로 나중에 등록한 이틀짜리가 밀린다
+  });
+
+  it("넘치는 날이 있으면 칸 맨 아래 '+N개' 줄 자리를 비운다", () => {
+    const items = [1, 2, 3, 4].map((id) => span(id, "2026-12-03", "2026-12-03"));
+    expect(fitWeek(items, "2026-11-29", 140, never).pieces).toHaveLength(2); // 3줄 높이지만 한 줄을 "+2개" 에 내준다
+    expect(fitWeek(items.slice(0, 3), "2026-11-29", 140, never).pieces).toHaveLength(3); // 다 들어가면 세 줄을 모두 쓴다
   });
 });
 
@@ -61,8 +67,9 @@ describe("lanesThatFit", () => {
   });
 
   it("주는 최소 높이 아래로 줄지 않으므로 낮은 창에서도 두 줄은 그린다", () => {
-    expect(MIN_WEEK_HEIGHT).toBe(102);
+    expect(MIN_WEEK_HEIGHT).toBe(122);
     expect(lanesThatFit(MIN_WEEK_HEIGHT)).toBe(2);
+    expect(lanesThatFit(MIN_WEEK_HEIGHT, true)).toBe(2); // "+N개" 줄을 비워도 두 줄은 남는다
     expect(lanesThatFit(82)).toBe(2); // 창 높이 720 에 6주짜리 달
     expect(lanesThatFit(0)).toBe(2); // 높이를 재기 전
   });

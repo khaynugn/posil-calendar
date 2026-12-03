@@ -65,7 +65,7 @@
   {:else}
     <StatusButton status={task.status} onclick={() => actions.cycleStatus(task)} />
   {/if}
-  <span class="title">{task.title}</span>
+  <span class="title">{#if task.time}<span class="time">{task.time}</span>{/if}{task.title}</span>
   {#if showFlag}<span class="flag" title="우선순위 높음"><Icon name="flag" size={14} /></span>{/if}
   {#if note.text}<span class="note" class:late={note.late}>{note.text}</span>{/if}
   {#if hue !== undefined}<i class="dot hue-dot" style:--h={hue}></i>{/if}
@@ -102,6 +102,12 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .time {
+    margin-right: 7px;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    color: var(--tx-3);
   }
   .done .title {
     text-decoration: line-through;

@@ -1,8 +1,9 @@
 <!--
   할 일 추가 입력 칸. 달력 머리 줄과 빠른 입력 창이 함께 쓴다.
   한 줄에 적은 글을 풀어(기간 · 우선순위 · 칩) 글에서 찾은 값만 아래에 미리 보여 주고, Enter 로 저장한다.
-  오른쪽 버튼으로 날짜 · 마감일 · 우선순위를 바로 고를 수도 있다. 글에 적은 값이 버튼으로 고른 값보다 먼저다.
-  하루짜리가 기본이라 처음엔 「날짜」 버튼만 있고, 날짜를 고른 뒤에야 「+ 마감」이 나타난다.
+  오른쪽 버튼으로 날짜 · 마감일 · 시간 · 우선순위를 바로 고를 수도 있다. 글에 적은 값이 버튼으로 고른 값보다 먼저다.
+  하루짜리가 기본이라 처음엔 「날짜」 버튼만 있고, 날짜가 정해진 뒤에야 「+ 마감」 · 「시간」이 나타난다.
+  시간은 글에서 읽지 않고 버튼으로만 고른다 (「3시 방향 점검」 같은 제목을 시각으로 잘못 읽지 않게).
   팝업(달력 · 우선순위)은 달력 머리 줄에서는 버튼 아래에 떠 있고, 빠른 입력 창에서는 카드 안에서 아래로 펼쳐진다
   (창이 곧 카드라 창 밖으로 띄울 수 없다. QuickWindow 가 늘어난 카드 높이에 창을 맞춘다).
   마감일을 직접 고르기 전에는 마감일이 시작일을 따라간다.
@@ -22,6 +23,7 @@
   import Icon from "$lib/ui/Icon.svelte";
   import PriorityChip from "$lib/ui/PriorityChip.svelte";
   import SpreadMenu from "$lib/ui/SpreadMenu.svelte";
+  import TimePicker from "$lib/ui/TimePicker.svelte";
   import { PRIORITY_OPTIONS } from "$lib/ui/priority";
 
   interface Props {
@@ -41,7 +43,7 @@
   type DateField = (typeof DATE_FIELDS)[number]["field"];
   const NO_DATES: DateRange = { start: "", due: "" };
 
-  type Popover = DateField | "priority";
+  type Popover = DateField | "time" | "priority";
 
   let text = $state("");
   let saving = $state(false);
@@ -50,6 +52,8 @@
   // 마감일을 직접 골랐는지. 고르기 전에는 시작일을 바꿀 때마다 마감일이 같은 날로 따라온다.
   let dueChosen = $state(false);
   let pickedPriority = $state(Priority.PriorityNormal);
+  // 버튼으로 고른 시작 시각 "HH:MM". 날짜가 없으면 저장하지 않는다.
+  let pickedTime = $state("");
   let popover = $state<Popover | null>(null);
   let root: HTMLDivElement | undefined = $state();
   let input: HTMLInputElement | undefined = $state();
@@ -80,6 +84,7 @@
     picked = NO_DATES;
     dueChosen = false;
     pickedPriority = Priority.PriorityNormal;
+    pickedTime = "";
     popover = null;
   }
 
@@ -105,7 +110,7 @@
   async function submit() {
     if (!parsed.title || saving) return;
     saving = true;
-    const task = await actions.add({ title: parsed.title, start, due, priority, chipNames: parsed.chips });
+    const task = await actions.add({ title: parsed.title, start, due, time: start ? pickedTime : "", priority, chipNames: parsed.chips });
     saving = false;
     if (!task) return;
     toast.show(task.start ? `${mdw(task.start)}에 추가` : "날짜 미정에 추가");
@@ -150,6 +155,15 @@
     >
       {#snippet children(o)}<PriorityChip value={o.value} />{/snippet}
     </SpreadMenu>
+  {:else if which === "time"}
+    <TimePicker
+      inline={docked}
+      value={pickedTime}
+      onpick={(time) => {
+        pickedTime = time;
+        closePopover();
+      }}
+    />
   {:else}
     <!-- 마감일은 직접 고르기 전까지 시작일과 같으므로, 고른 것으로 치지 않는다 -->
     <DatePicker
@@ -192,6 +206,19 @@
         </span>
         {/if}
       {/each}
+
+      {#if start}
+        <span class="anchor" data-popover-anchor>
+          <button type="button" class="option" class:set={pickedTime !== ""} title="시간 고르기" onclick={() => toggle("time")}>
+            {#if pickedTime}
+              <ChipPill hue={285}>{pickedTime}</ChipPill>
+            {:else}
+              <Icon name="clock" size={16} />시간
+            {/if}
+          </button>
+          {#if popover === "time" && !docked}{@render popup("time")}{/if}
+        </span>
+      {/if}
 
       <span class="anchor" data-popover-anchor>
         <button

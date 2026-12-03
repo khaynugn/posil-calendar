@@ -94,7 +94,7 @@
     <i class="grip left" onpointerdown={(e) => startResize(e, "start")}></i>
   {/if}
   <span class="title">
-    {#if piece.lead}{task.title}{/if}
+    {#if piece.lead}{#if task.time}<span class="time">{task.time}</span>{/if}{task.title}{/if}
   </span>
   {#if showFlag}<span class="flag" title="우선순위 높음"><Icon name="flag" size={13} /></span>{/if}
   {#if piece.endsHere && !planned}
@@ -155,6 +155,12 @@
     padding-left: 8px;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  .time {
+    margin-right: 5px;
+    font-size: 11.5px;
+    font-variant-numeric: tabular-nums;
+    opacity: 0.65;
   }
   .flag {
     display: grid;

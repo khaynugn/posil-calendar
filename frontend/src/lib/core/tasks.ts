@@ -1,6 +1,6 @@
 // 업무 목록에서 화면에 보여 줄 것을 골라내는 계산. 화면 틀도 Go 도 모르는 순수 함수다.
 import { addDays, diffDays, md, weekdayName, type ISODate } from "./dates";
-import { isActiveOn } from "./layout";
+import { calendarOrder, isActiveOn } from "./layout";
 
 // 상태 값. Go 쪽 internal/domain/task.go 와 같아야 한다 (DB 의 CHECK 제약으로도 고정되어 있다).
 export const STATUS = { todo: "todo", doing: "doing", hold: "hold", done: "done" } as const;
@@ -50,14 +50,14 @@ export interface DaySummary<T> {
   done: T[];
 }
 
-/** 고른 날짜의 정리: 기한 지남, 할 일, 완료 */
+/** 고른 날짜의 정리: 기한 지남, 할 일, 완료. 각 묶음은 달력과 같은 순서(calendarOrder)다 */
 export function summarizeDay<T extends TaskLike>(tasks: T[], day: ISODate, today: ISODate, isOff: (d: ISODate) => boolean): DaySummary<T> {
   const on = (t: T) => isActiveOn(t, day, isOff);
   return {
-    overdue: day === today ? tasks.filter((t) => !isDone(t) && t.due !== "" && t.due < day).sort(byPriority) : [],
-    todo: tasks.filter((t) => !isDone(t) && on(t)).sort(byPriority),
+    overdue: day === today ? tasks.filter((t) => !isDone(t) && t.due !== "" && t.due < day).sort(calendarOrder) : [],
+    todo: tasks.filter((t) => !isDone(t) && on(t)).sort(calendarOrder),
     // 날짜가 있는 업무는 일찍 끝내도 제 날짜에만 나온다. 날짜 미정이던 업무는 걸칠 날이 없으므로 끝낸 날에 보여 준다.
-    done: tasks.filter((t) => isDone(t) && (t.start === "" ? t.doneAt === day : on(t))),
+    done: tasks.filter((t) => isDone(t) && (t.start === "" ? t.doneAt === day : on(t))).sort(calendarOrder),
   };
 }
 

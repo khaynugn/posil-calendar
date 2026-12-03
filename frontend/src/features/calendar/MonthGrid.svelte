@@ -19,7 +19,7 @@
   import { prefs } from "$lib/state/prefs.svelte";
   import { ui, type CalendarJump } from "$lib/state/ui.svelte";
   import WeekRow from "./WeekRow.svelte";
-  import { BAR, buildWeek, lanesThatFit, monthOfWeek, revealTop, weekHeightFor, WEEKS_IN_VIEW } from "./weekModel";
+  import { BAR, fitWeek, monthOfWeek, revealTop, weekHeightFor, WEEKS_IN_VIEW } from "./weekModel";
 
   interface Props {
     /** 달력에 그릴 업무 (걸러 보기를 거친 것) */
@@ -76,8 +76,7 @@
   const isOff = $derived(prefs.skipOffDays ? data.isOffDay : () => false);
   const weekHeight = $derived(weekHeightFor(gridHeight));
   const weekStarts = $derived(Array.from({ length: count }, (_, i) => addDays(first, i * 7)));
-  // 주 높이에 따라 한 주에 그릴 수 있는 줄 수가 달라진다. 넘치는 것은 날짜 옆 "+N" 으로 표시된다.
-  const maxLanes = $derived(lanesThatFit(weekHeight));
+  // 주 높이에 따라 한 주에 그릴 수 있는 줄 수가 달라진다. 넘치는 것은 칸 맨 아래 "+N개" 로 표시된다 (fitWeek).
   // 기간을 조절하는 동안에는 저장 전이라도 끌고 있는 기간으로 그려 보여 준다.
   // 반복 업무의 앞으로 올 건은 그려 둔 범위 안에서만 계산해 흐리게 더한다 (저장된 것은 지금 건 하나).
   // 매일 반복은 건이 많아 계산이 무거우므로, 기간을 끄는 동안 다시 계산하지 않게 따로 둔다.
@@ -89,7 +88,7 @@
     const real = tasks.map((t) => (t.id === r.id ? { ...t, start: r.start, due: r.due } : t));
     return [...real, ...planned.filter((t) => t.id !== r.id)];
   });
-  const weeks = $derived(weekStarts.map((ws) => buildWeek(shown, ws, maxLanes, isOff)));
+  const weeks = $derived(weekStarts.map((ws) => fitWeek(shown, ws, weekHeight, isOff)));
 
   const indexOf = (date: ISODate): number => Math.floor(diffDays(first, date) / 7);
 

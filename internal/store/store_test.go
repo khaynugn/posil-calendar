@@ -56,13 +56,13 @@ func TestCreateAndListTasks(t *testing.T) {
 	}
 
 	created, err := s.CreateTask(ctx, domain.TaskInput{
-		Title: "견적 비교", Start: "2026-12-03", Due: "2026-12-08",
+		Title: "견적 비교", Start: "2026-12-03", Due: "2026-12-08", Time: "14:30",
 		Priority: domain.PriorityHigh, ChipIDs: []int64{doc.ID, buy.ID},
 	}, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if created.Status != domain.StatusTodo || created.DoneAt != "" || created.Start != "2026-12-03" {
+	if created.Status != domain.StatusTodo || created.DoneAt != "" || created.Start != "2026-12-03" || created.Time != "14:30" {
 		t.Fatalf("만든 업무 = %+v", created)
 	}
 	// 칩은 붙인 순서를 지킨다.

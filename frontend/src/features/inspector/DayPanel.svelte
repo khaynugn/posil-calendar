@@ -1,9 +1,9 @@
 <!-- 고른 날짜의 정리: 기한 지남(오늘만), 할 일, 완료, 반복 예정 -->
 <script lang="ts">
-  import { toDate, weekdayName, type ISODate } from "$lib/core/dates";
-  import { isActiveOn } from "$lib/core/layout";
+  import { addDays, toDate, weekdayName, weekStart, type ISODate } from "$lib/core/dates";
+  import { isActiveOn, laneOrder } from "$lib/core/layout";
   import { itemKey, plannedBetween } from "$lib/core/repeat";
-  import { summarizeDay, withChip } from "$lib/core/tasks";
+  import { calendarItems, summarizeDay, withChip } from "$lib/core/tasks";
   import { actions } from "$lib/state/actions";
   import { clock } from "$lib/state/clock.svelte";
   import { data } from "$lib/state/data.svelte";
@@ -26,12 +26,18 @@
   const summary = $derived(summarizeDay(tasks, day, clock.today, isOff));
   // 반복 업무의 앞으로 올 건 중 이날에 걸치는 것 (저장된 것은 지금 건 하나라 위 묶음에는 없다)
   const planned = $derived(plannedBetween(tasks, clock.today, day, day, data.isOffDay).filter((t) => isActiveOn(t, day, isOff)));
+  // 목록은 달력의 그 날짜 칸에 보이는 위에서 아래 순서를 따른다. 달력(MonthGrid)이 그 주에 그리는 것과 같은 목록으로 줄을 다시 배정해 쓴다.
+  const ws = $derived(weekStart(day, prefs.weekFirst));
+  const order = $derived.by(() => {
+    const shown = calendarItems(tasks, ui.hideDone);
+    return laneOrder([...shown, ...plannedBetween(shown, clock.today, ws, addDays(ws, 6), data.isOffDay)], ws, itemKey);
+  });
   const groups = $derived(
     [
       { name: "기한 지남", tone: "late", tasks: summary.overdue },
-      { name: "할 일", tone: "", tasks: summary.todo },
-      { name: "완료", tone: "finished", tasks: summary.done },
-      { name: "예정", tone: "", tasks: planned },
+      { name: "할 일", tone: "", tasks: [...summary.todo].sort(order) },
+      { name: "완료", tone: "finished", tasks: [...summary.done].sort(order) },
+      { name: "예정", tone: "", tasks: [...planned].sort(order) },
     ].filter((g) => g.tasks.length > 0),
   );
 </script>

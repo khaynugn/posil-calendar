@@ -1,6 +1,7 @@
 <!--
   업무 한 건의 상세. 칸을 고치면 바로 저장된다 (글 칸은 Enter 를 누르거나 칸을 벗어날 때).
   날짜는 하루짜리가 기본이라 날짜 하나만 보이고, 「+ 마감일」을 눌러야 기간이 된다. 날짜를 누르면 이 칸 안에 작은 달력이 펼쳐진다.
+  시작 시각은 날짜 옆 「+ 시간」으로 고른다 (날짜가 있을 때만).
 -->
 <script lang="ts">
   import { onMount } from "svelte";
@@ -19,6 +20,7 @@
   import IconButton from "$lib/ui/IconButton.svelte";
   import Segmented from "$lib/ui/Segmented.svelte";
   import StatusIcon from "$lib/ui/StatusIcon.svelte";
+  import TimePicker from "$lib/ui/TimePicker.svelte";
   import { PRIORITY_OPTIONS } from "$lib/ui/priority";
 
   interface Props {
@@ -42,8 +44,8 @@
 
   let titleInput: HTMLInputElement | undefined = $state();
   let newChip = $state("");
-  /** 달력을 펼친 날짜 칸 */
-  let picking = $state<"start" | "due" | null>(null);
+  /** 달력 · 시간 목록을 펼친 칸 */
+  let picking = $state<"start" | "due" | "time" | null>(null);
 
   const multiDay = $derived(task.start !== "" && task.start !== task.due);
   const progress = $derived(checkProgress(task));
@@ -69,8 +71,8 @@
     if (!(await actions.update(task.id, patch))) input.value = original;
   }
 
-  /** 같은 날짜 칸을 다시 누르면 달력을 접는다. */
-  function togglePicker(field: "start" | "due") {
+  /** 같은 칸을 다시 누르면 달력 · 시간 목록을 접는다. */
+  function togglePicker(field: "start" | "due" | "time") {
     picking = picking === field ? null : field;
   }
 
@@ -79,6 +81,12 @@
     picking = null;
     const next = editedRange(task, field, value);
     if (next.start !== task.start || next.due !== task.due) actions.setRange(task.id, next);
+  }
+
+  /** 시간 목록에서 골랐을 때. 「지우기」(빈 글자)는 시각을 지운다. */
+  function pickTime(value: string) {
+    picking = null;
+    if (value !== task.time) actions.update(task.id, { time: value });
   }
 
   /** 달력이 펼쳐져 있을 때의 Esc 는 달력만 접는다. 상세를 닫는 Esc 보다 먼저 받는다. */
@@ -160,6 +168,13 @@
         <button type="button" class="date" class:open={picking === "start"} aria-expanded={picking === "start"} title={multiDay ? "시작일 고르기" : "날짜 고르기"} onclick={() => togglePicker("start")}>
           {task.start ? `${monthDay(task.start)} (${weekdayName(task.start)})` : "날짜 없음"}
         </button>
+        {#if task.start && task.time}
+          <button type="button" class="date" class:open={picking === "time"} aria-expanded={picking === "time"} title="시간 고르기" onclick={() => togglePicker("time")}>
+            {task.time}
+          </button>
+        {:else if task.start}
+          <button type="button" class="add-due" class:open={picking === "time"} aria-expanded={picking === "time"} onclick={() => togglePicker("time")}>+ 시간</button>
+        {/if}
         {#if multiDay}
           <span class="word">부터</span>
         {:else if task.start}
@@ -177,20 +192,23 @@
       {/if}
     </div>
   </div>
-  {#if picking}
+  {#if picking === "time"}
+    <TimePicker inline value={task.time} onpick={pickTime} />
+  {:else if picking}
     <!-- 오른쪽 칸은 스크롤되는 좁은 칸이라 떠 있는 달력은 잘린다. 칸 안에 펼친다.
          시작일 · 마감일 칸을 바꿔 누르면 새로 열어서 그 날짜가 든 달부터 보여 준다 -->
     {#key picking}
+    {@const field = picking === "due" ? "due" : "start"}
     <DatePicker
       inline
-      label={picking === "start" ? "시작일 고르기" : "마감일 고르기"}
-      value={picking === "start" ? task.start : multiDay ? task.due : ""}
+      label={field === "start" ? "시작일 고르기" : "마감일 고르기"}
+      value={field === "start" ? task.start : multiDay ? task.due : ""}
       range={task.start ? { start: task.start, due: task.due } : undefined}
-      clearable={picking === "start"}
+      clearable={field === "start"}
       today={clock.today}
       weekFirst={prefs.weekFirst}
       holidayName={(date) => data.holidayName(date)}
-      onpick={(date) => pickDate(picking ?? "start", date)}
+      onpick={(date) => pickDate(field, date)}
     />
     {/key}
   {/if}
@@ -304,6 +322,7 @@
   }
   .line {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 6px;
   }

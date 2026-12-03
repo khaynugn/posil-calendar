@@ -61,7 +61,7 @@
       >
         <span class="num"><span class="digits">{dayLabel(day.date)}</span></span>
         {#if holiday}<span class="holiday" title={holiday}>{holiday}</span>{/if}
-        {#if day.hidden}<span class="more">+{day.hidden}</span>{/if}
+        {#if day.hidden}<span class="more">+{day.hidden}개</span>{/if}
       </button>
     {/each}
   </div>
@@ -107,7 +107,7 @@
     align-items: baseline;
     gap: 2px;
     /*
-      숫자는 왼쪽 위에 놓고 공휴일 이름은 그 옆에 붙인다. "+N" 만 오른쪽 위로 보낸다.
+      숫자는 왼쪽 위에 놓고 공휴일 이름은 그 옆에 붙인다. "+N개" 는 칸 맨 아래에 따로 둔다.
       글자에서 칸 가장자리까지의 여백이 왼쪽 · 위쪽 · 오른쪽 모두 같게(화면에서 재면 13px) 맞춘 값이다:
       숫자 왼쪽(여백 7 + 숫자 동그라미 안쪽 5), 위쪽(여백 7 + 동그라미 안에서 글자 위 6), 오른쪽(여백 12). 나머지 1px 는 글자 자체의 빈 테두리다.
       오른쪽 여백은 긴 공휴일 이름이 "…" 까지 포함해 넘지 않는 한도다.
@@ -218,13 +218,19 @@
     white-space: nowrap;
     text-overflow: ellipsis;
   }
+  /* 줄이 모자라 그리지 못한 건수: 칸 맨 아래, 막대 왼쪽 끝 선에 맞춘 작은 알약. 이 줄 자리는 fitWeek 가 비워 둔다 */
   .more {
-    flex: none;
-    /* 칸의 오른쪽 끝으로 보낸다. 공휴일 이름과는 4px 이상 떨어진다 */
-    margin-left: auto;
-    padding-left: 4px;
+    position: absolute;
+    left: 5px;
+    bottom: 4px;
+    height: 18px;
+    padding: 0 8px;
+    border-radius: 9px;
+    background: var(--fill-strong);
     font-size: 12px;
-    color: var(--tx-3);
+    font-weight: 600;
+    line-height: 18px;
+    color: var(--tx-2);
   }
 
   /* 막대 층은 날짜 칸을 덮고 있다. 막대가 없는 빈 자리를 누르면 아래 날짜 칸이 눌리게 한다 */
