@@ -37,7 +37,6 @@
     { value: Kind.KindTask, label: "업무", hue: 250 },
     { value: Kind.KindEvent, label: "일정", hue: 340 },
   ] as const;
-  const EXAMPLE = "금요일까지 견적 비교 !높음 #구매";
 
   const DATE_FIELDS = [
     { field: "start", label: "날짜", title: "날짜 고르기" },
@@ -228,10 +227,9 @@
     </div>
   </div>
 
-  <div class="preview">
-    {#if isEmpty}
-      <span class="example">{EXAMPLE}</span>
-    {:else}
+  <!-- 아무것도 적거나 고르지 않았으면 미리 보기 줄을 두지 않는다 -->
+  {#if !isEmpty}
+    <div class="preview">
       {#if start}
         <ChipPill hue={285}>{dayCount > 1 ? `${mdw(start)} ~ ${mdw(due)} · ${dayCount}일` : mdw(start)}</ChipPill>
       {:else}
@@ -242,8 +240,8 @@
         {@const chip = data.findChip(name)}
         <ChipPill hue={chip?.hue}>{chip?.name ?? `#${name}`}</ChipPill>
       {/each}
-    {/if}
-  </div>
+    </div>
+  {/if}
 </div>
 
 <style>

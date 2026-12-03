@@ -1,7 +1,7 @@
 <!--
   빠른 입력 창: 다른 프로그램을 쓰는 중에 전역 단축키로 뜨는 작은 창.
   추가하면 입력 카드는 걷고 「12/4 (금)에 추가」 알림만 잠깐 보여 준 뒤 창을 닫는다.
-  창 자체는 투명하고, 그 안에 살짝 비치는 흰 카드를 그린다. 기한 달력 같은 팝업은 카드 아래의 투명한 자리에 뜬다.
+  창 자체는 투명하고, 그 안에 흰 카드를 그린다 (카드는 불투명하게: 비치면 뒤 프로그램의 글자가 카드 위에 보인다). 기한 달력 같은 팝업은 카드 아래의 투명한 자리에 뜬다.
 -->
 <script lang="ts">
   import { onMount } from "svelte";
@@ -102,12 +102,10 @@
   }
   .card {
     position: relative;
-    padding: 10px 12px 2px;
+    padding: 6px 12px;
     border-radius: 24px;
-    background: rgb(255 255 255 / 0.92);
-    box-shadow:
-      0 0 0 7px oklch(0.8 0.1 285 / 0.14),
-      0 14px 34px rgb(20 20 60 / 0.3);
+    background: var(--surface);
+    box-shadow: 0 14px 34px rgb(20 20 60 / 0.3);
   }
   /* 그라데이션 테두리: 안쪽을 비워 테두리만 남긴다 */
   .card::before {
