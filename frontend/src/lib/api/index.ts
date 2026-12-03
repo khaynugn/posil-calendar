@@ -34,6 +34,7 @@ const NO_CHANGE: RawPatch = {
   start: null,
   due: null,
   time: null,
+  dueTime: null,
   status: null,
   priority: null,
   holdReason: null,

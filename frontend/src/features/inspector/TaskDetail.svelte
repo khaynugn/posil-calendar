@@ -1,8 +1,8 @@
 <!--
   업무 한 건의 상세. 칸을 고치면 바로 저장된다 (글 칸은 Enter 를 누르거나 칸을 벗어날 때).
-  속성은 「아이콘 · 이름 · 값」 줄로 놓는다. 상태 · 우선순위 · 시간 · 반복 · 칩은 값을 누르면 그 아래에 목록이 떠서 다른 줄을 덮고,
-  날짜 · 마감 달력은 오른쪽 칸 너비를 거의 다 써서 떠 있으면 칸 밖으로 잘리므로 그 줄 아래에 펼친다.
-  날짜는 하루짜리가 기본이고, 마감을 고르면 기간이 된다. 시간 · 마감은 날짜가 있을 때만 보인다.
+  속성은 「아이콘 · 이름 · 값」 줄로 놓는다. 상태 · 우선순위 · 시각 · 반복 · 칩은 값을 누르면 그 아래에 목록이 떠서 다른 줄을 덮고,
+  날짜 달력은 오른쪽 칸 너비를 거의 다 써서 떠 있으면 칸 밖으로 잘리므로 그 줄 아래에 펼친다.
+  하루짜리는 「일정」 한 줄(날짜, 시작 ~ 종료 시각, + 마감), 기간이면 「시작」 · 「마감」 두 줄(각각 날짜와 시각)이다.
 -->
 <script lang="ts">
   import { onMount } from "svelte";
@@ -48,7 +48,7 @@
   let titleInput: HTMLInputElement | undefined = $state();
   let newChip = $state("");
   /** 펼친 목록 · 달력. 한 번에 하나만 연다 */
-  type Open = "status" | "priority" | "repeat" | "chips" | "start" | "due" | "time";
+  type Open = "status" | "priority" | "repeat" | "chips" | "start" | "due" | "startTime" | "dueTime";
   let open = $state<Open | null>(null);
 
   const multiDay = $derived(task.start !== "" && task.start !== task.due);
@@ -97,9 +97,10 @@
   }
 
   /** 시간 목록에서 골랐을 때. 「지우기」(빈 글자)는 시각을 지운다. */
-  function pickTime(value: string) {
+  function pickTime(which: "startTime" | "dueTime", value: string) {
     open = null;
-    if (value !== task.time) actions.update(task.id, { time: value });
+    if (which === "startTime" && value !== task.time) actions.update(task.id, { time: value });
+    if (which === "dueTime" && value !== task.dueTime) actions.update(task.id, { dueTime: value });
   }
 
   /** 목록 · 달력이 펼쳐져 있을 때의 Esc 는 그것만 접는다. 상세를 닫는 Esc 보다 먼저 받는다. */
@@ -133,6 +134,24 @@
 </script>
 
 <svelte:window onkeydowncapture={onWindowKeydown} onclick={onWindowClick} />
+
+<!-- 날짜 단추: 누르면 그 줄 아래에 달력이 펼쳐진다 -->
+{#snippet dateButton(field: "start" | "due")}
+  <button type="button" class="value" class:empty={!task.start} class:open={open === field} aria-expanded={open === field} onclick={() => toggle(field)}>
+    {task.start ? dayLabel(field === "start" ? task.start : task.due) : "날짜 미정"}
+  </button>
+{/snippet}
+
+<!-- 시각 단추: 누르면 바로 아래에 시 · 분 목록이 떠서 다른 줄을 덮는다 -->
+{#snippet timeButton(which: "startTime" | "dueTime")}
+  {@const value = which === "startTime" ? task.time : task.dueTime}
+  <span class="anchor time" data-popover-anchor>
+    <button type="button" class="value" class:empty={!value} class:open={open === which} aria-expanded={open === which} onclick={() => toggle(which)}>
+      {value || (which === "startTime" || multiDay ? "시간" : "종료")}
+    </button>
+    {#if open === which}<TimePicker {value} onpick={(time) => pickTime(which, time)} />{/if}
+  </span>
+{/snippet}
 
 <!-- 시작일 · 마감일 달력. 바꿔 누르면 새로 열어서 그 날짜가 든 달부터 보여 준다 -->
 {#snippet datePicker(field: "start" | "due")}
@@ -212,38 +231,47 @@
       {/if}
     </span>
 
-    <Icon name="calendar" />
-    <span class="name">날짜</span>
-    <span>
-      <button type="button" class="value" class:empty={!task.start} class:open={open === "start"} aria-expanded={open === "start"} onclick={() => toggle("start")}>
-        {task.start ? dayLabel(task.start) : "날짜 미정"}
-      </button>
-    </span>
-    {#if open === "start"}{@render datePicker("start")}{/if}
-
-    <!-- 시간 · 마감은 날짜가 있어야 정할 수 있다 -->
-    {#if task.start}
-      <Icon name="clock" />
-      <span class="name">시간</span>
-      <span class="anchor time" data-popover-anchor>
-        <button type="button" class="value" class:empty={!task.time} class:open={open === "time"} aria-expanded={open === "time"} onclick={() => toggle("time")}>
-          {task.time || "비어 있음"}
-        </button>
-        {#if open === "time"}<TimePicker value={task.time} onpick={pickTime} />{/if}
+    <!--
+      날짜 미정 · 하루짜리: 「일정」 한 줄에 날짜와 「시작 ~ 종료」 시각. 「+ 마감」으로 다른 날을 고르면 기간이 된다.
+      기간: 「시작」 · 「마감」 두 줄에 각각 날짜와 시각. 종료 시각과 마감 시각은 같은 값(dueTime)이다.
+    -->
+    {#if multiDay}
+      <Icon name="calendar" />
+      <span class="name">시작</span>
+      <span class="line">
+        {@render dateButton("start")}
+        {@render timeButton("startTime")}
       </span>
+      {#if open === "start"}{@render datePicker("start")}{/if}
 
       <Icon name="calendarDue" />
       <span class="name">마감</span>
-      <span class="due">
-        <button type="button" class="value" class:empty={!multiDay} class:open={open === "due"} aria-expanded={open === "due"} onclick={() => toggle("due")}>
-          {multiDay ? dayLabel(task.due) : "비어 있음"}
-        </button>
-        {#if multiDay}
-          <span class="days">{diffDays(task.start, task.due) + 1}일</span>
-          <IconButton icon="x" title="마감 빼기 (하루짜리로)" size={24} iconSize={13} onclick={() => pickDate("due", task.start)} />
-        {/if}
+      <span class="line">
+        {@render dateButton("due")}
+        {@render timeButton("dueTime")}
+        <span class="days">{diffDays(task.start, task.due) + 1}일</span>
+        <IconButton icon="x" title="마감 빼기 (하루짜리로)" size={24} iconSize={13} onclick={() => pickDate("due", task.start)} />
       </span>
       {#if open === "due"}{@render datePicker("due")}{/if}
+    {:else}
+      <Icon name="calendar" />
+      <span class="name">일정</span>
+      <span class="when">
+        <span class="line">
+          {@render dateButton("start")}
+          {#if task.start}
+            <button type="button" class="value add" class:open={open === "due"} aria-expanded={open === "due"} onclick={() => toggle("due")}>+ 마감</button>
+          {/if}
+        </span>
+        {#if task.start}
+          <span class="line">
+            {@render timeButton("startTime")}
+            <span class="tilde">~</span>
+            {@render timeButton("dueTime")}
+          </span>
+        {/if}
+      </span>
+      {#if open === "start"}{@render datePicker("start")}{:else if open === "due"}{@render datePicker("due")}{/if}
     {/if}
 
     <Icon name="repeat" />
@@ -375,12 +403,8 @@
     display: grid;
     color: var(--prio-color);
   }
-  .due {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-  }
   .days {
+    margin: 0 2px 0 4px;
     font-size: 12.5px;
     color: var(--tx-3);
     white-space: nowrap;
@@ -388,11 +412,32 @@
   .drawer {
     grid-column: 1 / -1;
   }
-  /* 시간 목록도 다른 목록(ListMenu)처럼 값의 왼쪽 끝에 맞춰 바로 아래에 띄운다 */
+  /* 시간 목록도 다른 목록(ListMenu)처럼 단추의 왼쪽 끝에 맞춰 바로 아래에 띄운다 */
   .time :global(.time-picker) {
     top: calc(100% + 4px);
-    left: -9px;
+    left: 0;
     transform: none;
+  }
+  /* 한 줄에 값 단추가 여럿(날짜 · 시각 · + 마감)일 때: 줄 전체를 안쪽 여백만큼 당기고 단추끼리는 붙인다 */
+  .when {
+    display: grid;
+  }
+  .line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-left: -9px;
+  }
+  .line .value {
+    margin-left: 0;
+  }
+  .add {
+    font-size: 13px;
+    color: var(--tx-3);
+  }
+  .tilde {
+    padding: 0 1px;
+    color: var(--tx-3);
   }
   .field {
     min-width: 0;

@@ -45,9 +45,13 @@ func TestMigrateFromV1KeepsData(t *testing.T) {
 	}
 	defer s.Close()
 
+	latest, err := latestSchemaVersion()
+	if err != nil {
+		t.Fatal(err)
+	}
 	var version int
-	if err := s.db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil || version != 2 {
-		t.Fatalf("스키마 판 = %d, %v", version, err)
+	if err := s.db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil || version != latest {
+		t.Fatalf("스키마 판 = %d (최신 %d), %v", version, latest, err)
 	}
 	tasks, err := s.ListTasks(ctx)
 	if err != nil || len(tasks) != 2 {
@@ -60,7 +64,7 @@ func TestMigrateFromV1KeepsData(t *testing.T) {
 	if report.ID != 1 {
 		t.Fatalf("업무 번호가 바뀌었다: %+v", tasks)
 	}
-	if report.Title != "주간보고" || report.Status != "doing" || report.Repeat != "weekly" || report.Start != "2026-12-04" ||
+	if report.Title != "주간보고" || report.Status != "doing" || report.Repeat != "weekly" || report.Start != "2026-12-04" || report.DueTime != "" ||
 		len(report.ChipIDs) != 1 || report.ChipIDs[0] != 5 || len(report.Checks) != 2 || !report.Checks[0].Done || len(report.Logs) != 1 {
 		t.Fatalf("옮긴 뒤 업무 = %+v", report)
 	}

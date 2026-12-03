@@ -44,6 +44,7 @@ func (t Task) NextOccurrence(today string, isOff func(date string) bool) (next T
 		Start:    nextStart.Format(DateLayout),
 		Due:      nextStart.Add(due.Sub(start)).Format(DateLayout), // 기간의 길이는 그대로
 		Time:     t.Time,
+		DueTime:  t.DueTime,
 		Status:   StatusTodo,
 		Priority: t.Priority,
 		Repeat:   t.Repeat,

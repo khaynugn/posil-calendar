@@ -168,7 +168,7 @@ func TestRestoreAndExport(t *testing.T) {
 		t.Fatalf("CSV = %v, %v", ok, err)
 	}
 	csv, _ := os.ReadFile(w.system.pickFile)
-	if !strings.HasPrefix(string(csv), "\uFEFF제목,") || !strings.Contains(string(csv), "백업에 들어갈 업무,2026-12-04,2026-12-04,,대기,보통,") {
+	if !strings.HasPrefix(string(csv), "\uFEFF제목,") || !strings.Contains(string(csv), "백업에 들어갈 업무,2026-12-04,,2026-12-04,,대기,보통,") {
 		t.Fatalf("CSV 내용 = %q", csv)
 	}
 	w.system.pickFile = filepath.Join(w.dir, "out.json")

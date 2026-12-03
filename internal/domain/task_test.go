@@ -63,16 +63,22 @@ func TestApplyPatch(t *testing.T) {
 		t.Fatalf("같은 상태 = %+v, %q, %v", same, log, err)
 	}
 
-	// 시각은 "HH:MM" 만 받고, 날짜 미정이 되면 함께 지워진다.
-	timed, _, err := base.Apply(TaskPatch{Time: ptr("09:30")}, today)
-	if err != nil || timed.Time != "09:30" {
+	// 시작 · 마감 시각은 "HH:MM" 만 받고, 날짜 미정이 되면 함께 지워진다.
+	timed, _, err := base.Apply(TaskPatch{Time: ptr("09:30"), DueTime: ptr("18:00")}, today)
+	if err != nil || timed.Time != "09:30" || timed.DueTime != "18:00" {
 		t.Fatalf("시각 = %+v, %v", timed, err)
 	}
 	if _, _, err := base.Apply(TaskPatch{Time: ptr("9:30")}, today); err == nil {
 		t.Fatal("잘못된 시각을 받았다")
 	}
-	if undated, _, _ := timed.Apply(TaskPatch{Start: ptr(""), Due: ptr("")}, today); undated.Time != "" {
-		t.Fatalf("날짜 미정인데 시각이 남았다: %q", undated.Time)
+	if _, _, err := base.Apply(TaskPatch{DueTime: ptr("24:00")}, today); err == nil {
+		t.Fatal("잘못된 마감 시각을 받았다")
+	}
+	if undated, _, _ := timed.Apply(TaskPatch{Start: ptr(""), Due: ptr("")}, today); undated.Time != "" || undated.DueTime != "" {
+		t.Fatalf("날짜 미정인데 시각이 남았다: %q %q", undated.Time, undated.DueTime)
+	}
+	if cleared, _, _ := timed.Apply(TaskPatch{DueTime: ptr("")}, today); cleared.DueTime != "" || cleared.Time != "09:30" {
+		t.Fatalf("마감 시각만 지우기 = %+v", cleared)
 	}
 
 	// 보내지 않은 항목은 그대로다.

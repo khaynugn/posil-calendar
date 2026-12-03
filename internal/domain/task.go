@@ -59,13 +59,16 @@ type Log struct {
 // Task 는 업무 한 건이다. 예전에는 업무 · 일정(상태 없음, 시각 있음)으로 나눴으나 2026-12-03 에 하나로 합쳤다.
 // DB 의 kind 열은 남아 있지만 읽지도 쓰지도 않는다 (넣을 때는 기본값 task 가 들어간다).
 // Start · Due 는 둘 다 빈 글자("날짜 미정")이거나 둘 다 날짜이며 Start <= Due 다.
-// Time 은 시작일의 시작 시각 "HH:MM" 이고, 없으면 빈 글자다. 날짜 미정이면 언제나 빈 글자다.
+// Time 은 시작일의 시작 시각, DueTime 은 마감일의 끝나는 시각이다 ("HH:MM", 없으면 빈 글자).
+// 하루짜리 업무도 DueTime 을 가질 수 있다 (같은 날 끝나는 시각). 날짜 미정이면 둘 다 언제나 빈 글자다.
+// 같은 날 안에서 DueTime 이 Time 보다 이른지는 따지지 않는다: 막대 끝을 끌어 기간을 줄이는 것이 시각 때문에 거절되지 않게.
 type Task struct {
 	ID         int64    `json:"id"`
 	Title      string   `json:"title"`
 	Start      string   `json:"start"`
 	Due        string   `json:"due"`
 	Time       string   `json:"time"`
+	DueTime    string   `json:"dueTime"`
 	Status     Status   `json:"status"`
 	Priority   Priority `json:"priority"`
 	HoldReason string   `json:"holdReason"`
@@ -82,6 +85,7 @@ type TaskInput struct {
 	Start    string   `json:"start"`
 	Due      string   `json:"due"`
 	Time     string   `json:"time"`
+	DueTime  string   `json:"dueTime"`
 	Priority Priority `json:"priority"`
 	ChipIDs  []int64  `json:"chipIds"`
 }
@@ -99,7 +103,7 @@ func (in TaskInput) Normalized() TaskInput {
 		in.Start = in.Due
 	}
 	if in.Start == "" {
-		in.Time = ""
+		in.Time, in.DueTime = "", ""
 	}
 	return in
 }
@@ -113,6 +117,9 @@ func (in TaskInput) Validate() error {
 		return fmt.Errorf("알 수 없는 우선순위: %d", in.Priority)
 	}
 	if err := validateTime(in.Time); err != nil {
+		return err
+	}
+	if err := validateTime(in.DueTime); err != nil {
 		return err
 	}
 	return ValidateRange(in.Start, in.Due)
@@ -180,7 +187,8 @@ type TaskPatch struct {
 	Title      *string   `json:"title"`
 	Start      *string   `json:"start"`
 	Due        *string   `json:"due"`
-	Time       *string   `json:"time"` // 빈 글자면 시각을 지운다
+	Time       *string   `json:"time"`    // 빈 글자면 시각을 지운다
+	DueTime    *string   `json:"dueTime"` // 빈 글자면 마감 시각을 지운다
 	Status     *Status   `json:"status"`
 	Priority   *Priority `json:"priority"`
 	HoldReason *string   `json:"holdReason"`
@@ -212,9 +220,15 @@ func (t Task) Apply(p TaskPatch, today string) (next Task, statusLog string, err
 		}
 		t.Time = *p.Time
 	}
-	// 시각은 시작일의 것이므로 날짜 미정이 되면 함께 지운다.
+	if p.DueTime != nil {
+		if err := validateTime(*p.DueTime); err != nil {
+			return Task{}, "", err
+		}
+		t.DueTime = *p.DueTime
+	}
+	// 시각은 날짜에 딸린 것이므로 날짜 미정이 되면 함께 지운다.
 	if t.Start == "" {
-		t.Time = ""
+		t.Time, t.DueTime = "", ""
 	}
 	if p.Repeat != nil {
 		if !p.Repeat.Valid() {

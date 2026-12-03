@@ -66,7 +66,8 @@ export const actions = {
   async add(input: NewTask): Promise<Task | undefined> {
     try {
       const { chipNames, ...fields } = input;
-      return await api.tasks.create({ ...fields, chipIds: await chipIdsFor(chipNames) });
+      // 새로 만들 때는 마감 시각을 받지 않는다 (상세에서 넣는다).
+      return await api.tasks.create({ ...fields, dueTime: "", chipIds: await chipIdsFor(chipNames) });
     } catch (e) {
       toast.error(e);
       return undefined;

@@ -34,6 +34,8 @@
   const isHold = $derived(!planned && task.status === Status.StatusHold);
   const hue = $derived(data.hueOf(task));
   const showFlag = $derived(piece.lead && !planned && !isDone && task.priority === Priority.PriorityHigh);
+  // 여러 날 업무는 끝나는 막대의 오른쪽 끝에 마감 시각을 적는다 (하루짜리는 막대가 짧아 시작 시각만).
+  const showDueTime = $derived(piece.endsHere && task.dueTime !== "" && task.start !== task.due);
 
   function open() {
     ui.openTask(task.id);
@@ -97,6 +99,7 @@
     {#if piece.lead}{#if task.time}<span class="time">{task.time}</span>{/if}{task.title}{/if}
   </span>
   {#if showFlag}<span class="flag" title="우선순위 높음"><PriorityIcon value={task.priority} size={13} /></span>{/if}
+  {#if showDueTime}<span class="due-time" title="마감 시각">~{task.dueTime}</span>{/if}
   {#if piece.endsHere && !planned}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <i class="grip right" onpointerdown={(e) => startResize(e, "due")}></i>
@@ -163,6 +166,14 @@
   .flag {
     display: grid;
     color: var(--red);
+  }
+  /* 시작 시각(.time)과 같은 흐린 글자 */
+  .due-time {
+    flex: none;
+    margin-left: 2px;
+    font-size: 11.5px;
+    font-variant-numeric: tabular-nums;
+    opacity: 0.65;
   }
 
   /* 양 끝의 손잡이: 좌우로 끌어 기간을 조절한다 */
