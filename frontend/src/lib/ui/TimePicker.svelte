@@ -1,7 +1,7 @@
 <!--
   시작 시각 하나를 고른다. 왼쪽 「시」 열(0~23시)과 오른쪽 「분」 열(5분 단위)이 따로 스크롤된다.
-  시와 분은 어느 쪽을 먼저 눌러도 된다. 먼저 누른 쪽은 고른 표시만 하고, 나머지를 마저 누르면 그 시 · 분으로 정해진다 (onpick).
-  이미 시각이 있으면 시가 미리 골라져 있어서 분만 눌러도 바로 정해진다.
+  시와 분을 둘 다 눌러야 정해진다 (onpick). 순서는 상관없고, 먼저 누른 쪽은 고른 표시만 한다.
+  이미 시각이 있으면 그 시 · 분이 미리 표시되지만, 누른 것으로 치지 않는다 (분만 눌러 바로 닫히면 시를 바꿀 수 없다).
   처음 펼치면 고른 시각(없으면 9시 · 0분)이 열 가운데쯤 보이게 스크롤한다.
   기본은 버튼 바로 아래에 뜨는 모양이라 부모는 position: relative 인 자리에 넣는다.
   inline 이면 떠 있지 않고 놓인 자리에 펼쳐진다 (스크롤되는 좁은 칸 · 빠른 입력 창 안).
@@ -25,27 +25,35 @@
   const HOURS = Array.from({ length: 24 }, (_, i) => pad(i));
   const MINUTES = Array.from({ length: 12 }, (_, i) => pad(i * 5));
 
-  // 고른 시각을 시 · 분으로 나눈다. 시는 분을 누르기 전까지 여기에만 둔다.
+  // 고른 시 · 분. 둘 다 누르기 전까지 여기에만 둔다.
   // 처음 값만 쓰면 된다: 이 부품은 펼칠 때마다 새로 만들어진다.
   // svelte-ignore state_referenced_locally
   let hour = $state(value.slice(0, 2));
-  const minute = $derived(value.slice(3, 5));
-  // 시보다 먼저 누른 분. 시를 누르면 함께 정해진다.
-  let pendingMinute = $state("");
+  // svelte-ignore state_referenced_locally
+  let minute = $state(value.slice(3, 5));
+  // 이번에 펼친 뒤 직접 누른 쪽
+  let hourPicked = $state(false);
+  let minutePicked = false;
 
-  function commit(h: string, m: string) {
-    const t = `${h}:${m}`;
-    // 먼저 누른 분이 고른 시와 합쳐 min 보다 이르면 정하지 않고 분 표시만 푼다.
-    if (t < min) return void (pendingMinute = "");
-    onpick(t);
+  function commit() {
+    if (!hourPicked || !minutePicked) return;
+    // 분을 먼저 누르고 시를 골랐는데 합친 시각이 min 보다 이르면 정하지 않고 분만 다시 고르게 한다.
+    if (`${hour}:${minute}` < min) {
+      minute = "";
+      minutePicked = false;
+      return;
+    }
+    onpick(`${hour}:${minute}`);
   }
   function pickHour(h: string) {
     hour = h;
-    if (pendingMinute) commit(h, pendingMinute);
+    hourPicked = true;
+    commit();
   }
   function pickMinute(m: string) {
-    if (hour) commit(hour, m);
-    else pendingMinute = m;
+    minute = m;
+    minutePicked = true;
+    commit();
   }
 
   /** 처음 펼칠 때 고른 칸(없으면 기본 칸)이 열 가운데쯤 보이게 한다. */
@@ -70,8 +78,8 @@
       <div class="label">분</div>
       <div class="slots" use:reveal={"00"}>
         {#each MINUTES as m (m)}
-          {@const selected = (hour !== "" && hour === value.slice(0, 2) && m === minute) || m === pendingMinute}
-          <button type="button" data-v={m} class:selected disabled={hour !== "" && `${hour}:${m}` < min} aria-pressed={selected} onclick={() => pickMinute(m)}>{m}</button>
+          <!-- 미리 표시된 시는 아직 고른 것이 아니라서, 시를 누른 뒤에만 그 시 기준으로 이른 분을 막는다 -->
+          <button type="button" data-v={m} class:selected={m === minute} disabled={hourPicked && `${hour}:${m}` < min} aria-pressed={m === minute} onclick={() => pickMinute(m)}>{m}</button>
         {/each}
       </div>
     </div>

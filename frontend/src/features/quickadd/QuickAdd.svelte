@@ -333,7 +333,7 @@
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
     align-items: center;
-    column-gap: 12px;
+    gap: 2px 12px;
     border: 2px solid transparent;
     container: quickadd / inline-size;
   }
