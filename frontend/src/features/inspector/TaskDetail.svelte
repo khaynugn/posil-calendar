@@ -153,7 +153,7 @@
   </span>
 {/snippet}
 
-<!-- 시작일 · 마감일 달력. 바꿔 누르면 새로 열어서 그 날짜가 든 달부터 보여 준다 -->
+<!-- 시작일 · 마감일 달력. 바꿔 누르면 새로 열어서 그 날짜가 든 달부터 보여 준다. 마감의 「지우기」는 하루짜리로 되돌린다 -->
 {#snippet datePicker(field: "start" | "due")}
   <div class="drawer">
     {#key field}
@@ -162,11 +162,11 @@
         label={field === "start" ? "날짜 고르기" : "마감 고르기"}
         value={field === "start" ? task.start : multiDay ? task.due : ""}
         range={task.start ? { start: task.start, due: task.due } : undefined}
-        clearable={field === "start"}
+        clearable={field === "start" || multiDay}
         today={clock.today}
         weekFirst={prefs.weekFirst}
         holidayName={(date) => data.holidayName(date)}
-        onpick={(date) => pickDate(field, date)}
+        onpick={(date) => pickDate(field, field === "due" && date === "" ? task.start : date)}
       />
     {/key}
   </div>
@@ -245,12 +245,10 @@
       {#if open === "start"}{@render datePicker("start")}{/if}
 
       <Icon name="calendarDue" />
-      <span class="name">마감</span>
+      <span class="name">마감<span class="days" title="기간">{diffDays(task.start, task.due) + 1}일</span></span>
       <span class="line">
         {@render dateButton("due")}
         {@render timeButton("dueTime")}
-        <span class="days">{diffDays(task.start, task.due) + 1}일</span>
-        <IconButton icon="x" title="마감 빼기 (하루짜리로)" size={24} iconSize={13} onclick={() => pickDate("due", task.start)} />
       </span>
       {#if open === "due"}{@render datePicker("due")}{/if}
     {:else}
@@ -403,9 +401,10 @@
     display: grid;
     color: var(--prio-color);
   }
+  /* 기간 일수: 「마감」 이름 옆에 작게. 값 줄에 두면 날짜 · 시각과 함께 좁은 칸을 넘친다 */
   .days {
-    margin: 0 2px 0 4px;
-    font-size: 12.5px;
+    margin-left: 5px;
+    font-size: 11.5px;
     color: var(--tx-3);
     white-space: nowrap;
   }
