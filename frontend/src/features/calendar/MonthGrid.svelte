@@ -65,6 +65,13 @@
   let lastNotch = 0;
   let streak = 0;
   let snapTimer = 0;
+  /**
+   * 달 경계 그림자에서 올라와 보일 달. 제목(ui.month)은 스크롤하는 동안 바로 바뀌지만,
+   * 이것은 스크롤이 멈춰 달에 맞출 때(또는 달 이동이 끝날 때) 따라간다. 지나가는 달마다 그림자가 뒤집히지 않게.
+   */
+  // svelte-ignore state_referenced_locally
+  let raised = $state(ui.month);
+  const settle = () => (raised = ui.month);
 
   const isOff = $derived(prefs.skipOffDays ? data.isOffDay : () => false);
   const weekHeight = $derived(weekHeightFor(gridHeight));
@@ -110,9 +117,11 @@
     const top = [-1, 0, 1, 2]
       .map((n) => monthTop(addMonths(here, n)))
       .reduce((a, b) => (Math.abs(b - now) < Math.abs(a - now) ? b : a));
-    if (Math.abs(top - now) < 1) return;
-    updateMonth(top); // 제목은 움직이기 전에 바로 바꾼다
-    glide(top, true);
+    if (Math.abs(top - now) >= 1) {
+      updateMonth(top); // 제목은 움직이기 전에 바로 바꾼다
+      glide(top, true);
+    }
+    settle();
   }
 
   /** 앞(위)에 주를 붙인다. 보던 자리가 밀려 내려가지 않게 붙인 만큼 스크롤 위치를 옮긴다. */
@@ -166,6 +175,7 @@
       if (jumping) {
         jumping = false;
         updateMonth();
+        settle();
         extendNearEdges();
       }
       return;
@@ -232,6 +242,7 @@
     }
     if (top === null || Math.abs(top - grid.scrollTop) < 1) {
       updateMonth();
+      settle();
       return;
     }
     glide(top, true);
@@ -354,7 +365,7 @@
     {ondrop}
   >
     {#each weeks as week (week.ws)}
-      <WeekRow {week} month={ui.month} today={clock.today} />
+      <WeekRow {week} month={ui.month} {raised} today={clock.today} />
     {/each}
   </div>
 </div>

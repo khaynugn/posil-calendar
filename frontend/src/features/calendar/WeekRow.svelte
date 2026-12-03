@@ -14,9 +14,11 @@
     week: WeekModel<Task>;
     /** 보고 있는 달 (그 달의 1일) */
     month: ISODate;
+    /** 달 경계 그림자에서 올라와 보일 달 (그 달의 1일). 스크롤이 멈춘 뒤에야 month 를 따라간다. */
+    raised: ISODate;
     today: ISODate;
   }
-  let { week, month, today }: Props = $props();
+  let { week, month, raised, today }: Props = $props();
 
   const inMonth = (d: ISODate) => d.slice(0, 7) === month.slice(0, 7);
   // 달이 시작하는 날은 "1월 1일" 처럼 달까지 적는다.
@@ -24,9 +26,9 @@
     const date = toDate(d);
     return date.getDate() === 1 ? `${date.getMonth() + 1}월 1일` : String(date.getDate());
   };
-  // 달 경계 그림자: 보고 있는 달을 기준으로 한 달 걸러 올라오고 내려앉는다. 보고 있는 달은 늘 올라온 쪽이다.
+  // 달 경계 그림자: raised 달을 기준으로 한 달 걸러 올라오고 내려앉는다.
   // 내려앉은 달(sunk) 칸 안쪽의 달 경계 쪽 가장자리에만 그림자가 보인다.
-  const sunk = (d: ISODate) => (Number(d.slice(5, 7)) - Number(month.slice(5, 7))) % 2 !== 0;
+  const sunk = (d: ISODate) => (Number(d.slice(5, 7)) - Number(raised.slice(5, 7))) % 2 !== 0;
   // n 칸 떨어진 날이 다른 달이면 그쪽이 경계다 (위 -7, 아래 +7, 왼쪽 -1, 오른쪽 +1).
   const crosses = (d: ISODate, n: number) => addDays(d, n).slice(5, 7) !== d.slice(5, 7);
   /** 끌고 있는 업무를 지금 놓으면 이 날짜에 걸치는지 */
