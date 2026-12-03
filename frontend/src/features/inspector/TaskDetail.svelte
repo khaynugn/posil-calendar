@@ -7,7 +7,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { Repeat, Status, type Task, type TaskPatch } from "$lib/api";
-  import { diffDays, md, toDate, weekdayName, type ISODate } from "$lib/core/dates";
+  import { md, toDate, weekdayName, type ISODate } from "$lib/core/dates";
   import { checkProgress, editedRange, STATUS_LABEL } from "$lib/core/tasks";
   import { actions } from "$lib/state/actions";
   import { clock } from "$lib/state/clock.svelte";
@@ -249,7 +249,7 @@
       {#if open === "start"}{@render datePicker("start")}{/if}
 
       <Icon name="calendarDue" />
-      <span class="name">마감<span class="days" title="기간">{diffDays(task.start, task.due) + 1}일</span></span>
+      <span class="name">마감</span>
       <span class="line">
         {@render dateButton("due")}
         {@render timeButton("dueTime")}
@@ -415,13 +415,6 @@
   .prio {
     display: grid;
     color: var(--prio-color);
-  }
-  /* 기간 일수: 「마감」 이름 옆에 작게. 값 줄에 두면 날짜 · 시각과 함께 좁은 칸을 넘친다 */
-  .days {
-    margin-left: 5px;
-    font-size: 11.5px;
-    color: var(--tx-3);
-    white-space: nowrap;
   }
   .drawer {
     grid-column: 1 / -1;
