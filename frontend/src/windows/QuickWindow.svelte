@@ -1,8 +1,8 @@
 <!--
   빠른 입력 창: 다른 프로그램을 쓰는 중에 전역 단축키로 뜨는 작은 창.
   추가하면 입력 카드는 걷고 「12/4 (금)에 추가」 알림만 잠깐 보여 준 뒤 창을 닫는다.
-  창이 곧 카드다. 창은 투명하고 카드가 둥근 반투명 흰 바탕을 그린다.
-  창 높이는 카드 높이에 맞춘다. 기한 달력 같은 팝업은 카드 안에서 아래로 펼쳐진다.
+  창은 투명하고, 입력 카드(둥근 반투명 흰 바탕)는 QuickAdd 가 그린다.
+  창 높이는 내용 높이에 맞춘다. 기한 달력 같은 팝업은 입력 카드 아래의 투명한 자리에 따로 뜬다.
 -->
 <script lang="ts">
   import { onMount } from "svelte";
@@ -93,25 +93,4 @@
     visibility: hidden;
   }
   /* 창은 투명해서 카드의 둥근 모서리 바깥은 뒤 화면이 그대로 보인다. 흰색을 조금 비워 뒤 화면이 옅게 비치게 한다 */
-  /* 모서리는 한 줄 높이(입력 칸 46 + 위아래 여백 6 · 6 = 58)의 절반이라 한 줄일 때 양 끝이 반원이다. 앱 안의 입력 칸(QuickAdd .inline)도 같은 모양 */
-  .card {
-    position: relative;
-    padding: 6px 12px;
-    border-radius: 29px;
-    background: rgb(255 255 255 / 0.85);
-  }
-  /* 그라데이션 테두리: 안쪽을 비워 테두리만 남긴다 */
-  .card::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    padding: 2px;
-    border-radius: inherit;
-    background: var(--ring);
-    mask:
-      linear-gradient(#000 0 0) content-box,
-      linear-gradient(#000 0 0);
-    mask-composite: exclude;
-    pointer-events: none;
-  }
 </style>

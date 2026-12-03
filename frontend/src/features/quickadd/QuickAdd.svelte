@@ -4,8 +4,8 @@
   오른쪽 버튼으로 날짜 · 마감일 · 시간 · 우선순위를 바로 고를 수도 있다. 글에 적은 값이 버튼으로 고른 값보다 먼저다.
   하루짜리가 기본이라 처음엔 「날짜」 버튼만 있고, 날짜가 정해진 뒤에야 「+ 마감」 · 「시간」이 나타난다.
   시간은 글에서 읽지 않고 버튼으로만 고른다 (「3시 방향 점검」 같은 제목을 시각으로 잘못 읽지 않게).
-  팝업(달력 · 우선순위)은 달력 머리 줄에서는 버튼 아래에 떠 있고, 빠른 입력 창에서는 카드 안에서 아래로 펼쳐진다
-  (창이 곧 카드라 창 밖으로 띄울 수 없다. QuickWindow 가 늘어난 카드 높이에 창을 맞춘다).
+  팝업(달력 · 우선순위)은 달력 머리 줄에서는 버튼 아래에 떠 있고, 빠른 입력 창에서는 입력 카드(.sheet) 아래의 투명한 자리에 따로 뜬다
+  (창 밖으로는 띄울 수 없어서 흐름 안에 두고, QuickWindow 가 늘어난 높이에 창을 맞춘다).
   마감일을 직접 고르기 전에는 마감일이 시작일을 따라간다.
 -->
 <script lang="ts">
@@ -181,79 +181,82 @@
 {/snippet}
 
 <div class="quickadd {variant}" bind:this={root}>
-  <div class="box">
-    <label class="entry">
-      <span class="plus"><Icon name="plus" size={16} /></span>
-      <input bind:this={input} bind:value={text} {onkeydown} placeholder="할 일 추가" autocomplete="off" spellcheck="false" />
-    </label>
+  <!-- 입력 카드: 빠른 입력 창에서는 입력 줄과 미리 보기 줄만 둥근 흰 카드로 감싼다 (팝업은 카드 밖) -->
+  <div class="sheet">
+    <div class="box">
+      <label class="entry">
+        <span class="plus"><Icon name="plus" size={16} /></span>
+        <input bind:this={input} bind:value={text} {onkeydown} placeholder="할 일 추가" autocomplete="off" spellcheck="false" />
+      </label>
 
-    <!-- data-keep-selection: 팝업의 빈 곳을 누른 것을 "달력 바깥을 눌러 날짜 선택 풀기"로 치지 않는다 (MainWindow) -->
-    <div class="options" data-keep-selection>
-      {#each DATE_FIELDS as { field, label, title } (field)}
-        <!-- 마감일은 직접 고르기 전까지 시작일과 같으므로, 고른 것으로 치지 않는다 -->
-        {@const value = field === "due" && !dueChosen ? "" : picked[field]}
-        {#if field === "start" || picked.start}
-        {#if field === "due" && dueChosen}<span class="tilde">~</span>{/if}
-        <span class="anchor" data-popover-anchor>
-          <button type="button" class="option" class:set={value !== ""} {title} onclick={() => toggle(field)}>
-            {#if value}
-              <ChipPill hue={285}>{md(value)} {weekdayName(value)}</ChipPill>
-            {:else}
-              {#if field === "start"}<Icon name="calendar" size={16} />{/if}{label}
-            {/if}
-          </button>
-          {#if popover === field && !docked}{@render popup(field)}{/if}
-        </span>
-        {/if}
-      {/each}
-
-      {#if start}
-        <span class="anchor" data-popover-anchor>
-          <button type="button" class="option" class:set={pickedTime !== ""} title="시간 고르기" onclick={() => toggle("time")}>
-            {#if pickedTime}
-              <ChipPill hue={285}>{pickedTime}</ChipPill>
-            {:else}
-              <Icon name="clock" size={16} /><span class="word">시간</span>
-            {/if}
-          </button>
-          {#if popover === "time" && !docked}{@render popup("time")}{/if}
-        </span>
-      {/if}
-
-      <span class="anchor" data-popover-anchor>
-        <button
-          type="button"
-          class="option"
-          class:set={pickedPriority !== Priority.PriorityNormal}
-          title="우선순위 고르기"
-          onclick={() => toggle("priority")}
-        >
-          {#if pickedPriority === Priority.PriorityNormal}
-            <Icon name="priority" size={16} /><span class="word">우선순위</span>
-          {:else}
-            <PriorityChip value={pickedPriority} />
+      <!-- data-keep-selection: 팝업의 빈 곳을 누른 것을 "달력 바깥을 눌러 날짜 선택 풀기"로 치지 않는다 (MainWindow) -->
+      <div class="options" data-keep-selection>
+        {#each DATE_FIELDS as { field, label, title } (field)}
+          <!-- 마감일은 직접 고르기 전까지 시작일과 같으므로, 고른 것으로 치지 않는다 -->
+          {@const value = field === "due" && !dueChosen ? "" : picked[field]}
+          {#if field === "start" || picked.start}
+          {#if field === "due" && dueChosen}<span class="tilde">~</span>{/if}
+          <span class="anchor" data-popover-anchor>
+            <button type="button" class="option" class:set={value !== ""} {title} onclick={() => toggle(field)}>
+              {#if value}
+                <ChipPill hue={285}>{md(value)} {weekdayName(value)}</ChipPill>
+              {:else}
+                {#if field === "start"}<Icon name="calendar" size={16} />{/if}{label}
+              {/if}
+            </button>
+            {#if popover === field && !docked}{@render popup(field)}{/if}
+          </span>
           {/if}
-        </button>
-        {#if popover === "priority" && !docked}{@render popup("priority")}{/if}
-      </span>
+        {/each}
+
+        {#if start}
+          <span class="anchor" data-popover-anchor>
+            <button type="button" class="option" class:set={pickedTime !== ""} title="시간 고르기" onclick={() => toggle("time")}>
+              {#if pickedTime}
+                <ChipPill hue={285}>{pickedTime}</ChipPill>
+              {:else}
+                <Icon name="clock" size={16} /><span class="word">시간</span>
+              {/if}
+            </button>
+            {#if popover === "time" && !docked}{@render popup("time")}{/if}
+          </span>
+        {/if}
+
+        <span class="anchor" data-popover-anchor>
+          <button
+            type="button"
+            class="option"
+            class:set={pickedPriority !== Priority.PriorityNormal}
+            title="우선순위 고르기"
+            onclick={() => toggle("priority")}
+          >
+            {#if pickedPriority === Priority.PriorityNormal}
+              <Icon name="priority" size={16} /><span class="word">우선순위</span>
+            {:else}
+              <PriorityChip value={pickedPriority} />
+            {/if}
+          </button>
+          {#if popover === "priority" && !docked}{@render popup("priority")}{/if}
+        </span>
+      </div>
     </div>
+
+    {#if fromText}
+      <div class="preview">
+        {#if parsed.start}
+          <ChipPill hue={285}>{dayCount > 1 ? `${mdw(start)} ~ ${mdw(due)} · ${dayCount}일` : mdw(start)}</ChipPill>
+        {/if}
+        {#if parsed.prio !== 2}<PriorityChip value={priority} plain />{/if}
+        {#each parsed.chips as name (name)}
+          {@const chip = data.findChip(name)}
+          <ChipPill hue={chip?.hue}>{chip?.name ?? `#${name}`}</ChipPill>
+        {/each}
+      </div>
+    {/if}
   </div>
 
   {#if docked && popover}
     <div class="drawer" data-popover-anchor>{@render popup(popover)}</div>
-  {/if}
-
-  {#if fromText}
-    <div class="preview">
-      {#if parsed.start}
-        <ChipPill hue={285}>{dayCount > 1 ? `${mdw(start)} ~ ${mdw(due)} · ${dayCount}일` : mdw(start)}</ChipPill>
-      {/if}
-      {#if parsed.prio !== 2}<PriorityChip value={priority} plain />{/if}
-      {#each parsed.chips as name (name)}
-        {@const chip = data.findChip(name)}
-        <ChipPill hue={chip?.hue}>{chip?.name ?? `#${name}`}</ChipPill>
-      {/each}
-    </div>
   {/if}
 </div>
 
@@ -346,7 +349,7 @@
   }
 
   /* 달력 머리 줄: 평소엔 옅은 칸, 커서가 들어오면 그라데이션 테두리. 미리 보기는 아래에 말풍선으로 뜬다 */
-  /* 모서리는 높이의 절반: 빠른 입력 창(QuickWindow .card)처럼 양 끝이 반원이다 */
+  /* 모서리는 높이의 절반: 빠른 입력 창의 입력 카드(.window .sheet)처럼 양 끝이 반원이다 */
   .inline .box {
     height: 48px;
     padding: 0 7px 0 8px;
@@ -390,7 +393,30 @@
     display: flex;
   }
 
-  /* 빠른 입력 창: 테두리는 창이 두르므로 칸 자체는 꾸미지 않고 글자를 키운다 */
+  /*
+    빠른 입력 창의 입력 카드: 창은 투명하고 이 카드가 반투명 흰 바탕과 그라데이션 테두리를 그린다.
+    모서리는 한 줄 높이(입력 칸 46 + 위아래 여백 6 · 6 = 58)의 절반이라 한 줄일 때 양 끝이 반원이다.
+  */
+  .window .sheet {
+    position: relative;
+    padding: 6px 12px;
+    border-radius: 29px;
+    background: rgb(255 255 255 / 0.85);
+  }
+  /* 그라데이션 테두리: 안쪽을 비워 테두리만 남긴다 */
+  .window .sheet::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    padding: 2px;
+    border-radius: inherit;
+    background: var(--ring);
+    mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    pointer-events: none;
+  }
   .window .box {
     height: 46px;
     padding: 0 7px 0 8px;
@@ -404,11 +430,11 @@
   .window input {
     font-size: 16px;
   }
-  /* 카드 안에 펼친 팝업 */
+  /* 입력 카드 아래 투명한 자리에 뜬 팝업. 아래 여백은 팝업 그림자가 창 끝에서 잘리지 않을 만큼 둔다 */
   .drawer {
     display: flex;
     justify-content: center;
-    padding: 2px 0 8px;
+    padding: 8px 0 28px;
   }
   .drawer :global(.picker) {
     width: 300px;
