@@ -206,17 +206,20 @@
       }}
     />
   {:else}
-    <!-- 마감일은 직접 고르기 전까지 시작일과 같으므로, 고른 것으로 치지 않는다 -->
+    <!--
+      마감일은 직접 고르기 전까지 시작일과 같으므로, 고른 것으로 치지 않는다.
+      「지우기」는 업무 상세와 같다: 날짜의 지우기는 날짜 미정, 마감의 지우기는 하루짜리로 되돌린다 (마감일을 시작일로).
+    -->
     <DatePicker
       inline={docked}
       label={which === "start" ? "날짜 고르기" : "마감일 고르기"}
       value={which === "due" && !dueChosen ? "" : picked[which]}
       range={picked.start ? picked : undefined}
-      clearable={which === "start"}
+      clearable={which === "start" || dueChosen}
       today={clock.today}
       weekFirst={prefs.weekFirst}
       holidayName={(date) => data.holidayName(date)}
-      onpick={(date) => pickDate(which, date)}
+      onpick={(date) => pickDate(which, which === "due" && date === "" ? picked.start : date)}
     />
   {/if}
 {/snippet}
@@ -499,6 +502,16 @@
   /* 작은 창이라 달력을 앱 안 팝업(300px)보다 작게 둔다. 날짜 동그라미는 칸 너비를 따라 줄어든다 */
   .drawer :global(.picker) {
     width: 236px;
+  }
+  /* 우선순위 팝업도 작게 줄인 달력에 맞춰 줄인다 (칩 높이 30 -> 26px, 글자 13.5 -> 12.5px) */
+  .drawer :global(.menu) {
+    gap: 4px;
+    padding: 5px;
+  }
+  .drawer :global(.menu button .chip) {
+    height: 26px;
+    padding: 0 10px;
+    font-size: 12.5px;
   }
   .window .preview {
     display: flex;
