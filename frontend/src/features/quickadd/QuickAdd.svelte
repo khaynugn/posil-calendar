@@ -4,6 +4,7 @@
   오른쪽 버튼으로 날짜 · 마감일 · 시간 · 우선순위를 바로 고를 수도 있다. 글에 적은 값이 버튼으로 고른 값보다 먼저다.
   하루짜리가 기본이라 처음엔 「날짜」 버튼만 있고, 날짜가 정해진 뒤에야 「+ 마감」 · 「시간」이 나타난다.
   시간은 글에서 읽지 않고 버튼으로만 고른다 (「3시 방향 점검」 같은 제목을 시각으로 잘못 읽지 않게).
+  시작 시각을 고르면 「~ 종료」 버튼이 나타난다. 하루짜리면 그날 끝나는 시각, 기간이면 마감일의 시각이다 (업무 상세와 같은 규칙).
   팝업(달력 · 우선순위)은 달력 머리 줄에서는 버튼 아래에 떠 있고, 빠른 입력 창에서는 입력 카드(.sheet) 아래의 투명한 자리에 따로 뜬다
   (창 밖으로는 띄울 수 없어서 흐름 안에 두고, QuickWindow 가 늘어난 높이에 창을 맞춘다).
   마감일을 직접 고르기 전에는 마감일이 시작일을 따라간다.
@@ -12,7 +13,7 @@
   import { Priority, type Task } from "$lib/api";
   import { diffDays, md, mdw, weekdayName, type ISODate } from "$lib/core/dates";
   import { parseQuick } from "$lib/core/parseQuick";
-  import { editedRange, type DateRange } from "$lib/core/tasks";
+  import { editedRange, shiftedEndTime, type DateRange } from "$lib/core/tasks";
   import { actions } from "$lib/state/actions";
   import { clock } from "$lib/state/clock.svelte";
   import { data } from "$lib/state/data.svelte";
@@ -43,7 +44,7 @@
   type DateField = (typeof DATE_FIELDS)[number]["field"];
   const NO_DATES: DateRange = { start: "", due: "" };
 
-  type Popover = DateField | "time" | "priority";
+  type Popover = DateField | "time" | "dueTime" | "priority";
 
   let text = $state("");
   let saving = $state(false);
@@ -54,6 +55,8 @@
   let pickedPriority = $state(Priority.PriorityNormal);
   // 버튼으로 고른 시작 시각 "HH:MM". 날짜가 없으면 저장하지 않는다.
   let pickedTime = $state("");
+  // 버튼으로 고른 종료(마감) 시각. 시작 시각이 있어야 고를 수 있다.
+  let pickedDueTime = $state("");
   let popover = $state<Popover | null>(null);
   let root: HTMLDivElement | undefined = $state();
   let input: HTMLInputElement | undefined = $state();
@@ -63,6 +66,9 @@
   const start = $derived(parsed.start || picked.start);
   const due = $derived(parsed.start ? parsed.due : picked.due || start);
   const priority = $derived(parsed.prio === 2 ? pickedPriority : PARSED_PRIORITY[parsed.prio]);
+  const oneDay = $derived(start === due);
+  // 저장될 종료 시각: 시작 시각이 없으면 없고, 하루짜리인데 시작보다 이르면(날짜를 하루로 줄인 경우) 뺀다. 서버도 같은 규칙으로 지운다.
+  const dueTime = $derived(!start || !pickedTime || (oneDay && pickedDueTime < pickedTime) ? "" : pickedDueTime);
 
   /** 팝업을 카드 안에 펼칠지 (빠른 입력 창) */
   const docked = $derived(variant === "window");
@@ -85,6 +91,7 @@
     dueChosen = false;
     pickedPriority = Priority.PriorityNormal;
     pickedTime = "";
+    pickedDueTime = "";
     popover = null;
   }
 
@@ -131,7 +138,7 @@
   async function submit() {
     if (!parsed.title || saving) return;
     saving = true;
-    const task = await actions.add({ title: parsed.title, start, due, time: start ? pickedTime : "", priority, chipNames: parsed.chips });
+    const task = await actions.add({ title: parsed.title, start, due, time: start ? pickedTime : "", dueTime, priority, chipNames: parsed.chips });
     saving = false;
     if (!task) return;
     toast.show(task.start ? `${mdw(task.start)}에 추가` : "날짜 미정에 추가");
@@ -181,7 +188,20 @@
       inline={docked}
       value={pickedTime}
       onpick={(time) => {
+        // 하루짜리면 종료 시각도 같은 길이만큼 함께 옮긴다. 시작 시각을 지우면 종료 시각도 지운다.
+        pickedDueTime = !time ? "" : oneDay ? shiftedEndTime(pickedTime, pickedDueTime, time) : pickedDueTime;
         pickedTime = time;
+        closePopover();
+      }}
+    />
+  {:else if which === "dueTime"}
+    <!-- 하루짜리면 시작 시각보다 이른 시각은 고를 수 없다 -->
+    <TimePicker
+      inline={docked}
+      value={dueTime}
+      min={oneDay ? pickedTime : ""}
+      onpick={(time) => {
+        pickedDueTime = time;
         closePopover();
       }}
     />
@@ -241,6 +261,15 @@
             </button>
             {#if popover === "time" && !docked}{@render popup("time")}{/if}
           </span>
+          {#if pickedTime}
+            <span class="tilde">~</span>
+            <span class="anchor" data-popover-anchor>
+              <button type="button" class="option" class:set={dueTime !== ""} class:open={popover === "dueTime"} title={oneDay ? "종료 시간 고르기" : "마감 시간 고르기"} data-popover="dueTime" onclick={() => toggle("dueTime")}>
+                {#if dueTime}<ChipPill hue={285}>{dueTime}</ChipPill>{:else}종료{/if}
+              </button>
+              {#if popover === "dueTime" && !docked}{@render popup("dueTime")}{/if}
+            </span>
+          {/if}
         {/if}
 
         <span class="anchor" data-popover-anchor>
@@ -467,8 +496,9 @@
   .drawer > :global(*) {
     margin-top: 0;
   }
+  /* 작은 창이라 달력을 앱 안 팝업(300px)보다 작게 둔다. 날짜 동그라미는 칸 너비를 따라 줄어든다 */
   .drawer :global(.picker) {
-    width: 300px;
+    width: 236px;
   }
   .window .preview {
     display: flex;

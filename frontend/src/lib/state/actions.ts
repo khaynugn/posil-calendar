@@ -26,6 +26,8 @@ export interface NewTask {
   due: ISODate | "";
   /** 시작 시각 "HH:MM". 없으면 빈 글자 */
   time: string;
+  /** 종료(마감) 시각 "HH:MM". 하루짜리면 그날 끝나는 시각, 기간이면 마감일의 시각. 없으면 빈 글자 */
+  dueTime: string;
   priority: Priority;
   /** 붙일 칩 이름. 없는 칩은 새로 만든다 */
   chipNames: string[];
@@ -66,8 +68,7 @@ export const actions = {
   async add(input: NewTask): Promise<Task | undefined> {
     try {
       const { chipNames, ...fields } = input;
-      // 새로 만들 때는 마감 시각을 받지 않는다 (상세에서 넣는다).
-      return await api.tasks.create({ ...fields, dueTime: "", chipIds: await chipIdsFor(chipNames) });
+      return await api.tasks.create({ ...fields, chipIds: await chipIdsFor(chipNames) });
     } catch (e) {
       toast.error(e);
       return undefined;
@@ -76,7 +77,7 @@ export const actions = {
 
   /** 그 날짜(빈 글자면 날짜 미정)에 새 업무를 만들고 상세를 연다. */
   async createAt(day: ISODate | "") {
-    const task = await actions.add({ title: NEW_TITLE, start: day, due: day, time: "", priority: Priority.PriorityNormal, chipNames: [] });
+    const task = await actions.add({ title: NEW_TITLE, start: day, due: day, time: "", dueTime: "", priority: Priority.PriorityNormal, chipNames: [] });
     if (!task) return;
     // 상세는 목록에 그 업무가 있어야 열리므로, 변경 이벤트를 기다리지 않고 바로 다시 읽는다.
     await data.reloadTasks();
