@@ -366,17 +366,17 @@
 
   /* 빠른 입력 창: 테두리는 창이 두르므로 칸 자체는 꾸미지 않고 글자를 키운다 */
   .window .box {
-    height: 54px;
+    height: 46px;
     padding: 0 7px 0 8px;
   }
   .window .plus {
-    width: 30px;
-    height: 30px;
+    width: 28px;
+    height: 28px;
     background: var(--ring);
     color: #fff;
   }
   .window input {
-    font-size: 17px;
+    font-size: 16px;
   }
   /* 카드 안에 펼친 팝업 */
   .drawer {
