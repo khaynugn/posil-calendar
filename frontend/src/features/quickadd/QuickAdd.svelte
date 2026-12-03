@@ -1,6 +1,6 @@
 <!--
   할 일 추가 입력 칸. 달력 머리 줄과 빠른 입력 창이 함께 쓴다.
-  한 줄에 적은 글을 풀어(기간 · 우선순위 · 칩) 아래에 미리 보여 주고, Enter 로 저장한다.
+  한 줄에 적은 글을 풀어(기간 · 우선순위 · 칩) 글에서 찾은 값만 아래에 미리 보여 주고, Enter 로 저장한다.
   오른쪽 버튼으로 날짜 · 마감일 · 우선순위를 바로 고를 수도 있다. 글에 적은 값이 버튼으로 고른 값보다 먼저다.
   하루짜리가 기본이라 처음엔 「날짜」 버튼만 있고, 날짜를 고른 뒤에야 「+ 마감」이 나타난다.
   팝업(달력 · 우선순위)은 달력 머리 줄에서는 버튼 아래에 떠 있고, 빠른 입력 창에서는 카드 안에서 아래로 펼쳐진다
@@ -63,7 +63,8 @@
   /** 팝업을 카드 안에 펼칠지 (빠른 입력 창) */
   const docked = $derived(variant === "window");
   const dayCount = $derived(start ? diffDays(start, due) + 1 : 0);
-  const isEmpty = $derived(!parsed.title && !parsed.start && !picked.start && parsed.chips.length === 0);
+  // 미리 보기 줄은 글에서 찾은 값이 있을 때만 둔다. 버튼으로 고른 값은 버튼 자리에 이미 보인다.
+  const fromText = $derived(parsed.start !== "" || parsed.prio !== 2 || parsed.chips.length > 0);
 
   export function focus() {
     input?.focus();
@@ -215,15 +216,12 @@
     <div class="drawer" data-popover-anchor>{@render popup(popover)}</div>
   {/if}
 
-  <!-- 아무것도 적거나 고르지 않았으면 미리 보기 줄을 두지 않는다 -->
-  {#if !isEmpty}
+  {#if fromText}
     <div class="preview">
-      {#if start}
+      {#if parsed.start}
         <ChipPill hue={285}>{dayCount > 1 ? `${mdw(start)} ~ ${mdw(due)} · ${dayCount}일` : mdw(start)}</ChipPill>
-      {:else}
-        <ChipPill>날짜 미정</ChipPill>
       {/if}
-      {#if priority !== Priority.PriorityNormal}<PriorityChip value={priority} plain />{/if}
+      {#if parsed.prio !== 2}<PriorityChip value={priority} plain />{/if}
       {#each parsed.chips as name (name)}
         {@const chip = data.findChip(name)}
         <ChipPill hue={chip?.hue}>{chip?.name ?? `#${name}`}</ChipPill>
