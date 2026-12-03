@@ -116,9 +116,9 @@
     open = null;
   }
 
-  /** 떠 있는 목록은 그 목록과 버튼 바깥을 누르면 닫는다. 칸 안에 펼친 날짜 · 마감 달력은 같은 값을 다시 누르거나 고르면 접힌다. */
+  /** 펼친 목록 · 달력은 그것과 여는 단추(data-popover-anchor) 바깥을 누르면 닫는다. */
   function onWindowClick(e: MouseEvent) {
-    if (open === null || open === "start" || open === "due") return;
+    if (open === null) return;
     if (!e.composedPath().some((n) => n instanceof Element && n.hasAttribute("data-popover-anchor"))) open = null;
   }
 
@@ -145,7 +145,7 @@
   폭은 가장 긴 날짜(두 자리 월 · 일)에 맞춰 고정한다. 그래야 「시작」 · 「마감」 줄의 시각 단추가 위아래로 맞는다.
 -->
 {#snippet dateButton(field: "start" | "due")}
-  <button type="button" class="value date" class:empty={!task.start} class:open={open === field} aria-expanded={open === field} onclick={() => toggle(field)}>
+  <button type="button" class="value date" data-popover-anchor class:empty={!task.start} class:open={open === field} aria-expanded={open === field} onclick={() => toggle(field)}>
     <span>{task.start ? dayLabel(field === "start" ? task.start : task.due) : "날짜 미정"}</span>
     <span class="sizer" aria-hidden="true">12월 30일 (목)</span>
   </button>
@@ -164,7 +164,7 @@
 
 <!-- 시작일 · 마감일 달력. 바꿔 누르면 새로 열어서 그 날짜가 든 달부터 보여 준다. 마감의 「지우기」는 하루짜리로 되돌린다 -->
 {#snippet datePicker(field: "start" | "due")}
-  <div class="drawer">
+  <div class="drawer" data-popover-anchor>
     {#key field}
       <DatePicker
         inline
@@ -274,7 +274,7 @@
           <span class="tilde">~</span>
           {@render timeButton("dueTime")}
         </span>
-        <button type="button" class="value add-due" class:open={open === "due"} aria-expanded={open === "due"} onclick={() => toggle("due")}>
+        <button type="button" class="add-due" data-popover-anchor class:open={open === "due"} aria-expanded={open === "due"} onclick={() => toggle("due")}>
           <Icon name="plus" />
           <span>마감 추가</span>
         </button>
@@ -451,15 +451,23 @@
     margin-left: 0;
   }
   /*
-    「마감 추가」: 다른 값 단추(.value)처럼 올리면 옅은 칸, 펼치면 보라 칸. 아이콘 칸부터 시작해 글자 폭만큼만 칠한다.
+    「마감 추가」: 바탕 없이 글자색만 바뀐다 (올리거나 펼치면 보라).
     + 는 위 줄 아이콘과, 글자는 이름 칸과 맞는다 (아이콘 17px + 간격 9px = 아이콘 칸 18px + 칸 사이 8px).
   */
   .add-due {
     grid-column: 1 / -1;
     justify-self: start;
+    display: inline-flex;
+    align-items: center;
     gap: 9px;
+    height: 34px;
     font-size: 13px;
+    white-space: nowrap;
     color: var(--tx-3);
+  }
+  .add-due:hover,
+  .add-due.open {
+    color: var(--ac);
   }
   .tilde {
     padding: 0 1px;
