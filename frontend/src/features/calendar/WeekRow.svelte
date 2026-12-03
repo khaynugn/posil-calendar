@@ -24,10 +24,11 @@
     const date = toDate(d);
     return date.getDate() === 1 ? `${date.getMonth() + 1}월 1일` : String(date.getDate());
   };
-  // 달 경계 그림자: 짝수 달은 한 층 내려앉고 홀수 달은 올라와 보이게, 짝수 달 칸 안쪽의 달 경계 쪽 가장자리에만 그림자를 넣는다.
+  // 달 경계 그림자: 보고 있는 달을 기준으로 한 달 걸러 올라오고 내려앉는다. 보고 있는 달은 늘 올라온 쪽이다.
+  // 내려앉은 달(sunk) 칸 안쪽의 달 경계 쪽 가장자리에만 그림자가 보인다.
+  const sunk = (d: ISODate) => (Number(d.slice(5, 7)) - Number(month.slice(5, 7))) % 2 !== 0;
   // n 칸 떨어진 날이 다른 달이면 그쪽이 경계다 (위 -7, 아래 +7, 왼쪽 -1, 오른쪽 +1).
-  const sunk = (d: ISODate) => Number(d.slice(5, 7)) % 2 === 0;
-  const crosses = (d: ISODate, n: number) => sunk(d) && addDays(d, n).slice(5, 7) !== d.slice(5, 7);
+  const crosses = (d: ISODate, n: number) => addDays(d, n).slice(5, 7) !== d.slice(5, 7);
   /** 끌고 있는 업무를 지금 놓으면 이 날짜에 걸치는지 */
   const isDropTarget = (d: ISODate) => drag.target !== null && d >= drag.target.start && d <= drag.target.due;
 </script>
@@ -41,6 +42,7 @@
         type="button"
         class="day"
         class:first={day.date.endsWith("-01")}
+        class:sunk={sunk(day.date)}
         class:edge-top={crosses(day.date, -7)}
         class:edge-bottom={crosses(day.date, 7)}
         class:edge-left={i > 0 && crosses(day.date, -1)}
@@ -153,24 +155,34 @@
     font-weight: 700;
   }
   /*
-    달 경계. 선을 긋지 않고, 짝수 달 칸의 안쪽 가장자리 가운데 다른 달과 닿는 쪽에 옅은 그림자를 번지게 한다.
-    한쪽 달에만 그리면 달마다 한 층씩 계속 내려가 보여서(2026-12-03), 달마다 내려앉고 올라오기를 번갈아 하게 했다.
+    달 경계. 선을 긋지 않고, 내려앉은 달 칸의 안쪽 가장자리 가운데 다른 달과 닿는 쪽에 옅은 그림자를 번지게 한다.
+    한쪽 달에만 그리면 달마다 한 층씩 계속 내려가 보여서(2026-12-03), 보고 있는 달을 기준으로 번갈아 하게 했다.
     여러 쪽 그림자를 한 칸에서 함께 그려야 1일 · 말일 칸 모서리에서 자연스럽게 만난다.
+    경계 쪽 그림자는 늘 그려 두고 색만 바꾼다. 그래야 보고 있는 달이 바뀔 때 그림자가 툭 바뀌지 않고 서서히 옮겨 간다.
   */
   .day {
-    box-shadow: var(--edge-t, 0 0 #0000), var(--edge-b, 0 0 #0000), var(--edge-l, 0 0 #0000), var(--edge-r, 0 0 #0000);
+    --edge-c: transparent;
+    box-shadow:
+      var(--edge-t, inset 0 0 transparent),
+      var(--edge-b, inset 0 0 transparent),
+      var(--edge-l, inset 0 0 transparent),
+      var(--edge-r, inset 0 0 transparent);
+    transition: box-shadow 0.3s;
+  }
+  .sunk {
+    --edge-c: var(--month-edge);
   }
   .edge-top {
-    --edge-t: inset 0 10px 10px -10px var(--month-edge);
+    --edge-t: inset 0 10px 10px -10px var(--edge-c);
   }
   .edge-bottom {
-    --edge-b: inset 0 -10px 10px -10px var(--month-edge);
+    --edge-b: inset 0 -10px 10px -10px var(--edge-c);
   }
   .edge-left {
-    --edge-l: inset 10px 0 10px -10px var(--month-edge);
+    --edge-l: inset 10px 0 10px -10px var(--edge-c);
   }
   .edge-right {
-    --edge-r: inset -10px 0 10px -10px var(--month-edge);
+    --edge-r: inset -10px 0 10px -10px var(--edge-c);
   }
   /* 달이 시작하는 날: "12월 1일" 을 보라색으로 */
   .first .num {
