@@ -265,7 +265,7 @@
     color: var(--ac);
   }
   .slots .selected {
-    background: var(--ring);
+    background: var(--ac);
     color: #fff;
     font-weight: 700;
   }

@@ -313,10 +313,10 @@
   }
   .grid .selected,
   .grid .selected:hover {
-    background: var(--ring);
+    background: var(--ac);
     color: #fff;
     font-weight: 700;
-    box-shadow: 0 4px 12px oklch(0.6 0.16 285 / 0.3);
+    box-shadow: none;
   }
   .foot {
     display: flex;

@@ -120,7 +120,7 @@
   }
   [aria-current],
   [aria-current]:hover {
-    background: var(--ring);
+    background: var(--ac);
     color: #fff;
     font-weight: 700;
     box-shadow: none;
