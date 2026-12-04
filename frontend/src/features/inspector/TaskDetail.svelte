@@ -305,7 +305,7 @@
       {#each attached as chip (chip.id)}
         <ChipPill hue={chip.hue}>{chip.name}</ChipPill>
       {/each}
-      <IconButton icon="plus" title="칩 붙이기" size={26} iconSize={14} active={open === "chips"} onclick={() => toggle("chips")} />
+      <IconButton icon="plus" title="칩 붙이기" size={25} iconSize={13} active={open === "chips"} onclick={() => toggle("chips")} />
       {#if open === "chips"}
         <ListMenu items={data.chips} multiple isSelected={(chip) => task.chipIds.includes(chip.id)} onpick={(chip) => actions.toggleChip(task, chip.id)}>
           {#snippet children(chip)}<i class="dot hue-dot" style:--h={chip.hue}></i>{chip.name}{/snippet}

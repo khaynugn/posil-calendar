@@ -248,6 +248,8 @@
     padding: 0 10px;
     border-radius: 8px;
     font-size: 13.5px;
+    /* 줄 높이를 정수로 적는다. 물려받은 1.55 배(20.9px)로는 글자가 1px 위에 놓인다 */
+    line-height: 20px;
     white-space: nowrap;
   }
   .slots small {
@@ -294,17 +296,15 @@
     margin-top: 8px;
     padding-top: 8px;
     border-top: 1px solid var(--line);
-    font-size: 12px;
+    /* 옆의 「지우기」 칩과 같은 글자 크기 · 줄 높이라 둘의 세로 가운데가 맞는다 */
+    font-size: 12.5px;
+    line-height: 17px;
     color: var(--tx-2);
     white-space: nowrap;
   }
   .hint {
     margin-right: auto;
     padding-left: 4px;
-  }
-  .foot :global(.chip) {
-    height: 24px;
-    padding: 0 10px;
   }
   .foot button:hover :global(.chip) {
     filter: brightness(0.96);

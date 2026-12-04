@@ -280,7 +280,7 @@
 <!-- 일정 칩의 조각 하나. 조각마다 따로 눌려 그 값의 팝업을 연다. weekday 는 칸이 좁으면 빠지는 요일, add 는 아직 없는 값을 넣는 조각 -->
 {#snippet zone(which: Popover, title: string, label: string, look: { icon?: IconName; weekday?: string; add?: boolean } = {})}
   <button type="button" class="zone" class:add={look.add} class:open={popover === which} {title} aria-label={look.add ? title : undefined} aria-expanded={popover === which} onclick={(e) => toggle(which, e)}>
-    {#if look.icon}<Icon name={look.icon} size={14} />{/if}<span class:word={look.add}>{label}{#if look.weekday}<span class="weekday">{` (${look.weekday})`}</span>{/if}</span>
+    {#if look.icon}<Icon name={look.icon} size={15} />{/if}<span class:word={look.add}>{label}{#if look.weekday}<span class="weekday">{` (${look.weekday})`}</span>{/if}</span>
   </button>
 {/snippet}
 
@@ -290,7 +290,7 @@
     <div class="box">
       <!-- label 로 감싸서 + 를 눌러도 입력 칸에 커서가 간다 -->
       <label class="entry">
-        <span class="plus"><Icon name="plus" size={16} /></span>
+        <span class="plus"><Icon name="plus" size={docked ? 16 : 15} /></span>
         <span class="field">
           <span class="mirror" bind:this={mirror} aria-hidden="true">{#each pieces as piece, i (i)}{#if piece.read}<mark>{piece.text}</mark>{:else}{piece.text}{/if}{/each}</span>
           <input
@@ -311,7 +311,7 @@
         <span class="anchor" data-popover-anchor>
           {#if !start}
             <button type="button" class="ghost" class:open={popover === "date"} title="날짜 고르기" aria-label="날짜 고르기" aria-expanded={popover === "date"} onclick={(e) => toggle("date", e)}>
-              <Icon name="calendar" size={16} /><span class="word">날짜</span>
+              <Icon name="calendar" size={15} /><span class="word">날짜</span>
             </button>
           {:else}
             <span class="sched hue-soft" class:stacked style:--h={285}>
@@ -361,7 +361,7 @@
             onclick={(e) => toggle("priority", e)}
           >
             {#if priority === null}
-              <Icon name="priority" size={16} /><span class="word">우선순위</span>
+              <Icon name="priority" size={15} /><span class="word">우선순위</span>
             {:else}
               <PriorityChip value={priority} />
             {/if}
@@ -391,6 +391,10 @@
     빠른 입력 창은 두 줄: 위는 입력 칸, 아래는 값 줄(일정 칩 · 우선순위 · 추가). 값을 다 골라도 입력 칸이 좁아지지 않는다.
     + 동그라미는 왼쪽 칸에서 두 줄의 세로 가운데에 둔다. 입력 칸과 값 줄은 오른쪽 칸에 같은 왼쪽 선으로 쌓는다.
     달력 머리 줄(.inline)은 한 줄: 같은 칸 나누기에 값 줄을 오른쪽 셋째 칸으로 옮긴다.
+
+    세로 가운데 맞추기: 값 줄의 단추 · 칩은 높이가 홀수(27px)이고 그 안의 아이콘도 홀수(15px)다.
+    12.5 · 13px 글자는 숫자가 9줄, 한글이 11줄로 그려져서 짝수 높이에서는 위가 1px 좁아진다 (ChipPill 의 설명 참고).
+    그래서 달력 머리 줄의 입력 상자도 안쪽 높이가 홀수(43px)가 되게 47px 로 둔다.
   */
   .box {
     /* 너비를 재는 기준(container)이 되면 쌓임 맥락도 따로 생긴다. 떠 있는 팝업이 달력 위에 오도록 순서를 준다. */
@@ -399,7 +403,7 @@
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
     align-items: center;
-    gap: 4px 12px;
+    gap: 5px 12px;
     border: 2px solid transparent;
     container: quickadd / inline-size;
   }
@@ -464,7 +468,7 @@
     align-items: center;
     gap: 4px;
     min-width: 0;
-    height: 28px;
+    height: 27px;
     margin-left: -8px;
   }
   .anchor {
@@ -476,10 +480,11 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    height: 26px;
+    height: 27px;
     padding: 0 8px;
     border-radius: 9px;
     font-size: 13px;
+    line-height: 17px;
     color: var(--tx-2);
     white-space: nowrap;
   }
@@ -500,11 +505,12 @@
   /* 일정 칩: 날짜와 시각을 한 칩에 모으고, 조각마다 따로 누른다 */
   .sched {
     display: inline-flex;
-    height: 26px;
+    height: 27px;
     margin-left: 8px;
-    border-radius: 13px;
+    border-radius: 14px;
     font-size: 12.5px;
     font-weight: 500;
+    line-height: 17px;
     white-space: nowrap;
     animation: pop 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
   }
@@ -519,7 +525,7 @@
     align-items: center;
     gap: 6px;
     padding: 0 5px;
-    border-radius: 13px;
+    border-radius: 14px;
   }
   .sched > .zone:first-child {
     padding-left: 9px;
@@ -546,9 +552,12 @@
     padding: 0 1px;
     opacity: 0.55;
   }
-  /* 두 줄로 쌓은 일정 칩 (달력 머리 줄에서 기간이나 시각을 고른 경우). 줄마다 조각이 가운데로 모인다 */
+  /*
+    두 줄로 쌓은 일정 칩 (달력 머리 줄에서 기간이나 시각을 고른 경우). 줄마다 조각이 가운데로 모인다.
+    12px 글자는 줄 높이만으로는 0.5px 위에 놓여서 위 여백 1px 로 내린다 (윗줄 숫자의 위와 아랫줄 숫자의 아래가 같은 여백이 된다).
+  */
   .stacked {
-    height: 36px;
+    height: 37px;
     padding: 0 5px;
     border-radius: 11px;
     font-size: 12px;
@@ -557,11 +566,13 @@
     display: flex;
     flex-direction: column;
     justify-content: center;
+    padding-top: 1px;
   }
   .line {
     display: flex;
     justify-content: center;
     height: 16px;
+    line-height: 16px;
   }
   .line .zone {
     padding: 0 4px;
@@ -570,7 +581,7 @@
   /* 쌓은 칩 옆의 「시간」 넣기는 아이콘만 둔다 */
   .sched.stacked > .zone {
     align-self: center;
-    height: 26px;
+    height: 27px;
     padding: 0 4px;
     border-radius: 8px;
   }
@@ -592,19 +603,22 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    height: 26px;
+    height: 27px;
     margin-left: auto;
     padding: 0 2px 0 10px;
     border-radius: 9px;
     font-size: 12.5px;
+    line-height: 17px;
     color: var(--tx-3);
     white-space: nowrap;
   }
+  /* ↵ 는 글자 줄보다 위에 그려지는 기호라 위 여백 2px 로 1px 내려야 칸의 가운데에 온다 */
   .submit kbd {
     display: grid;
     place-items: center;
     width: 22px;
-    height: 20px;
+    height: 21px;
+    padding-top: 2px;
     border-radius: 6px;
     background: var(--fill);
     font: 600 11px var(--font);
@@ -621,7 +635,7 @@
   /* 한 줄이라 모서리는 높이의 절반(양 끝이 반원) */
   .inline .box {
     grid-template-columns: auto minmax(0, 1fr) auto;
-    height: 48px;
+    height: 47px;
     padding: 0 7px 0 8px;
     border-radius: 24px;
     background: var(--fill);
@@ -634,7 +648,7 @@
     margin-left: 0;
   }
   .inline .ghost {
-    height: 30px;
+    height: 29px;
   }
   .inline .sched {
     margin-left: 0;
@@ -649,8 +663,8 @@
   }
   .inline .plus {
     grid-row: 1;
-    width: 28px;
-    height: 28px;
+    width: 27px;
+    height: 27px;
     background: var(--ac-soft);
     color: var(--ac);
   }
@@ -658,8 +672,14 @@
     background: var(--ring);
     color: #fff;
   }
+  /* 15px 글자는 줄 높이만으로는 0.5px 위에 놓여서 위 여백 1px 로 내린다. 뒤에 겹친 바탕(.mirror)도 같이 내린다 */
   .inline .field {
+    height: 31px;
+    padding-top: 1px;
     font-size: 15px;
+  }
+  .inline .mirror {
+    top: 1px;
   }
 
   /*
@@ -718,14 +738,15 @@
   .drawer :global(.picker .grid button) {
     width: min(32px, 100%);
   }
-  /* 우선순위 팝업도 작게 줄인 달력에 맞춰 줄인다 (칩 높이 30 -> 26px, 글자 13.5 -> 12.5px) */
+  /* 우선순위 팝업도 작게 줄인 달력에 맞춰 줄인다 (칩 높이 29 -> 25px, 글자 13.5 -> 12.5px) */
   .drawer :global(.menu) {
     gap: 4px;
     padding: 5px;
   }
   .drawer :global(.menu button .chip) {
-    height: 26px;
+    height: 25px;
     padding: 0 10px;
     font-size: 12.5px;
+    line-height: 17px;
   }
 </style>

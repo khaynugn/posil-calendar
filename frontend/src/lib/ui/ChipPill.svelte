@@ -16,16 +16,22 @@
 </span>
 
 <style>
+  /*
+    글자가 칩의 세로 정가운데에 오려면 칩 높이와 글자 높이가 둘 다 홀수이거나 둘 다 짝수여야 한다.
+    12.5px 글자는 숫자가 9줄, 한글이 11줄로 그려져서 높이를 홀수로 둔다 (짝수면 위가 1px 좁다).
+    줄 높이를 정수로 적어 두는 것은 1.55 배 같은 소수 줄 높이가 반올림되면서 글자가 1px 밀리지 않게 하려는 것이다.
+  */
   .chip {
     display: inline-flex;
     align-items: center;
     gap: 5px;
     flex: none;
-    height: 24px;
+    height: 25px;
     padding: 0 10px;
     border-radius: 99px;
     font-size: 12.5px;
     font-weight: 500;
+    line-height: 17px;
     white-space: nowrap;
   }
   .plain {

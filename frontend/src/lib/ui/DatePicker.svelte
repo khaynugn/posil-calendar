@@ -56,8 +56,8 @@
       <!-- label 로 감싸서 글자를 눌러도 켜지고 꺼진다 -->
       <label class="span" class:on={span.range}>기간<Switch checked={span.range} label="기간으로 고르기" onchange={span.onchange} /></label>
     {/if}
-    <IconButton icon="chevronLeft" title="이전 달" size={32} iconSize={15} onclick={() => (month = addMonths(month, -1))} />
-    <IconButton icon="chevronRight" title="다음 달" size={32} iconSize={15} onclick={() => (month = addMonths(month, 1))} />
+    <IconButton icon="chevronLeft" title="이전 달" size={33} iconSize={15} onclick={() => (month = addMonths(month, -1))} />
+    <IconButton icon="chevronRight" title="다음 달" size={33} iconSize={15} onclick={() => (month = addMonths(month, 1))} />
   </div>
 
   <div class="grid">
@@ -144,10 +144,15 @@
     gap: 2px;
     margin-bottom: 6px;
   }
+  /*
+    머리 줄은 33px(홀수)다. 월 이름 · 「기간」 글자 · 스위치 · 화살표의 세로 가운데가 한 줄에 맞는다 (ChipPill 의 설명 참고).
+    15px 글자는 줄 높이만으로는 0.5px 위에 놓여서 위 여백 1px 로 내린다.
+  */
   .head b {
     flex: 1;
-    padding-left: 8px;
+    padding: 1px 0 0 8px;
     font-size: 15px;
+    line-height: 32px;
   }
   /* 「기간」 스위치: 켜면 글자와 스위치가 보라색이 된다 (스위치의 기본 켜짐 색은 설정 화면의 초록) */
   .span {
@@ -156,6 +161,7 @@
     gap: 6px;
     margin-right: 4px;
     font-size: 12.5px;
+    line-height: 17px;
     color: var(--tx-2);
     white-space: nowrap;
     cursor: pointer;
@@ -165,12 +171,12 @@
     color: var(--ac);
   }
   .span :global(.switch) {
-    width: 34px;
-    height: 20px;
+    width: 35px;
+    height: 21px;
   }
   .span :global(.switch::after) {
-    width: 16px;
-    height: 16px;
+    width: 17px;
+    height: 17px;
   }
   .span :global(.switch:checked) {
     background: var(--ac);
@@ -206,9 +212,12 @@
     line-height: 28px;
     color: var(--tx-3);
   }
-  /* 칸이 좁으면(오른쪽 칸) 너비가 36px 보다 줄어든다. 높이도 너비를 따라야 동그라미가 타원이 되지 않는다 */
+  /*
+    칸이 좁으면(오른쪽 칸) 너비가 36px 보다 줄어든다. 높이도 너비를 따라야 동그라미가 타원이 되지 않는다.
+    줄어든 너비는 정수로 내린다. 34.14px 같은 소수 크기가 되면 숫자가 동그라미의 가운데보다 1px 위에 놓인다.
+  */
   .grid button {
-    width: min(36px, 100%);
+    width: min(36px, round(down, 100%, 1px));
     aspect-ratio: 1;
     border-radius: 50%;
     font-size: 13.5px;
@@ -259,13 +268,14 @@
     margin-left: auto;
   }
   .foot :global(.chip) {
-    height: 28px;
+    height: 27px;
     padding: 0 12px;
   }
   .hint {
     padding-left: 4px;
     font-size: 12.5px;
     font-weight: 600;
+    line-height: 17px;
     color: var(--ac);
   }
   .foot button:hover :global(.chip) {

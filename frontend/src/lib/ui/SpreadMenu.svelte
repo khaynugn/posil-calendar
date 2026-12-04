@@ -71,10 +71,12 @@
     border-radius: 99px;
     animation: chip 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
   }
+  /* 13.5px 한글은 11줄로 그려져서 높이를 홀수로 둔다 (ChipPill 의 설명 참고) */
   button :global(.chip) {
-    height: 30px;
+    height: 29px;
     padding: 0 13px;
     font-size: 13.5px;
+    line-height: 19px;
   }
   button:hover :global(.chip) {
     filter: brightness(0.96);
