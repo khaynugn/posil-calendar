@@ -323,8 +323,9 @@
     min-width: 0;
   }
   /*
-    두 줄: 위는 입력 칸, 아래는 기한 · 시간 · 우선순위 단추. 값을 다 골라도 입력 칸이 좁아지지 않는다.
+    빠른 입력 창은 두 줄: 위는 입력 칸, 아래는 기한 · 시간 · 우선순위 단추. 값을 다 골라도 입력 칸이 좁아지지 않는다.
     + 동그라미는 왼쪽 칸에서 두 줄의 세로 가운데에 둔다. 입력 칸과 단추 줄은 오른쪽 칸에 같은 왼쪽 선으로 쌓는다.
+    달력 머리 줄(.inline)은 한 줄: 같은 칸 나누기에 단추 줄을 오른쪽 셋째 칸으로 옮긴다.
   */
   .box {
     /* 너비를 재는 기준(container)이 되면 쌓임 맥락도 따로 생긴다. 팝업이 아래 미리 보기 말풍선보다 위에 오도록 순서를 준다. */
@@ -416,11 +417,21 @@
   }
 
   /* 달력 머리 줄: 평소엔 옅은 칸, 커서가 들어오면 그라데이션 테두리. 미리 보기는 아래에 말풍선으로 뜬다 */
-  /* 모서리 · 테두리에서 글자까지 거리 · 글자 크기는 빠른 입력 창의 입력 카드(.window .sheet)와 같다 (위아래 10 · 양옆 16px) */
+  /* 한 줄이라 모서리는 높이의 절반(양 끝이 반원) */
   .inline .box {
-    padding: 8px 14px;
-    border-radius: 18px;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    height: 48px;
+    padding: 0 7px 0 8px;
+    border-radius: 24px;
     background: var(--fill);
+  }
+  .inline .options {
+    grid-column: 3;
+    grid-row: 1;
+    margin-left: 0;
+  }
+  .inline .option {
+    height: 30px;
   }
   .inline .box:focus-within {
     background:
@@ -430,11 +441,10 @@
       0 0 0 5px oklch(0.93 0.045 285 / 0.75),
       0 12px 30px oklch(0.6 0.16 285 / 0.18);
   }
-  /* 단추 아래 팝업이 입력 칸의 아래 여백 · 테두리 · 강조 테두리(5px)를 덮지 않게 더 내린다 */
-  .inline .anchor > :global(:not(button)) {
-    top: calc(100% + 18px);
-  }
   .inline .plus {
+    grid-row: 1;
+    width: 28px;
+    height: 28px;
     background: var(--ac-soft);
     color: var(--ac);
   }
@@ -443,7 +453,7 @@
     color: #fff;
   }
   .inline input {
-    font-size: 16px;
+    font-size: 15px;
   }
   .inline .preview {
     display: none;
