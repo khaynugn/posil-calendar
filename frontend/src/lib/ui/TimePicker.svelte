@@ -15,8 +15,8 @@
   interface EndColumn {
     /** 지금 골라져 있는 종료 시각 "HH:MM". 없으면 빈 글자 */
     value: string;
-    /** 이보다 늦은 칸만 늘어놓고 길이를 적는다 (하루짜리면 시작 시각). 없으면 빈 글자 */
-    min: string;
+    /** 시작과 같은 날에 끝나는지 (하루짜리 업무). 그러면 시작 시각보다 늦은 칸만 늘어놓고 칸마다 길이를 적는다 */
+    sameDay: boolean;
     /** 종료 시각을 정했을 때. 「종료 없음」이면 빈 글자가 온다 */
     onpick: (time: string) => void;
   }
@@ -44,6 +44,8 @@
     placeholder: string;
     /** 맨 위에 「종료 없음」 줄을 두는지. 이 칸은 글 칸을 비워도 된다 */
     optional: boolean;
+    /** 칸마다 길이(1시간 30분)를 적느라 넓어야 하는 칸인지 */
+    wide: boolean;
     pick: (time: string) => void;
     /** 고르면 닫는 마지막 칸인지 */
     last: boolean;
@@ -51,10 +53,11 @@
   const columns = $derived<Column[]>(
     end
       ? [
-          { key: "start", label: "시작", value, min: "", placeholder: "09:00", optional: false, pick: onpick, last: false },
-          { key: "end", label: "종료", value: end.value, min: end.min, placeholder: "없음", optional: true, pick: end.onpick, last: true },
+          { key: "start", label: "시작", value, min: "", placeholder: "09:00", optional: false, wide: false, pick: onpick, last: false },
+          // 넓이는 시작 시각을 고르기 전부터 정해 둔다 (고른 뒤에 넓어지면 열려 있는 목록의 너비가 바뀐다)
+          { key: "end", label: "종료", value: end.value, min: end.sameDay ? value : "", placeholder: "없음", optional: true, wide: end.sameDay, pick: end.onpick, last: true },
         ]
-      : [{ key: "start", label: "", value, min, placeholder: "직접 입력", optional: false, pick: onpick, last: true }],
+      : [{ key: "start", label: "", value, min, placeholder: "직접 입력", optional: false, wide: min !== "", pick: onpick, last: true }],
   );
 
   function choose(col: Column, time: string) {
@@ -105,7 +108,7 @@
     {#each columns as col (col.key)}
       <!-- 종료 칸은 시작 시각이 있어야 고를 수 있다 -->
       {@const locked = col.key === "end" && value === ""}
-      <div class="col" class:wide={col.optional || col.min !== ""}>
+      <div class="col" class:wide={col.wide}>
         {#if col.label}<div class="label">{col.label}</div>{/if}
         <input
           value={col.value}
@@ -191,7 +194,7 @@
   .col {
     width: 104px;
   }
-  /* 길이(1시간 30분)나 「종료 없음」이 들어가는 칸 */
+  /* 칸마다 길이(1시간 30분)를 적는 칸. 시각만 늘어놓는 칸은 시작 · 종료가 같은 너비다 */
   .wide {
     width: 150px;
   }

@@ -264,7 +264,7 @@
       inline={docked}
       value={time}
       onpick={pickTime}
-      end={{ value: dueTime, min: oneDay ? time : "", onpick: pickDueTime }}
+      end={{ value: dueTime, sameDay: oneDay, onpick: pickDueTime }}
       onclose={closePopover}
     />
   {:else}
