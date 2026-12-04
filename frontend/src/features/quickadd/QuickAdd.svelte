@@ -52,7 +52,9 @@
   let picked = $state<DateRange>(NO_DATES);
   // 마감일을 직접 골랐는지. 고르기 전에는 시작일을 바꿀 때마다 마감일이 같은 날로 따라온다.
   let dueChosen = $state(false);
-  let pickedPriority = $state(Priority.PriorityNormal);
+  // 버튼으로 고른 우선순위. 고르지 않았으면 null 이고 저장할 때 보통이 된다.
+  // 「보통」도 직접 고르면 칩으로 보여야 해서 "고르지 않음"과 "보통을 고름"을 나눈다.
+  let pickedPriority = $state<Priority | null>(null);
   // 버튼으로 고른 시작 시각 "HH:MM". 날짜가 없으면 저장하지 않는다.
   let pickedTime = $state("");
   // 버튼으로 고른 종료(마감) 시각. 시작 시각이 있어야 고를 수 있다.
@@ -65,7 +67,7 @@
   // 저장될 값: 글에 적은 것 → 버튼으로 고른 것 순으로 고른다.
   const start = $derived(parsed.start || picked.start);
   const due = $derived(parsed.start ? parsed.due : picked.due || start);
-  const priority = $derived(parsed.prio === 2 ? pickedPriority : PARSED_PRIORITY[parsed.prio]);
+  const priority = $derived(parsed.prio === 2 ? (pickedPriority ?? Priority.PriorityNormal) : PARSED_PRIORITY[parsed.prio]);
   const oneDay = $derived(start === due);
   // 저장될 종료 시각: 시작 시각이 없으면 없고, 하루짜리인데 시작보다 이르면(날짜를 하루로 줄인 경우) 뺀다. 서버도 같은 규칙으로 지운다.
   const dueTime = $derived(!start || !pickedTime || (oneDay && pickedDueTime < pickedTime) ? "" : pickedDueTime);
@@ -89,7 +91,7 @@
   function clearPicks() {
     picked = NO_DATES;
     dueChosen = false;
-    pickedPriority = Priority.PriorityNormal;
+    pickedPriority = null;
     pickedTime = "";
     pickedDueTime = "";
     popover = null;
@@ -177,7 +179,8 @@
       items={PRIORITY_OPTIONS}
       isSelected={(o) => o.value === pickedPriority}
       onpick={(o) => {
-        pickedPriority = o.value;
+        // 고른 것을 다시 누르면 고르지 않은 상태로 돌아간다.
+        pickedPriority = pickedPriority === o.value ? null : o.value;
         closePopover();
       }}
     >
@@ -285,13 +288,13 @@
           <button
             type="button"
             class="option"
-            class:set={pickedPriority !== Priority.PriorityNormal}
+            class:set={pickedPriority !== null}
             class:open={popover === "priority"}
             title="우선순위 고르기"
             data-popover="priority"
             onclick={() => toggle("priority")}
           >
-            {#if pickedPriority === Priority.PriorityNormal}
+            {#if pickedPriority === null}
               <Icon name="priority" size={16} /><span class="word">우선순위</span>
             {:else}
               <PriorityChip value={pickedPriority} />
