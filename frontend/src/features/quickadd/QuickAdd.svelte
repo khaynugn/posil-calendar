@@ -236,6 +236,8 @@
 
       <!-- data-keep-selection: 팝업의 빈 곳을 누른 것을 "달력 바깥을 눌러 날짜 선택 풀기"로 치지 않는다 (MainWindow) -->
       <div class="options" class:crowded={start !== ""} data-keep-selection>
+        <!-- 앱 안(한 줄)에서 시작 · 끝을 둘 다 고르면 한 칸에 두 줄로 쌓는다 (.stack) -->
+        <span class="pair" class:stack={!docked && dueChosen} class:hue-soft={!docked && dueChosen} style:--h={285}>
         {#each DATE_FIELDS as { field, label, title } (field)}
           <!-- 마감일은 직접 고르기 전까지 시작일과 같으므로, 고른 것으로 치지 않는다 -->
           {@const value = field === "due" && !dueChosen ? "" : picked[field]}
@@ -253,8 +255,10 @@
           </span>
           {/if}
         {/each}
+        </span>
 
         {#if start}
+          <span class="pair" class:stack={!docked && dueTime !== ""} class:hue-soft={!docked && dueTime !== ""} style:--h={285}>
           <span class="anchor" data-popover-anchor>
             <button type="button" class="option" class:set={pickedTime !== ""} class:open={popover === "time"} title="시간 고르기" data-popover="time" onclick={() => toggle("time")}>
               {#if pickedTime}
@@ -274,6 +278,7 @@
               {#if popover === "dueTime" && !docked}{@render popup("dueTime")}{/if}
             </span>
           {/if}
+          </span>
         {/if}
 
         <span class="anchor" data-popover-anchor>
@@ -400,6 +405,46 @@
     font-size: 13px;
     color: var(--tx-3);
   }
+  .pair {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+  }
+  /*
+    앱 안은 한 줄이라 단추 줄이 길어지면 입력 칸이 좁아진다. 시작 · 끝을 둘 다 고른 칸은 보라 칸 하나에 두 줄로 쌓는다.
+    줄마다 따로 누르는 단추이고, 팝업은 칸(.pair) 가운데 아래에 뜬다.
+  */
+  .stack {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    padding: 2px 0;
+    border-radius: 10px;
+  }
+  .stack .anchor {
+    position: static;
+  }
+  .stack .tilde {
+    display: none;
+  }
+  /* 앱 안 단추 높이(.inline .option 30px)보다 앞서도록 .inline 을 붙인다 */
+  .inline .stack .option {
+    height: 15px;
+    padding: 0 9px;
+  }
+  .stack .option :global(.chip) {
+    height: auto;
+    padding: 0;
+    background: none;
+    color: inherit;
+    font-size: 12px;
+    line-height: 15px;
+  }
+  /* 글자색은 칸의 칩 색(.hue-soft)을 따르고, 올리거나 팝업을 펼치면 보라 */
+  .stack .option:not(:hover, .open) {
+    color: inherit;
+  }
   /* 칸이 좁은데 날짜를 골라 단추 줄이 붐비면 글자 · 요일을 빼고 아이콘 · 날짜만 둔다 (설명은 버튼에 마우스를 올리면 뜬다) */
   @container quickadd (max-width: 440px) {
     .crowded .word,
@@ -428,6 +473,7 @@
   .inline .options {
     grid-column: 3;
     grid-row: 1;
+    height: auto;
     margin-left: 0;
   }
   .inline .option {
