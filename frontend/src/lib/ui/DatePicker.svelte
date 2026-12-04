@@ -3,18 +3,13 @@
   기본은 버튼 바로 아래에 뜨는 모양이라 부모는 position: relative 인 자리에 이 부품을 넣는다.
   inline 이면 떠 있지 않고 놓인 자리에 펼쳐진다 (스크롤되는 좁은 칸 안에서 잘리지 않게).
   min 을 주면 그보다 이른 날짜는 누를 수 없다 (마감일은 시작일보다 이를 수 없다).
-  span 을 주면 아래 줄에 「하루 | 기간」 전환이 생긴다. 이 부품은 누른 날짜를 알려 주기만 하고, 그 날짜가 시작일인지 마감일인지는 쓰는 쪽이 정한다.
+  span 을 주면 머리 줄에 「기간」 스위치가 생긴다 (꺼져 있으면 하루를 고른다). 이 부품은 누른 날짜를 알려 주기만 하고, 그 날짜가 시작일인지 마감일인지는 쓰는 쪽이 정한다.
 -->
 <script lang="ts">
   import { addDays, addMonths, monthStart, monthWeeks, toDate, weekday, weekdayOrder, WEEKDAYS, type ISODate, type WeekFirst } from "$lib/core/dates";
   import ChipPill from "./ChipPill.svelte";
   import IconButton from "./IconButton.svelte";
-  import Segmented from "./Segmented.svelte";
-
-  const SPAN_OPTIONS = [
-    { value: "day", label: "하루" },
-    { value: "range", label: "기간" },
-  ] as const;
+  import Switch from "./Switch.svelte";
 
   interface Props {
     /** 무엇을 고르는 달력인지 (화면 읽기 프로그램에 알려 주는 이름). 예: "시작일 고르기" */
@@ -34,7 +29,7 @@
     inline?: boolean;
     /** 고를 수 있는 가장 이른 날짜 (이 날은 고를 수 있다). 없으면 빈 글자 */
     min?: ISODate | "";
-    /** 「하루 | 기간」 전환을 아래 줄에 둔다. range 는 지금 기간을 고르는 중인지 */
+    /** 머리 줄에 「기간」 스위치를 둔다. range 는 지금 기간을 고르는 중인지(스위치가 켜져 있는지) */
     span?: { range: boolean; onchange: (range: boolean) => void };
     /** 「오늘」 · 「내일」 자리에 대신 적을 안내 글 (기간의 시작일 · 마감일을 고르는 중) */
     hint?: string;
@@ -57,6 +52,10 @@
 <div class="picker" class:inline role="dialog" aria-label={label}>
   <div class="head">
     <b>{shown.getFullYear()}년 {shown.getMonth() + 1}월</b>
+    {#if span}
+      <!-- label 로 감싸서 글자를 눌러도 켜지고 꺼진다 -->
+      <label class="span" class:on={span.range}>기간<Switch checked={span.range} label="기간으로 고르기" onchange={span.onchange} /></label>
+    {/if}
     <IconButton icon="chevronLeft" title="이전 달" size={32} iconSize={15} onclick={() => (month = addMonths(month, -1))} />
     <IconButton icon="chevronRight" title="다음 달" size={32} iconSize={15} onclick={() => (month = addMonths(month, 1))} />
   </div>
@@ -86,11 +85,7 @@
     {/each}
   </div>
 
-  <!-- 전환이나 안내 글이 들어가면 한 줄에 다 들어가도록 칩을 작게 둔다 (.tight) -->
-  <div class="foot" class:tight={span !== undefined || hint !== ""}>
-    {#if span}
-      <Segmented options={SPAN_OPTIONS} value={span.range ? "range" : "day"} onchange={(v) => span.onchange(v === "range")} />
-    {/if}
+  <div class="foot">
     {#if hint}
       <span class="hint">{hint}</span>
     {:else}
@@ -153,6 +148,35 @@
     flex: 1;
     padding-left: 8px;
     font-size: 15px;
+  }
+  /* 「기간」 스위치: 켜면 글자와 스위치가 보라색이 된다 (스위치의 기본 켜짐 색은 설정 화면의 초록) */
+  .span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-right: 4px;
+    font-size: 12.5px;
+    color: var(--tx-2);
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .span.on {
+    font-weight: 600;
+    color: var(--ac);
+  }
+  .span :global(.switch) {
+    width: 34px;
+    height: 20px;
+  }
+  .span :global(.switch::after) {
+    width: 16px;
+    height: 16px;
+  }
+  .span :global(.switch:checked) {
+    background: var(--ac);
+  }
+  .span :global(.switch:checked::after) {
+    left: 16px;
   }
   .grid {
     display: grid;
@@ -242,28 +266,6 @@
     padding-left: 4px;
     font-size: 12.5px;
     font-weight: 600;
-    color: var(--ac);
-  }
-  .tight {
-    gap: 5px;
-    --segment-pad: 8px;
-  }
-  .tight :global(.chip) {
-    height: 24px;
-    padding: 0 8px;
-  }
-  /* 전환은 칩과 같은 높이의 알약 모양으로 줄인다 (기본은 30px 높이의 네모 단추 줄) */
-  .tight :global(.segmented) {
-    gap: 0;
-    padding: 2px;
-    border-radius: 99px;
-  }
-  .tight :global(.segmented button) {
-    height: 22px;
-    border-radius: 99px;
-    font-size: 12.5px;
-  }
-  .tight :global(.segmented .selected) {
     color: var(--ac);
   }
   .foot button:hover :global(.chip) {

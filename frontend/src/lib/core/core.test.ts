@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { dow, monthWeeks, weekStart, weekdayOrder } from "./dates";
 import { offDayChecker } from "./holidays";
 import { calendarOrder, isActiveOn, laneOrder, layoutWeek, runsOf, type Span } from "./layout";
-import { parseQuick, stripQuick } from "./parseQuick";
+import { parseQuick, stripDates } from "./parseQuick";
 
 const T = "2026-12-01"; // 화요일
 const span = (id: number, start: string, due: string): Span => ({ id, start, due });
@@ -10,15 +10,12 @@ const span = (id: number, start: string, due: string): Span => ({ id, start, due
 describe("parseQuick", () => {
   const q = (s: string) => parseQuick(s, T, 0);
 
-  it("기한 · 우선순위 · 칩을 한 줄에서 나눈다", () => {
-    expect(q("금요일까지 견적 비교 !높음 #구매")).toMatchObject({ title: "견적 비교", start: "2026-12-04", due: "2026-12-04", prio: 1, chips: ["구매"] });
-  });
-  it("같은 칩을 두 번 적어도 한 번만 붙인다", () => {
-    expect(q("회의록 정리 #문서 #회의 #문서").chips).toEqual(["문서", "회의"]);
+  it("날짜와 제목을 한 줄에서 나눈다", () => {
+    expect(q("금요일까지 견적 비교")).toMatchObject({ title: "견적 비교", start: "2026-12-04", due: "2026-12-04" });
   });
   it("기간을 읽는다", () => {
-    expect(q("12/8~12/10 VM 테스트 #기획회의")).toMatchObject({ title: "VM 테스트", start: "2026-12-08", due: "2026-12-10", prio: 2, chips: ["기획회의"] });
-    expect(q("내일 3일간 가이드 보완 !낮음")).toMatchObject({ title: "가이드 보완", start: "2026-12-02", due: "2026-12-04", prio: 3, chips: [] });
+    expect(q("12/8~12/10 VM 테스트")).toMatchObject({ title: "VM 테스트", start: "2026-12-08", due: "2026-12-10" });
+    expect(q("내일 3일간 가이드 보완")).toMatchObject({ title: "가이드 보완", start: "2026-12-02", due: "2026-12-04" });
     expect(q("12월 24일부터 12월 26일까지 휴가").due).toBe("2026-12-26");
   });
   it("요일은 오늘을 포함해 가장 가까운 날로 본다", () => {
@@ -29,7 +26,7 @@ describe("parseQuick", () => {
     expect(q("1/5 신년 계획").start).toBe("2027-01-05");
   });
   it("날짜처럼 보이는 낱말을 날짜로 오해하지 않는다", () => {
-    expect(q("오늘의집 견적 확인")).toEqual({ title: "오늘의집 견적 확인", start: "", due: "", prio: 2, chips: [], tokens: [] });
+    expect(q("오늘의집 견적 확인")).toEqual({ title: "오늘의집 견적 확인", start: "", due: "", tokens: [] });
     expect(q("메모리 1.5배 증설 검토").start).toBe("");
     expect(q("   ").title).toBe("");
   });
@@ -38,37 +35,34 @@ describe("parseQuick", () => {
     expect(parseQuick("다음주 수요일 회의", sunday, 0).start).toBe("2026-12-16"); // 일요일 시작: 일요일은 새 주의 첫날
     expect(parseQuick("다음주 수요일 회의", sunday, 1).start).toBe("2026-12-09"); // 월요일 시작: 일요일은 그 주의 마지막 날
   });
-  it("시각은 읽지 않는다", () => {
+  it("시각 · 우선순위 · 칩은 읽지 않고 제목에 그대로 둔다", () => {
     expect(q("내일 14:00 주간 회의")).toMatchObject({ title: "14:00 주간 회의", start: "2026-12-02" });
     expect(q("3시 방향 점검").title).toBe("3시 방향 점검");
+    expect(q("C# 정리 !중요 #팀")).toEqual({ title: "C# 정리 !중요 #팀", start: "", due: "", tokens: [] });
   });
-  it("값으로 읽은 말의 자리를 글에 나온 순서로 알려 준다", () => {
-    const text = "금요일까지 견적 비교 !높음 #구매";
-    const words = q(text).tokens.map((t) => [t.kind, text.slice(t.from, t.to)]);
-    expect(words).toEqual([["date", "금요일까지"], ["prio", "!높음"], ["chip", "#구매"]]);
+  it("날짜로 읽은 말의 자리를 글에 나온 순서로 알려 준다", () => {
+    const text = "견적 비교 금요일까지";
+    expect(q(text).tokens.map((t) => text.slice(t.from, t.to))).toEqual(["금요일까지"]);
     const range = "12/8~12/10  3일간 VM";
     expect(q(range).tokens.map((t) => range.slice(t.from, t.to))).toEqual(["12/8", "12/10", "3일간"]);
-    expect(q("회의 !").tokens).toEqual([{ from: 3, to: 4, kind: "prio" }]);
   });
 });
 
-describe("stripQuick", () => {
-  const strip = (s: string, kind: "date" | "prio" | "chip") => stripQuick(s, kind, T, 0);
+describe("stripDates", () => {
+  const strip = (s: string) => stripDates(s, T, 0);
 
-  it("고른 종류의 말만 글에서 지운다", () => {
-    expect(strip("내일 주간 회의 !높음 #팀", "date")).toBe("주간 회의 !높음 #팀");
-    expect(strip("내일 주간 회의 !높음 #팀", "prio")).toBe("내일 주간 회의 #팀");
-    expect(strip("내일 주간 회의 !높음 #팀", "chip")).toBe("내일 주간 회의 !높음");
+  it("날짜로 읽은 말만 글에서 지운다", () => {
+    expect(strip("내일 주간 회의 !높음 #팀")).toBe("주간 회의 !높음 #팀");
   });
   it("기간을 지우면 사이의 물결표도 함께 지운다", () => {
-    expect(strip("12/8~12/10 VM 테스트", "date")).toBe("VM 테스트");
-    expect(strip("VM 테스트 12/8 ~ 12/10", "date")).toBe("VM 테스트");
+    expect(strip("12/8~12/10 VM 테스트")).toBe("VM 테스트");
+    expect(strip("VM 테스트 12/8 ~ 12/10")).toBe("VM 테스트");
   });
   it("지운 자리가 이어져 새로 읽히는 말도 지운다", () => {
-    expect(strip("12월 내일 5일 회의", "date")).toBe("회의");
+    expect(strip("12월 내일 5일 회의")).toBe("회의");
   });
-  it("그 종류의 말이 없으면 글을 그대로 둔다", () => {
-    expect(strip("주간  회의 ", "date")).toBe("주간  회의 ");
+  it("날짜로 읽은 말이 없으면 글을 그대로 둔다", () => {
+    expect(strip("주간  회의 ")).toBe("주간  회의 ");
   });
 });
 

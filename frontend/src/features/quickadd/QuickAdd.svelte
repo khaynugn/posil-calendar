@@ -1,10 +1,10 @@
 <!--
   할 일 추가 입력 칸. 달력 머리 줄과 빠른 입력 창이 함께 쓴다.
-  한 줄에 적은 글을 풀어(날짜 · 우선순위 · 칩) 읽은 말에 옅은 바탕을 깔고, 값은 값 줄 한 곳에만 보여 준다. Enter 로 저장한다.
-  값 줄의 단추로 날짜 · 시간 · 우선순위를 고를 수도 있다. 단추로 고르면 글에 적은 같은 종류의 말은 지운다 (값이 두 곳에 다르게 보이지 않게).
+  값(날짜 · 시간 · 우선순위)은 값 줄 한 곳에만 보여 주고, 값 줄의 단추로 고른다. Enter 로 저장한다.
+  글에서 읽는 것은 날짜뿐이다 (「내일」 · 「12/8~12/10」). 읽은 말에는 옅은 바탕을 깐다. 달력으로 날짜를 고르면 글에 적은 날짜는 지운다 (값이 두 곳에 다르게 보이지 않게).
   날짜와 시간은 일정 칩 하나에 모은다. 칩 안의 날짜 · 시각을 따로 눌러 고친다. 기간은 「시작일 시각 ~ 마감일 시각」 순서로 적는다 (업무 상세와 같다).
-  하루인지 기간인지는 달력 아래의 「하루 | 기간」 전환으로 고른다.
-  시간은 글에서 읽지 않고 단추로만 고른다 (「3시 방향 점검」 같은 제목을 시각으로 잘못 읽지 않게).
+  달력은 하루를 고르는 것이 기본이고, 달력 머리의 「기간」 스위치를 켜면 시작일과 마감일을 고른다.
+  시간 · 우선순위 · 칩은 글에서 읽지 않는다 (「3시 방향 점검」 같은 제목을 잘못 읽지 않게). 칩은 추가한 뒤 업무 상세에서 붙인다.
   종료 시각은 시작 시각이 있어야 고를 수 있다. 하루짜리면 그날 끝나는 시각, 기간이면 마감일의 시각이다 (업무 상세와 같은 규칙).
   팝업(달력 · 시간 목록 · 우선순위)은 달력 머리 줄에서는 단추 아래에 떠 있고, 빠른 입력 창에서는 입력 카드(.sheet) 아래의 투명한 자리에 따로 뜬다
   (창 밖으로는 띄울 수 없어서 흐름 안에 두고, QuickWindow 가 늘어난 높이에 창을 맞춘다).
@@ -12,14 +12,13 @@
 <script lang="ts">
   import { Priority, type Task } from "$lib/api";
   import { md, mdw, weekdayName, type ISODate } from "$lib/core/dates";
-  import { parseQuick, stripQuick } from "$lib/core/parseQuick";
+  import { parseQuick, stripDates } from "$lib/core/parseQuick";
   import { shiftedEndTime, type DateRange } from "$lib/core/tasks";
   import { actions } from "$lib/state/actions";
   import { clock } from "$lib/state/clock.svelte";
   import { data } from "$lib/state/data.svelte";
   import { prefs } from "$lib/state/prefs.svelte";
   import { toast } from "$lib/state/toast.svelte";
-  import ChipPill from "$lib/ui/ChipPill.svelte";
   import DatePicker from "$lib/ui/DatePicker.svelte";
   import Icon from "$lib/ui/Icon.svelte";
   import type { IconName } from "$lib/ui/icons";
@@ -36,10 +35,9 @@
   }
   let { variant = "inline", onadded }: Props = $props();
 
-  const PARSED_PRIORITY = { 1: Priority.PriorityHigh, 2: Priority.PriorityNormal, 3: Priority.PriorityLow } as const;
   const NO_DATES: DateRange = { start: "", due: "" };
 
-  /** 팝업. date 는 시작일 달력(하루 · 기간 전환이 있다), due 는 기간의 마감일 달력 */
+  /** 팝업. date 는 시작일 달력(「기간」 스위치가 있다), due 는 기간의 마감일 달력 */
   type Popover = "date" | "due" | "time" | "priority";
   /**
    * 시작일 달력에서 다음에 누르는 날짜의 뜻.
@@ -50,10 +48,10 @@
 
   let text = $state("");
   let saving = $state(false);
-  // 단추로 고른 값. 글에 적은 값이 있으면 그쪽이 먼저다.
+  // 달력으로 고른 날짜. 글에 적은 날짜가 있으면 그쪽이 먼저다.
   let picked = $state<DateRange>(NO_DATES);
   // 고르지 않았으면 null 이고 저장할 때 보통이 된다. 「보통」도 직접 고르면 칩으로 보여야 해서 둘을 나눈다.
-  let pickedPriority = $state<Priority | null>(null);
+  let priority = $state<Priority | null>(null);
   let pickedTime = $state("");
   let pickedDueTime = $state("");
   let popover = $state<Popover | null>(null);
@@ -73,21 +71,18 @@
   const time = $derived(start ? pickedTime : "");
   // 종료 시각은 시작 시각이 있어야 하고, 하루짜리인데 시작보다 이르면(기간을 하루로 줄인 경우) 뺀다. 서버도 같은 규칙으로 지운다.
   const dueTime = $derived(!time || (oneDay && pickedDueTime < time) ? "" : pickedDueTime);
-  const typedPriority = $derived(parsed.tokens.some((t) => t.kind === "prio"));
-  /** 보여 줄 우선순위. 적지도 고르지도 않았으면 null */
-  const priority = $derived(typedPriority ? PARSED_PRIORITY[parsed.prio] : pickedPriority);
 
   /** 팝업을 카드 아래에 펼치는지 (빠른 입력 창) */
   const docked = $derived(variant === "window");
   /** 달력 머리 줄은 한 줄이라, 일정 칩에 값이 둘 이상(기간이거나 시각이 있음)이면 두 줄로 쌓아 입력 칸이 좁아지지 않게 한다 */
   const stacked = $derived(!docked && start !== "" && (!oneDay || time !== ""));
 
-  /** 입력한 글을 읽은 말(kind 있음)과 나머지로 나눈 조각. 입력 칸 뒤에 겹쳐서 읽은 말에만 옅은 바탕을 깐다 */
+  /** 입력한 글을 날짜로 읽은 말(read)과 나머지로 나눈 조각. 입력 칸 뒤에 겹쳐서 읽은 말에만 옅은 바탕을 깐다 */
   const pieces = $derived.by(() => {
-    const out: { text: string; kind?: string }[] = [];
+    const out: { text: string; read?: boolean }[] = [];
     let at = 0;
     for (const t of parsed.tokens) {
-      out.push({ text: text.slice(at, t.from) }, { text: text.slice(t.from, t.to), kind: t.kind === "prio" ? `prio${parsed.prio}` : t.kind });
+      out.push({ text: text.slice(at, t.from) }, { text: text.slice(t.from, t.to), read: true });
       at = t.to;
     }
     out.push({ text: text.slice(at) });
@@ -115,7 +110,7 @@
 
   function clearPicks() {
     picked = NO_DATES;
-    pickedPriority = null;
+    priority = null;
     pickedTime = "";
     pickedDueTime = "";
     popover = null;
@@ -160,7 +155,7 @@
 
   /** 단추로 날짜를 정한다. 글에 적은 날짜는 지우고, 날짜를 지우면 시각도 함께 지운다. */
   function setDates(start: ISODate | "", due: ISODate | "") {
-    text = stripQuick(text, "date", clock.today, prefs.weekFirst);
+    text = stripDates(text, clock.today, prefs.weekFirst);
     picked = { start, due };
     if (!start) pickedTime = pickedDueTime = "";
   }
@@ -180,7 +175,7 @@
     closePopover();
   }
 
-  /** 달력의 「하루 | 기간」 전환. 하루로 바꾸면 시작일만 남기고, 기간으로 바꾸면 고른 날을 시작일로 두고 마감일을 기다린다. */
+  /** 달력의 「기간」 스위치. 끄면 시작일만 남기고, 켜면 고른 날을 시작일로 두고 마감일을 기다린다. */
   function setRanging(range: boolean) {
     if (!range && start) setDates(start, start);
     step = !range ? "day" : start ? "to" : "from";
@@ -206,18 +201,16 @@
     if (popover === "time") pickedDueTime = next;
   }
 
-  /** 우선순위를 고른다. 고른 것을 다시 누르면 고르지 않은 상태로 돌아간다. 글에 적은 우선순위는 지운다. */
+  /** 우선순위를 고른다. 고른 것을 다시 누르면 고르지 않은 상태로 돌아간다. */
   function pickPriority(value: Priority) {
-    const next = priority === value ? null : value;
-    text = stripQuick(text, "prio", clock.today, prefs.weekFirst);
-    pickedPriority = next;
+    priority = priority === value ? null : value;
     closePopover();
   }
 
   async function submit() {
     if (!parsed.title || saving) return;
     saving = true;
-    const task = await actions.add({ title: parsed.title, start, due, time, dueTime, priority: priority ?? Priority.PriorityNormal, chipNames: parsed.chips });
+    const task = await actions.add({ title: parsed.title, start, due, time, dueTime, priority: priority ?? Priority.PriorityNormal });
     saving = false;
     if (!task) return;
     toast.show(task.start ? `${mdw(task.start)}에 추가` : "날짜 미정에 추가");
@@ -299,13 +292,13 @@
       <label class="entry">
         <span class="plus"><Icon name="plus" size={16} /></span>
         <span class="field">
-          <span class="mirror" bind:this={mirror} aria-hidden="true">{#each pieces as piece, i (i)}{#if piece.kind}<mark class={piece.kind}>{piece.text}</mark>{:else}{piece.text}{/if}{/each}</span>
+          <span class="mirror" bind:this={mirror} aria-hidden="true">{#each pieces as piece, i (i)}{#if piece.read}<mark>{piece.text}</mark>{:else}{piece.text}{/if}{/each}</span>
           <input
             bind:this={input}
             bind:value={text}
             {onkeydown}
             onscroll={syncMirror}
-            placeholder={docked ? "할 일 입력 · 예) 내일 주간 회의 #팀 !높음" : "할 일 추가"}
+            placeholder="할 일 추가"
             autocomplete="off"
             spellcheck="false"
           />
@@ -376,19 +369,6 @@
           {#if popover === "priority" && !docked}{@render popup("priority")}{/if}
         </span>
 
-        {#if parsed.chips.length > 0}
-          <!-- 칸이 넉넉하면 칩 이름을, 좁으면 개수만 보여 준다 -->
-          <span class="tags">
-            {#each parsed.chips as name (name)}
-              {@const chip = data.findChip(name)}
-              <ChipPill hue={chip?.hue}>{chip?.name ?? `#${name}`}</ChipPill>
-            {/each}
-          </span>
-          <span class="tag-count" title={parsed.chips.map((name) => `#${name}`).join(" ")}>
-            <ChipPill><Icon name="hash" size={12} />{parsed.chips.length}</ChipPill>
-          </span>
-        {/if}
-
         {#if docked}
           <button type="button" class="submit" class:ready={parsed.title !== ""} title="추가 (Enter)" aria-disabled={parsed.title === ""} onclick={submit}>추가<kbd>↵</kbd></button>
         {/if}
@@ -408,7 +388,7 @@
     min-width: 0;
   }
   /*
-    빠른 입력 창은 두 줄: 위는 입력 칸, 아래는 값 줄(일정 칩 · 우선순위 · 칩 · 추가). 값을 다 골라도 입력 칸이 좁아지지 않는다.
+    빠른 입력 창은 두 줄: 위는 입력 칸, 아래는 값 줄(일정 칩 · 우선순위 · 추가). 값을 다 골라도 입력 칸이 좁아지지 않는다.
     + 동그라미는 왼쪽 칸에서 두 줄의 세로 가운데에 둔다. 입력 칸과 값 줄은 오른쪽 칸에 같은 왼쪽 선으로 쌓는다.
     달력 머리 줄(.inline)은 한 줄: 같은 칸 나누기에 값 줄을 오른쪽 셋째 칸으로 옮긴다.
   */
@@ -456,7 +436,7 @@
   input::placeholder {
     color: var(--tx-3);
   }
-  /* 읽은 말(날짜 · 우선순위 · 칩)의 옅은 바탕. 글자는 위의 입력 칸이 그리므로 여기 글자는 보이지 않게 둔다 */
+  /* 날짜로 읽은 말의 옅은 바탕. 글자는 위의 입력 칸이 그리므로 여기 글자는 보이지 않게 둔다 */
   .mirror {
     position: absolute;
     inset: 0;
@@ -467,23 +447,11 @@
   }
   /* 글자 폭을 바꾸지 않게 안쪽 여백 대신 같은 색 테두리 그림자로 바탕을 1px 넓힌다 (더 넓히면 나란히 적은 말의 바탕이 서로 붙는다) */
   mark {
-    --mark: oklch(0.93 0.05 var(--h, 285));
+    --mark: oklch(0.93 0.05 285);
     border-radius: 5px;
     background: var(--mark);
     box-shadow: 0 0 0 1px var(--mark);
     color: transparent;
-  }
-  .prio1 {
-    --h: 22;
-  }
-  .prio2 {
-    --mark: var(--yellow-soft);
-  }
-  .prio3 {
-    --h: 230;
-  }
-  mark.chip {
-    --mark: var(--fill-strong);
   }
 
   /*
@@ -610,29 +578,11 @@
     display: none;
   }
 
-  /* 글에 적은 칩. 자리가 모자라면 뒤쪽 칩부터 가려진다 (빠른 입력 창에서는 값 줄 너비 안에서 줄어들어 추가 단추가 밀려나지 않는다) */
-  .tags {
-    display: flex;
-    gap: 4px;
-    min-width: 0;
-    overflow: hidden;
-  }
-  .tag-count {
-    display: none;
-  }
-  .tag-count :global(.chip) {
-    gap: 3px;
-    padding: 0 8px;
-  }
-  /* 칸이 좁으면 글자 · 요일을 빼고 아이콘 · 날짜만 둔다 (설명은 단추에 마우스를 올리면 뜬다). 칩은 개수만 보여 준다 */
+  /* 칸이 좁으면 글자 · 요일을 빼고 아이콘 · 날짜만 둔다 (설명은 단추에 마우스를 올리면 뜬다) */
   @container quickadd (max-width: 440px) {
     .word,
-    .weekday,
-    .tags {
+    .weekday {
       display: none;
-    }
-    .tag-count {
-      display: inline-flex;
     }
   }
 
@@ -688,21 +638,6 @@
   }
   .inline .sched {
     margin-left: 0;
-  }
-  /*
-    한 줄이라 값 줄이 넓어지는 만큼 입력 칸이 좁아진다. 칩 이름은 입력 칸에 130px 쯤 남기고 남는 폭만 쓴다
-    (440px = + 동그라미 · 여백 75 + 일정 칩 150 + 우선순위 80 + 입력 칸 130 남짓). 그 폭도 안 나오는 너비에서는 개수만 보여 준다.
-  */
-  .inline .tags {
-    max-width: min(100cqw - 440px, 200px);
-  }
-  @container quickadd (max-width: 520px) {
-    .inline .tags {
-      display: none;
-    }
-    .inline .tag-count {
-      display: inline-flex;
-    }
   }
   .inline .box:focus-within {
     background:
@@ -776,7 +711,7 @@
   .drawer > :global(*) {
     margin-top: 0;
   }
-  /* 작은 창이라 달력을 앱 안 팝업(300px)보다 작게 둔다. 아래 줄의 전환 · 오늘 · 내일 · 지우기가 한 줄에 들어가는 너비다 */
+  /* 작은 창이라 달력을 앱 안 팝업(300px)보다 작게 둔다. 머리 줄에 월 이름 · 「기간」 스위치 · 화살표가 여유 있게 들어가는 너비다 */
   .drawer :global(.picker) {
     width: 272px;
   }
