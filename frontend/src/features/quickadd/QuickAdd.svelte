@@ -4,6 +4,7 @@
   글에서 읽는 것은 날짜뿐이다 (「내일」 · 「12/8~12/10」). 읽은 말에는 옅은 바탕을 깐다. 달력으로 날짜를 고르면 글에 적은 날짜는 지운다 (값이 두 곳에 다르게 보이지 않게).
   날짜와 시간은 일정 칩 하나에 모은다. 칩 안의 날짜 · 시각을 따로 눌러 고친다. 기간은 「시작일 시각 ~ 마감일 시각」 순서로 적는다 (업무 상세와 같다).
   달력은 하루를 고르는 것이 기본이고, 달력 머리의 「기간」 스위치를 켜면 시작일과 마감일을 고른다.
+  기간을 고를 때는 달력의 시작일 · 마감일 칸 가운데 표시된 쪽에 누른 날짜가 들어간다. 마감일은 시작일보다 이른 날을 누를 수 없다.
   시간 · 우선순위 · 칩은 글에서 읽지 않는다 (「3시 방향 점검」 같은 제목을 잘못 읽지 않게). 칩은 추가한 뒤 업무 상세에서 붙인다.
   종료 시각은 시작 시각이 있어야 고를 수 있다. 하루짜리면 그날 끝나는 시각, 기간이면 마감일의 시각이다 (업무 상세와 같은 규칙).
   팝업(달력 · 시간 목록 · 우선순위)은 달력 머리 줄에서는 단추 아래에 떠 있고, 빠른 입력 창에서는 입력 카드(.sheet) 아래의 투명한 자리에 따로 뜬다
@@ -37,14 +38,9 @@
 
   const NO_DATES: DateRange = { start: "", due: "" };
 
-  /** 팝업. date 는 시작일 달력(「기간」 스위치가 있다), due 는 기간의 마감일 달력 */
-  type Popover = "date" | "due" | "time" | "priority";
-  /**
-   * 시작일 달력에서 다음에 누르는 날짜의 뜻.
-   * day: 그날 하루, from: 새 기간의 시작일, to: 새 기간의 마감일, edit: 이미 있는 기간의 시작일
-   */
-  type DateStep = "day" | "from" | "to" | "edit";
-  const STEP_HINT: Record<DateStep, string> = { day: "", from: "시작일 선택", to: "마감일 선택", edit: "시작일 선택" };
+  type Popover = "date" | "time" | "priority";
+  /** 기간을 고를 때 달력에서 누른 날짜가 들어갈 칸 */
+  type DateTarget = "start" | "due";
 
   let text = $state("");
   let saving = $state(false);
@@ -55,7 +51,9 @@
   let pickedTime = $state("");
   let pickedDueTime = $state("");
   let popover = $state<Popover | null>(null);
-  let step = $state<DateStep>("day");
+  /** 달력의 「기간」 스위치. 꺼져 있으면 누른 날 하루를 고른다 */
+  let ranging = $state(false);
+  let target = $state<DateTarget>("start");
   /** 팝업을 연 단추. 빠른 입력 창에서는 팝업을 이 단추 아래에 둔다 */
   let opener = $state.raw<HTMLElement | null>(null);
   let root: HTMLDivElement | undefined = $state();
@@ -124,7 +122,21 @@
     }
     popover = which;
     opener = e.currentTarget;
-    if (which === "date") step = oneDay ? "day" : "edit";
+  }
+
+  /** 하루짜리 칩에는 마감일 조각이 없어서 날짜 조각 하나가 달력의 두 칸을 모두 맡는다 */
+  const datesOpen = (which: DateTarget) => popover === "date" && (target === which || oneDay);
+
+  /** 달력을 연다. 시작일 쪽을 누르면 시작일을, 마감일 쪽을 누르면 마감일을 고르는 상태로 연다. 열려 있는 쪽을 다시 누르면 닫힌다. */
+  function openDates(which: DateTarget, e: MouseEvent & { currentTarget: HTMLElement }) {
+    if (datesOpen(which)) {
+      popover = null;
+      return;
+    }
+    popover = "date";
+    opener = e.currentTarget;
+    ranging = !oneDay;
+    target = which;
   }
 
   /** 빠른 입력 창에서 팝업이 창 양 끝에 붙지 않게 두는 여백(px). 그림자가 창 끝에서 잘리지 않을 만큼 */
@@ -160,31 +172,30 @@
     if (!start) pickedTime = pickedDueTime = "";
   }
 
-  /** 시작일 달력에서 날짜를 눌렀을 때. 「지우기」(빈 글자)는 날짜 미정으로 돌린다. */
+  /** 달력에서 날짜를 눌렀을 때. 「지우기」(빈 글자)는 날짜 미정으로 돌린다. */
   function pickDate(date: ISODate | "") {
-    // 새 기간: 시작일을 누르면 닫지 않고 마감일을 기다린다. 마감일 차례에 시작일보다 이른 날을 누르면 그날부터 다시 고른다.
-    if (date !== "" && (step === "from" || (step === "to" && date < start))) {
+    if (date === "" || !ranging) {
       setDates(date, date);
-      step = "to";
-      return;
+    } else if (target === "due") {
+      // 달력이 시작일보다 이른 날을 막아 주므로 date 는 시작일과 같거나 늦다.
+      setDates(start, date);
+    } else {
+      // 시작일을 옮겨도 마감일이 그 뒤에 남으면 기간이 그대로 선다. 아니면 닫지 않고 이어서 마감일을 받는다.
+      const keep = !oneDay && due > date;
+      setDates(date, keep ? due : date);
+      if (!keep) {
+        target = "due";
+        return;
+      }
     }
-    if (date === "" || step === "day") setDates(date, date);
-    else if (step === "to") setDates(start, date);
-    // 있는 기간의 시작일만 옮긴다. 마감일을 넘기면 그날 하루짜리가 된다.
-    else setDates(date, date > due ? date : due);
     closePopover();
   }
 
-  /** 달력의 「기간」 스위치. 끄면 시작일만 남기고, 켜면 고른 날을 시작일로 두고 마감일을 기다린다. */
+  /** 달력의 「기간」 스위치. 끄면 시작일만 남기고, 켜면 고른 날을 시작일로 두고 마감일을 받는다. */
   function setRanging(range: boolean) {
+    ranging = range;
     if (!range && start) setDates(start, start);
-    step = !range ? "day" : start ? "to" : "from";
-  }
-
-  /** 마감일 달력에서 날짜를 눌렀을 때. 「하루로」(빈 글자)는 마감일을 시작일로 돌린다. */
-  function pickDue(date: ISODate | "") {
-    setDates(start, date || start);
-    closePopover();
+    target = range && start ? "due" : "start";
   }
 
   /**
@@ -257,29 +268,27 @@
       onclose={closePopover}
     />
   {:else}
-    <!-- 시작일 달력과 마감일 달력을 바꿔 열면 새로 만들어서, 그 날짜가 든 달부터 보여 준다 -->
-    {#key which}
-      <DatePicker
-        inline={docked}
-        label={which === "due" ? "마감일 고르기" : "날짜 고르기"}
-        value={which === "due" ? due : start}
-        range={start ? { start, due } : undefined}
-        min={which === "due" ? start : ""}
-        today={clock.today}
-        weekFirst={prefs.weekFirst}
-        holidayName={(date) => data.holidayName(date)}
-        span={which === "date" ? { range: step !== "day", onchange: setRanging } : undefined}
-        hint={which === "due" ? "마감일 선택" : STEP_HINT[step]}
-        clearLabel={which === "due" ? "하루로" : undefined}
-        onpick={which === "due" ? pickDue : pickDate}
-      />
-    {/key}
+    {@const pickingDue = ranging && target === "due"}
+    <!-- 고르는 쪽의 날짜를 진하게 표시하고, 마감일을 고를 때는 시작일보다 이른 날을 막는다 -->
+    <DatePicker
+      inline={docked}
+      label="날짜 고르기"
+      value={pickingDue ? due : start}
+      range={start ? { start, due } : undefined}
+      min={pickingDue ? start : ""}
+      today={clock.today}
+      weekFirst={prefs.weekFirst}
+      holidayName={(date) => data.holidayName(date)}
+      span={{ range: ranging, onchange: setRanging, target, ontarget: (which) => (target = which) }}
+      onpick={pickDate}
+    />
   {/if}
 {/snippet}
 
 <!-- 일정 칩의 조각 하나. 조각마다 따로 눌려 그 값의 팝업을 연다. weekday 는 칸이 좁으면 빠지는 요일, add 는 아직 없는 값을 넣는 조각 -->
-{#snippet zone(which: Popover, title: string, label: string, look: { icon?: IconName; weekday?: string; add?: boolean } = {})}
-  <button type="button" class="zone" class:add={look.add} class:open={popover === which} {title} aria-label={look.add ? title : undefined} aria-expanded={popover === which} onclick={(e) => toggle(which, e)}>
+{#snippet zone(which: DateTarget | "time", title: string, label: string, look: { icon?: IconName; weekday?: string; add?: boolean } = {})}
+  {@const open = which === "time" ? popover === "time" : datesOpen(which)}
+  <button type="button" class="zone" class:add={look.add} class:open {title} aria-label={look.add ? title : undefined} aria-expanded={open} onclick={(e) => (which === "time" ? toggle("time", e) : openDates(which, e))}>
     {#if look.icon}<Icon name={look.icon} size={15} />{/if}<span class:word={look.add}>{label}{#if look.weekday}<span class="weekday">{` (${look.weekday})`}</span>{/if}</span>
   </button>
 {/snippet}
@@ -310,7 +319,7 @@
         <!-- 날짜가 정해지면 「날짜」 단추가 일정 칩으로 바뀐다. 떠 있는 팝업은 둘이 바뀌어도 그대로 있도록 같은 자리에 둔다 -->
         <span class="anchor" data-popover-anchor>
           {#if !start}
-            <button type="button" class="ghost" class:open={popover === "date"} title="날짜 고르기" aria-label="날짜 고르기" aria-expanded={popover === "date"} onclick={(e) => toggle("date", e)}>
+            <button type="button" class="ghost" class:open={popover === "date"} title="날짜 고르기" aria-label="날짜 고르기" aria-expanded={popover === "date"} onclick={(e) => openDates("start", e)}>
               <Icon name="calendar" size={15} /><span class="word">날짜</span>
             </button>
           {:else}
@@ -319,7 +328,7 @@
                 <!-- 두 줄: 하루짜리는 위 날짜 · 아래 시간, 기간은 위 시작 · 아래 마감. 요일은 시각이 없을 때만 적는다 -->
                 <span class="lines">
                   <span class="line">
-                    {@render zone("date", "날짜 고르기", md(start), { weekday: oneDay || !time ? weekdayName(start) : "" })}
+                    {@render zone("start", "날짜 고르기", md(start), { weekday: oneDay || !time ? weekdayName(start) : "" })}
                     {#if !oneDay && time}{@render zone("time", "시간 고르기", time)}{/if}
                   </span>
                   <span class="line">
@@ -333,7 +342,7 @@
                 </span>
                 {#if !time}{@render zone("time", "시간 고르기", "시간", { icon: "clock", add: true })}{/if}
               {:else}
-                {@render zone("date", "날짜 고르기", md(start), { icon: "calendar", weekday: weekdayName(start) })}
+                {@render zone("start", "날짜 고르기", md(start), { icon: "calendar", weekday: weekdayName(start) })}
                 {#if !oneDay}
                   {#if time}{@render zone("time", "시간 고르기", time)}{/if}
                   <span class="tilde">~</span>

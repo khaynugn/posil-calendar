@@ -3,10 +3,11 @@
   기본은 버튼 바로 아래에 뜨는 모양이라 부모는 position: relative 인 자리에 이 부품을 넣는다.
   inline 이면 떠 있지 않고 놓인 자리에 펼쳐진다 (스크롤되는 좁은 칸 안에서 잘리지 않게).
   min 을 주면 그보다 이른 날짜는 누를 수 없다 (마감일은 시작일보다 이를 수 없다).
-  span 을 주면 머리 줄에 「기간」 스위치가 생긴다 (꺼져 있으면 하루를 고른다). 이 부품은 누른 날짜를 알려 주기만 하고, 그 날짜가 시작일인지 마감일인지는 쓰는 쪽이 정한다.
+  span 을 주면 머리 줄에 「기간」 스위치가 생긴다 (꺼져 있으면 하루를 고른다). 켜면 머리 줄 아래에 시작일 · 마감일 칸이 나오고,
+  다음에 누르는 날짜가 들어갈 칸을 보라색으로 표시한다. 이 부품은 누른 날짜를 알려 주기만 하고, 값을 바꾸는 것은 쓰는 쪽이 한다.
 -->
 <script lang="ts">
-  import { addDays, addMonths, monthStart, monthWeeks, toDate, weekday, weekdayOrder, WEEKDAYS, type ISODate, type WeekFirst } from "$lib/core/dates";
+  import { addDays, addMonths, mdw, monthStart, monthWeeks, toDate, weekday, weekdayOrder, WEEKDAYS, type ISODate, type WeekFirst } from "$lib/core/dates";
   import ChipPill from "./ChipPill.svelte";
   import IconButton from "./IconButton.svelte";
   import Switch from "./Switch.svelte";
@@ -29,14 +30,14 @@
     inline?: boolean;
     /** 고를 수 있는 가장 이른 날짜 (이 날은 고를 수 있다). 없으면 빈 글자 */
     min?: ISODate | "";
-    /** 머리 줄에 「기간」 스위치를 둔다. range 는 지금 기간을 고르는 중인지(스위치가 켜져 있는지) */
-    span?: { range: boolean; onchange: (range: boolean) => void };
-    /** 「오늘」 · 「내일」 자리에 대신 적을 안내 글 (기간의 시작일 · 마감일을 고르는 중) */
-    hint?: string;
-    /** 「지우기」 단추의 글자 */
-    clearLabel?: string;
+    /**
+     * 머리 줄에 「기간」 스위치를 둔다. range 는 지금 기간을 고르는 중인지(스위치가 켜져 있는지),
+     * target 은 다음에 누르는 날짜가 들어갈 칸이다. 칸에 적는 날짜는 위의 range 에서 읽는다.
+     */
+    span?: { range: boolean; onchange: (range: boolean) => void; target: SpanTarget; ontarget: (target: SpanTarget) => void };
   }
-  let { label, value, today, weekFirst, holidayName, onpick, range, clearable = true, inline = false, min = "", span, hint = "", clearLabel = "지우기" }: Props = $props();
+  type SpanTarget = "start" | "due";
+  let { label, value, today, weekFirst, holidayName, onpick, range, clearable = true, inline = false, min = "", span }: Props = $props();
   const tomorrow = $derived(addDays(today, 1));
 
   // 처음에는 골라 둔 날짜(없으면 오늘)가 든 달을 보여 준다. 그 뒤로는 화살표로만 바뀐다.
@@ -47,6 +48,11 @@
   // 이틀 이상인 기간만 띠를 칠한다
   const band = $derived(range && range.start !== range.due ? range : undefined);
   const days = $derived(monthWeeks(month, weekFirst).flatMap((ws) => Array.from({ length: 7 }, (_, i) => addDays(ws, i))));
+  /** 시작일 · 마감일 칸. 마감일이 시작일과 같으면 아직 고르지 않은 것이다 (하루짜리는 스위치를 끈 상태다) */
+  const ends = $derived<{ target: SpanTarget; name: string; date: ISODate | "" }[]>([
+    { target: "start", name: "시작일", date: range?.start ?? "" },
+    { target: "due", name: "마감일", date: band?.due ?? "" },
+  ]);
 </script>
 
 <div class="picker" class:inline role="dialog" aria-label={label}>
@@ -59,6 +65,17 @@
     <IconButton icon="chevronLeft" title="이전 달" size={33} iconSize={15} onclick={() => (month = addMonths(month, -1))} />
     <IconButton icon="chevronRight" title="다음 달" size={33} iconSize={15} onclick={() => (month = addMonths(month, 1))} />
   </div>
+
+  {#if span?.range}
+    <!-- 마감일 칸은 시작일을 고른 뒤에 누를 수 있다 -->
+    <div class="ends">
+      {#each ends as end (end.target)}
+        <button type="button" class:on={span.target === end.target} aria-pressed={span.target === end.target} disabled={end.target === "due" && !range} onclick={() => span.ontarget(end.target)}>
+          <span>{end.name}</span><b class:none={!end.date}>{end.date ? mdw(end.date) : "선택"}</b>
+        </button>
+      {/each}
+    </div>
+  {/if}
 
   <div class="grid">
     {#each weekdayOrder(weekFirst) as day (day)}
@@ -86,13 +103,9 @@
   </div>
 
   <div class="foot">
-    {#if hint}
-      <span class="hint">{hint}</span>
-    {:else}
-      {#if today >= min}<button type="button" onclick={() => onpick(today)}><ChipPill hue={285}>오늘</ChipPill></button>{/if}
-      {#if tomorrow >= min}<button type="button" onclick={() => onpick(tomorrow)}><ChipPill hue={285}>내일</ChipPill></button>{/if}
-    {/if}
-    {#if value && clearable}<button type="button" class="clear" onclick={() => onpick("")}><ChipPill>{clearLabel}</ChipPill></button>{/if}
+    {#if today >= min}<button type="button" onclick={() => onpick(today)}><ChipPill hue={285}>오늘</ChipPill></button>{/if}
+    {#if tomorrow >= min}<button type="button" onclick={() => onpick(tomorrow)}><ChipPill hue={285}>내일</ChipPill></button>{/if}
+    {#if value && clearable}<button type="button" class="clear" onclick={() => onpick("")}><ChipPill>지우기</ChipPill></button>{/if}
   </div>
 </div>
 
@@ -184,6 +197,50 @@
   .span :global(.switch:checked::after) {
     left: 16px;
   }
+  /*
+    시작일 · 마감일 칸. 입력 칸 두 개처럼 나란히 두고, 다음에 누르는 날짜가 들어갈 칸에만 보라 테두리를 친다.
+    높이가 홀수인 것은 12.5px 글자를 세로 정가운데에 두기 위해서다 (ChipPill 의 설명 참고).
+  */
+  .ends {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    margin: 0 2px 6px;
+  }
+  .ends button {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    height: 33px;
+    padding: 0 9px;
+    border-radius: 9px;
+    background: var(--fill);
+    font-size: 12.5px;
+    line-height: 17px;
+    color: var(--tx-2);
+    white-space: nowrap;
+  }
+  .ends button:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+  .ends b {
+    color: var(--tx);
+    font-weight: 600;
+  }
+  .ends .none {
+    color: var(--tx-3);
+    font-weight: 400;
+  }
+  .ends .on {
+    background: var(--ac-soft);
+    box-shadow: inset 0 0 0 1.5px var(--ac);
+    color: var(--ac);
+  }
+  .ends .on .none {
+    color: var(--ac);
+  }
   .grid {
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
@@ -270,13 +327,6 @@
   .foot :global(.chip) {
     height: 27px;
     padding: 0 12px;
-  }
-  .hint {
-    padding-left: 4px;
-    font-size: 12.5px;
-    font-weight: 600;
-    line-height: 17px;
-    color: var(--ac);
   }
   .foot button:hover :global(.chip) {
     filter: brightness(0.96);
