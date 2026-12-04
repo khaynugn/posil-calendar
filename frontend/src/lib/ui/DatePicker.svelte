@@ -56,14 +56,15 @@
 </script>
 
 <div class="picker" class:inline role="dialog" aria-label={label}>
-  <div class="head">
+  <!-- 화살표는 월 이름 양옆에 둔다. 「기간」 스위치가 있으면 오른쪽 끝에 두고, 없으면 월 이름을 가운데에 둔다 -->
+  <div class="head" class:centered={!span}>
+    <IconButton icon="chevronLeft" title="이전 달" size={33} iconSize={15} onclick={() => (month = addMonths(month, -1))} />
     <b>{shown.getFullYear()}년 {shown.getMonth() + 1}월</b>
+    <IconButton icon="chevronRight" title="다음 달" size={33} iconSize={15} onclick={() => (month = addMonths(month, 1))} />
     {#if span}
       <!-- label 로 감싸서 글자를 눌러도 켜지고 꺼진다 -->
       <label class="span" class:on={span.range}>기간<Switch checked={span.range} label="기간으로 고르기" onchange={span.onchange} /></label>
     {/if}
-    <IconButton icon="chevronLeft" title="이전 달" size={33} iconSize={15} onclick={() => (month = addMonths(month, -1))} />
-    <IconButton icon="chevronRight" title="다음 달" size={33} iconSize={15} onclick={() => (month = addMonths(month, 1))} />
   </div>
 
   {#if span?.range}
@@ -154,25 +155,30 @@
   .head {
     display: flex;
     align-items: center;
-    gap: 2px;
     margin-bottom: 6px;
+  }
+  .centered {
+    justify-content: center;
   }
   /*
     머리 줄은 33px(홀수)다. 월 이름 · 「기간」 글자 · 스위치 · 화살표의 세로 가운데가 한 줄에 맞는다 (ChipPill 의 설명 참고).
     15px 글자는 줄 높이만으로는 0.5px 위에 놓여서 위 여백 1px 로 내린다.
+    월 이름의 너비는 가장 긴 「2026년 12월」에 맞춰 고정한다. 달을 넘겨도 오른쪽 화살표가 제자리에 있어야 이어서 누를 수 있다.
   */
   .head b {
-    flex: 1;
-    padding: 1px 0 0 8px;
+    flex: none;
+    width: 90px;
+    padding-top: 1px;
     font-size: 15px;
     line-height: 32px;
+    text-align: center;
   }
   /* 「기간」 스위치: 켜면 글자와 스위치가 보라색이 된다 (스위치의 기본 켜짐 색은 설정 화면의 초록) */
   .span {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    margin-right: 4px;
+    margin: 0 4px 0 auto;
     font-size: 12.5px;
     line-height: 17px;
     color: var(--tx-2);
