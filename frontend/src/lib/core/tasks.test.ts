@@ -160,7 +160,8 @@ describe("시간 목록", () => {
   it("길이를 짧게 적는다", () => {
     expect(durationLabel(30)).toBe("30분");
     expect(durationLabel(60)).toBe("1시간");
-    expect(durationLabel(90)).toBe("1시간 30분");
+    expect(durationLabel(90)).toBe("1.5시간");
+    expect(durationLabel(80)).toBe("1시간 20분");
     expect(durationLabel(0)).toBe("0분");
   });
 });

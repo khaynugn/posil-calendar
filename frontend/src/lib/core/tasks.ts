@@ -133,11 +133,16 @@ export function readTime(raw: string): string | null {
   return hour <= 23 && minute <= 59 ? fromMinutes(hour * 60 + minute) : null;
 }
 
-/** 길이를 짧게 적는다: "30분", "1시간", "1시간 30분" */
+/**
+ * 길이를 짧게 적는다: "30분", "1시간", "1.5시간".
+ * 시간 목록이 30분 단위라 거의 늘 이 셋 가운데 하나다. 시작 시각을 직접 적어 30분 단위가 아니면 "1시간 20분" 으로 풀어 적는다.
+ */
 export function durationLabel(minutes: number): string {
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
-  return [hours ? `${hours}시간` : "", rest || !hours ? `${rest}분` : ""].filter(Boolean).join(" ");
+  if (!hours) return `${rest}분`;
+  if (rest === 30) return `${hours}.5시간`;
+  return rest ? `${hours}시간 ${rest}분` : `${hours}시간`;
 }
 
 /**

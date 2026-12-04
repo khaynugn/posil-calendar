@@ -44,7 +44,7 @@
     placeholder: string;
     /** 맨 위에 「종료 없음」 줄을 두는지. 이 칸은 글 칸을 비워도 된다 */
     optional: boolean;
-    /** 칸마다 길이(1시간 30분)를 적느라 넓어야 하는 칸인지 */
+    /** 넓은 칸인지. 칸마다 길이(1.5시간)를 적는 칸과, 그 옆에 같은 너비로 맞춘 칸이다 */
     wide: boolean;
     pick: (time: string) => void;
     /** 고르면 닫는 마지막 칸인지 */
@@ -53,8 +53,8 @@
   const columns = $derived<Column[]>(
     end
       ? [
-          { key: "start", label: "시작", value, min: "", placeholder: "09:00", optional: false, wide: false, pick: onpick, last: false },
-          // 넓이는 시작 시각을 고르기 전부터 정해 둔다 (고른 뒤에 넓어지면 열려 있는 목록의 너비가 바뀐다)
+          // 두 칸은 늘 같은 너비다. 넓이는 시작 시각을 고르기 전부터 정해 둔다 (고른 뒤에 넓어지면 열려 있는 목록의 너비가 바뀐다)
+          { key: "start", label: "시작", value, min: "", placeholder: "09:00", optional: false, wide: end.sameDay, pick: onpick, last: false },
           { key: "end", label: "종료", value: end.value, min: end.sameDay ? value : "", placeholder: "없음", optional: true, wide: end.sameDay, pick: end.onpick, last: true },
         ]
       : [{ key: "start", label: "", value, min, placeholder: "직접 입력", optional: false, wide: min !== "", pick: onpick, last: true }],
@@ -194,9 +194,9 @@
   .col {
     width: 104px;
   }
-  /* 칸마다 길이(1시간 30분)를 적는 칸. 시각만 늘어놓는 칸은 시작 · 종료가 같은 너비다 */
+  /* 칸마다 길이(1.5시간)를 적는 칸과 그 짝. 드물게 나오는 「9시간 50분」까지 들어가는 너비다 */
   .wide {
-    width: 150px;
+    width: 124px;
   }
   .label {
     margin: 0 0 6px 4px;
@@ -245,7 +245,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
+    gap: 6px;
     width: 100%;
     height: 30px;
     padding: 0 10px;
