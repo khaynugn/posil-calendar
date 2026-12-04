@@ -99,9 +99,11 @@
   /**
    * 시간 목록에서 골랐을 때. 「지우기」(빈 글자)는 시각을 지운다.
    * 하루짜리의 시작 시각을 바꾸면 종료 시각도 같은 길이만큼 함께 옮긴다 (종료가 시작보다 이르지 않게).
+   * 목록을 닫는 것은 시간 목록이 따로 알린다 (onclose): 칸에 적고 다른 곳을 누르면 저장만 하고, 그 누름이 제 일을 하게 둔다.
+   * 목록을 닫은 뒤에 오는 값은 버린다 (칸에 적다가 Esc 로 닫은 경우).
    */
   function pickTime(which: "startTime" | "dueTime", value: string) {
-    open = null;
+    if (open !== which) return;
     if (which === "startTime" && value !== task.time) {
       actions.update(task.id, { time: value, dueTime: multiDay ? task.dueTime : shiftedEndTime(task.time, task.dueTime, value) });
     }
@@ -151,14 +153,14 @@
   </button>
 {/snippet}
 
-<!-- 시각 단추: 누르면 바로 아래에 시 · 분 목록이 떠서 다른 줄을 덮는다 -->
+<!-- 시각 단추: 누르면 바로 아래에 시간 목록(30분 단위 + 직접 입력)이 떠서 다른 줄을 덮는다 -->
 {#snippet timeButton(which: "startTime" | "dueTime")}
   {@const value = which === "startTime" ? task.time : task.dueTime}
   <span class="anchor time" data-popover-anchor>
     <button type="button" class="value" class:empty={!value} class:open={open === which} aria-expanded={open === which} onclick={() => toggle(which)}>
       {value || (multiDay ? "시간" : which === "startTime" ? "시작" : "종료")}
     </button>
-    {#if open === which}<TimePicker {value} min={which === "dueTime" && !multiDay ? task.time : ""} onpick={(time) => pickTime(which, time)} />{/if}
+    {#if open === which}<TimePicker {value} min={which === "dueTime" && !multiDay ? task.time : ""} onpick={(time) => pickTime(which, time)} onclose={() => (open = null)} />{/if}
   </span>
 {/snippet}
 
@@ -430,7 +432,7 @@
   }
   /*
     시간 목록은 단추 바로 아래, 단추의 오른쪽 끝에 맞춰 띄운다.
-    시각 단추는 줄의 오른쪽에 있어서 왼쪽 끝에 맞추면 목록(124px)이 패널 밖으로 나가 잘린다.
+    시각 단추는 줄의 오른쪽에 있어서 왼쪽 끝에 맞추면 목록(124 ~ 170px)이 패널 밖으로 나가 잘린다.
   */
   .time :global(.time-picker) {
     top: calc(100% + 4px);

@@ -3,14 +3,18 @@ import { offDayChecker } from "./holidays";
 import {
   calendarItems,
   checkProgress,
+  durationLabel,
   editedRange,
   movedRange,
   periodLabel,
+  readTime,
   resizedRange,
   rowNote,
   searchTasks,
   shiftedEndTime,
+  slotOf,
   summarizeDay,
+  timeSlots,
   undatedTasks,
   withChip,
   type TaskLike,
@@ -128,6 +132,36 @@ describe("기간 바꾸기", () => {
     // 앞뒤가 뒤집히거나 반대쪽이 비어 있으면 그날 하루짜리가 된다.
     expect(editedRange(range, "start", "2026-12-20")).toEqual({ start: "2026-12-20", due: "2026-12-20" });
     expect(editedRange({ start: "", due: "" }, "due", T)).toEqual({ start: T, due: T });
+  });
+});
+
+describe("시간 목록", () => {
+  it("30분 단위로 하루를 늘어놓고, 기준 시각을 주면 그 뒤만 준다", () => {
+    expect(timeSlots()).toHaveLength(48);
+    expect(timeSlots().slice(0, 2)).toEqual(["00:00", "00:30"]);
+    expect(timeSlots("14:00").slice(0, 2)).toEqual(["14:30", "15:00"]);
+    expect(timeSlots("14:10")[0]).toBe("14:30");
+    expect(timeSlots("23:20")).toEqual(["23:30"]);
+    expect(timeSlots("23:30")).toEqual([]);
+    expect(slotOf("14:10")).toBe("14:00");
+    expect(slotOf("14:30")).toBe("14:30");
+  });
+  it("직접 적은 시각을 읽는다", () => {
+    expect(readTime("14:10")).toBe("14:10");
+    expect(readTime("1410")).toBe("14:10");
+    expect(readTime(" 910 ")).toBe("09:10");
+    expect(readTime("9")).toBe("09:00");
+    expect(readTime("9:5")).toBeNull();
+    expect(readTime("2400")).toBeNull();
+    expect(readTime("1260")).toBeNull();
+    expect(readTime("오후 2시")).toBeNull();
+    expect(readTime("")).toBeNull();
+  });
+  it("길이를 짧게 적는다", () => {
+    expect(durationLabel(30)).toBe("30분");
+    expect(durationLabel(60)).toBe("1시간");
+    expect(durationLabel(90)).toBe("1시간 30분");
+    expect(durationLabel(0)).toBe("0분");
   });
 });
 

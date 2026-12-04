@@ -38,7 +38,7 @@
     }, CONFIRM_MS);
   }
 
-  /** 카드 높이가 바뀔 때마다(팝업 · 미리 보기 줄) 창 높이를 맞춘다. */
+  /** 카드 높이가 바뀔 때마다(팝업을 펼치고 접을 때) 창 높이를 맞춘다. */
   function fitWindow(node: HTMLElement) {
     const observer = new ResizeObserver(() => api.windows.fitQuick(Math.ceil(node.offsetHeight)).catch((e) => toast.error(e)));
     observer.observe(node);

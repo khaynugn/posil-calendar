@@ -1,113 +1,180 @@
 <!--
-  시작 시각 하나를 고른다. 왼쪽 「시」 열(0~23시)과 오른쪽 「분」 열(5분 단위)이 따로 스크롤된다.
-  시와 분을 둘 다 눌러야 정해진다 (onpick). 순서는 상관없고, 먼저 누른 쪽은 고른 표시만 한다.
-  이미 시각이 있으면 그 시 · 분이 미리 표시되지만, 누른 것으로 치지 않는다 (분만 눌러 바로 닫히면 시를 바꿀 수 없다).
-  처음 펼치면 고른 시각(없으면 9시 · 0분)이 열 가운데쯤 보이게 스크롤한다.
+  시각을 고르는 시간 목록. 30분 단위로 늘어놓고, 그 밖의 시각은 위 칸에 숫자로 적는다 (1410 · 14:10 · 14).
+  기본은 칸 하나(시각 하나)다. end 를 주면 시작 · 종료 두 칸을 나란히 둔다 (빠른 입력):
+  시작을 눌러도 닫히지 않아 종료를 이어서 고를 수 있고, 종료를 누르면 닫힌다 (onclose).
+  min 을 주면 그보다 늦은 칸만 늘어놓고 칸마다 min 부터의 길이를 적는다 (하루짜리 업무의 종료 시각). 직접 적을 때는 min 과 같은 시각까지 받는다.
+  처음 펼치면 고른 시각(없으면 9시)이 목록 가운데쯤 보이게 스크롤한다.
   기본은 버튼 바로 아래에 뜨는 모양이라 부모는 position: relative 인 자리에 넣는다.
-  inline 이면 떠 있지 않고 놓인 자리에 펼쳐진다 (스크롤되는 좁은 칸 · 빠른 입력 창 안).
-  min 을 주면 그보다 이른 시 · 분은 누를 수 없다 (하루짜리 업무의 종료 시각).
+  inline 이면 떠 있지 않고 놓인 자리에 펼쳐진다 (빠른 입력 창 안).
 -->
 <script lang="ts">
+  import { tick } from "svelte";
+  import { durationLabel, readTime, slotOf, timeSlots, toMinutes } from "$lib/core/tasks";
   import ChipPill from "./ChipPill.svelte";
 
+  interface EndColumn {
+    /** 지금 골라져 있는 종료 시각 "HH:MM". 없으면 빈 글자 */
+    value: string;
+    /** 이보다 늦은 칸만 늘어놓고 길이를 적는다 (하루짜리면 시작 시각). 없으면 빈 글자 */
+    min: string;
+    /** 종료 시각을 정했을 때. 「종료 없음」이면 빈 글자가 온다 */
+    onpick: (time: string) => void;
+  }
   interface Props {
     /** 지금 골라져 있는 시각 "HH:MM". 없으면 빈 글자 */
     value: string;
     /** 시각을 정했을 때. 「지우기」를 누르면 빈 글자가 온다 */
     onpick: (time: string) => void;
     inline?: boolean;
-    /** 고를 수 있는 가장 이른 시각 "HH:MM" (이 시각은 고를 수 있다). 없으면 빈 글자 */
+    /** 이보다 늦은 칸만 늘어놓는다. 없으면 빈 글자 */
     min?: string;
+    /** 종료 시각 칸을 옆에 함께 둔다 */
+    end?: EndColumn;
+    /** 다 골랐을 때: 마지막 칸의 시각을 누르거나 「지우기」를 누른 뒤 */
+    onclose?: () => void;
   }
-  let { value, onpick, inline = false, min = "" }: Props = $props();
+  let { value, onpick, inline = false, min = "", end, onclose }: Props = $props();
 
-  const pad = (n: number) => String(n).padStart(2, "0");
-  const HOURS = Array.from({ length: 24 }, (_, i) => pad(i));
-  const MINUTES = Array.from({ length: 12 }, (_, i) => pad(i * 5));
+  interface Column {
+    key: "start" | "end";
+    /** 칸 머리글. 칸이 하나면 없다 */
+    label: string;
+    value: string;
+    min: string;
+    placeholder: string;
+    /** 맨 위에 「종료 없음」 줄을 두는지. 이 칸은 글 칸을 비워도 된다 */
+    optional: boolean;
+    pick: (time: string) => void;
+    /** 고르면 닫는 마지막 칸인지 */
+    last: boolean;
+  }
+  const columns = $derived<Column[]>(
+    end
+      ? [
+          { key: "start", label: "시작", value, min: "", placeholder: "09:00", optional: false, pick: onpick, last: false },
+          { key: "end", label: "종료", value: end.value, min: end.min, placeholder: "없음", optional: true, pick: end.onpick, last: true },
+        ]
+      : [{ key: "start", label: "", value, min, placeholder: "직접 입력", optional: false, pick: onpick, last: true }],
+  );
 
-  // 고른 시 · 분. 둘 다 누르기 전까지 여기에만 둔다.
-  // 처음 값만 쓰면 된다: 이 부품은 펼칠 때마다 새로 만들어진다.
-  // svelte-ignore state_referenced_locally
-  let hour = $state(value.slice(0, 2));
-  // svelte-ignore state_referenced_locally
-  let minute = $state(value.slice(3, 5));
-  // 이번에 펼친 뒤 직접 누른 쪽
-  let hourPicked = $state(false);
-  let minutePicked = false;
+  function choose(col: Column, time: string) {
+    col.pick(time);
+    if (col.last) onclose?.();
+  }
 
-  function commit() {
-    if (!hourPicked || !minutePicked) return;
-    // 분을 먼저 누르고 시를 골랐는데 합친 시각이 min 보다 이르면 정하지 않고 분만 다시 고르게 한다.
-    if (`${hour}:${minute}` < min) {
-      minute = "";
-      minutePicked = false;
-      return;
+  function clear() {
+    onpick("");
+    onclose?.();
+  }
+
+  /**
+   * 글 칸에 적은 시각을 받아들인다 (칸을 벗어나거나 Enter 를 누를 때).
+   * 읽을 수 없거나 min 보다 이르면 원래 값으로 되돌리고 false 를 돌려준다.
+   */
+  function commit(col: Column, input: HTMLInputElement): boolean {
+    const time = input.value.trim() === "" ? "" : readTime(input.value);
+    if (time === null || (time === "" ? !col.optional : time < col.min)) {
+      input.value = col.value;
+      return false;
     }
-    onpick(`${hour}:${minute}`);
-  }
-  function pickHour(h: string) {
-    hour = h;
-    hourPicked = true;
-    commit();
-  }
-  function pickMinute(m: string) {
-    minute = m;
-    minutePicked = true;
-    commit();
+    input.value = time;
+    if (time !== col.value) col.pick(time);
+    return true;
   }
 
-  /** 처음 펼칠 때 고른 칸(없으면 기본 칸)이 열 가운데쯤 보이게 한다. */
-  function reveal(list: HTMLElement, fallback: string) {
-    const target = list.querySelector<HTMLElement>(".selected") ?? list.querySelector<HTMLElement>(`[data-v="${fallback}"]`);
-    if (target) list.scrollTop = target.offsetTop - (list.clientHeight - target.offsetHeight) / 2;
+  /** Enter: 적은 시각을 받아들이고, 다음 칸이 있으면 그 칸으로 가고 마지막 칸이면 닫는다. 받아들이지 못한 값이면 그대로 둔다. */
+  async function onkeydown(e: KeyboardEvent & { currentTarget: HTMLInputElement }, col: Column) {
+    if (e.key !== "Enter" || e.isComposing) return;
+    const input = e.currentTarget;
+    if (!commit(col, input)) return;
+    if (col.last) return onclose?.();
+    // 시작 시각이 정해져야 종료 칸이 열린다
+    await tick();
+    input.closest(".cols")?.querySelector<HTMLInputElement>(".col:last-child input:enabled")?.focus();
+  }
+
+  /** 처음 펼칠 때 target 칸이 목록 가운데쯤 보이게 한다. 그런 칸이 없으면 맨 위 그대로 둔다. */
+  function reveal(list: HTMLElement, target: string) {
+    const row = list.querySelector<HTMLElement>(`[data-v="${target}"]`);
+    if (row) list.scrollTop = row.offsetTop - (list.clientHeight - row.offsetHeight) / 2;
   }
 </script>
 
 <div class="time-picker" class:inline role="dialog" aria-label="시간 고르기">
   <div class="cols">
-    <div class="col">
-      <div class="label">시</div>
-      <div class="slots" use:reveal={min ? min.slice(0, 2) : "09"}>
-        {#each HOURS as h (h)}
-          <!-- "HH:MM" 은 글자 순서가 시각 순서와 같다. 그 시의 마지막 칸(55분)도 min 보다 이르면 그 시 전체를 막는다 -->
-          <button type="button" data-v={h} class:selected={h === hour} disabled={`${h}:55` < min} aria-pressed={h === hour} onclick={() => pickHour(h)}>{h}</button>
-        {/each}
+    {#each columns as col (col.key)}
+      <!-- 종료 칸은 시작 시각이 있어야 고를 수 있다 -->
+      {@const locked = col.key === "end" && value === ""}
+      <div class="col" class:wide={col.optional || col.min !== ""}>
+        {#if col.label}<div class="label">{col.label}</div>{/if}
+        <input
+          value={col.value}
+          placeholder={col.placeholder}
+          disabled={locked}
+          inputmode="numeric"
+          maxlength="5"
+          autocomplete="off"
+          aria-label={`${col.label || "시각"} 직접 입력`}
+          onchange={(e) => commit(col, e.currentTarget)}
+          onkeydown={(e) => onkeydown(e, col)}
+        />
+        {#if locked}
+          <p class="empty">시작 시각을<br />먼저 고르세요</p>
+        {:else}
+          <!-- 기준 시각이 바뀌면 목록을 새로 만들어 처음 자리부터 보여 준다 -->
+          {#key col.min}
+            <div class="slots" use:reveal={col.value ? slotOf(col.value) : col.optional || col.min ? "" : "09:00"}>
+              {#if col.optional}
+                <button type="button" class="none" class:selected={col.value === ""} aria-pressed={col.value === ""} onclick={() => choose(col, "")}>종료 없음</button>
+              {/if}
+              {#each timeSlots(col.min) as t (t)}
+                <button type="button" data-v={t} class:selected={t === col.value} aria-pressed={t === col.value} onclick={() => choose(col, t)}>
+                  {t}{#if col.min}<small>{durationLabel(toMinutes(t) - toMinutes(col.min))}</small>{/if}
+                </button>
+              {:else}
+                <!-- 기준 시각이 23:30 이후면 늘어놓을 칸이 없다 -->
+                <p class="more">더 늦은 시각은<br />위 칸에 입력</p>
+              {/each}
+            </div>
+          {/key}
+        {/if}
       </div>
-    </div>
-    <div class="col">
-      <div class="label">분</div>
-      <div class="slots" use:reveal={"00"}>
-        {#each MINUTES as m (m)}
-          <!-- 미리 표시된 시는 아직 고른 것이 아니라서, 시를 누른 뒤에만 그 시 기준으로 이른 분을 막는다 -->
-          <button type="button" data-v={m} class:selected={m === minute} disabled={hourPicked && `${hour}:${m}` < min} aria-pressed={m === minute} onclick={() => pickMinute(m)}>{m}</button>
-        {/each}
-      </div>
-    </div>
+    {/each}
   </div>
-  {#if value}
+  {#if end || value}
     <div class="foot">
-      <button type="button" onclick={() => onpick("")}><ChipPill>지우기</ChipPill></button>
+      {#if end}<span class="hint">다른 시각은 위 칸에 입력</span>{/if}
+      {#if value}<button type="button" onclick={clear}><ChipPill>지우기</ChipPill></button>{/if}
     </div>
   {/if}
 </div>
 
 <style>
-  /* 떠 있는 카드 모양은 DatePicker 와 같다. 너비는 숫자 두 열이 들어갈 만큼만 쓴다 */
+  /* 떠 있는 카드 모양은 DatePicker 와 같다. 너비는 칸이 들어갈 만큼만 쓴다 */
   .time-picker {
     position: absolute;
     top: calc(100% + 12px);
     left: 50%;
     z-index: 8;
     width: max-content;
-    padding: 8px;
+    padding: 10px;
     border-radius: 16px;
     background: var(--surface);
     box-shadow:
       0 0 0 1px rgb(0 0 0 / 0.06),
       0 18px 44px rgb(16 24 40 / 0.18);
     transform: translateX(-50%);
+    /* 놓는 쪽이 transform 으로 자리를 바꿔도 되도록 움직임은 translate · scale 로 따로 준다 */
+    animation: drop 0.24s cubic-bezier(0.2, 0.9, 0.3, 1) both;
     color: var(--tx);
     cursor: default;
+  }
+  @keyframes drop {
+    from {
+      opacity: 0;
+      translate: 0 -8px;
+      scale: 0.96;
+    }
   }
   .inline {
     position: static;
@@ -118,59 +185,128 @@
     transform: none;
   }
   .cols {
-    display: grid;
-    grid-template-columns: 52px 52px;
-    gap: 4px;
+    display: flex;
+    gap: 10px;
+  }
+  .col {
+    width: 104px;
+  }
+  /* 길이(1시간 30분)나 「종료 없음」이 들어가는 칸 */
+  .wide {
+    width: 150px;
   }
   .label {
-    margin-bottom: 2px;
-    font-size: 11.5px;
+    margin: 0 0 6px 4px;
+    font-size: 12px;
+    color: var(--tx-2);
+  }
+  input {
+    display: block;
+    width: 100%;
+    height: 32px;
+    margin-bottom: 6px;
+    padding: 0;
+    border: 1.5px solid var(--line);
+    border-radius: 9px;
+    outline: 0;
+    background: none;
+    font-size: 13.5px;
     font-weight: 600;
     text-align: center;
+  }
+  input:focus {
+    border-color: var(--ac);
+  }
+  input::placeholder {
+    font-weight: 400;
     color: var(--tx-3);
   }
+  input:disabled {
+    background: var(--fill);
+  }
   /*
-    다섯 칸 높이만 보이고 나머지는 휠로 스크롤한다. 가운데 맞추기 계산(offsetTop)의 기준이 되도록 relative 로 둔다.
-    좁은 열에 Windows 스크롤 막대(위아래 화살표 포함)가 붙으면 숫자보다 눈에 띄어서 숨긴다. 위아래가 잘린 칸이 더 있다는 표시다.
+    여섯 칸 반이 보이고 나머지는 휠로 스크롤한다. 반만 보이는 칸이 아래에 더 있다는 표시다.
+    좁은 칸에 Windows 스크롤 막대(위아래 화살표 포함)가 붙으면 숫자보다 눈에 띄어서 숨긴다.
+    가운데 맞추기 계산(offsetTop)의 기준이 되도록 relative 로 둔다.
   */
+  .slots,
+  .empty {
+    height: calc(6.5 * 30px);
+  }
   .slots {
     position: relative;
-    display: grid;
-    gap: 2px;
-    max-height: calc(5 * 28px + 4 * 2px);
     overflow-y: auto;
     scrollbar-width: none;
   }
   .slots button {
-    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+    height: 30px;
+    padding: 0 10px;
     border-radius: 8px;
     font-size: 13.5px;
-    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .slots small {
+    font-size: 11.5px;
+    color: var(--tx-2);
   }
   /* 고른 칸은 올려도 고른 모양(보라 바탕 · 흰 글자) 그대로 둔다. 옅은 바탕이 덮으면 흰 글자가 안 보인다 */
-  .slots button:hover:not(:disabled, .selected) {
-    background: var(--fill);
+  .slots button:hover:not(.selected) {
+    background: var(--ac-soft);
+    color: var(--ac);
   }
-  .slots button:disabled {
-    color: var(--tx-3);
-    opacity: 0.5;
-    cursor: default;
-  }
-  .slots .selected,
-  .slots .selected:hover {
+  .slots .selected {
     background: var(--ring);
     color: #fff;
     font-weight: 700;
   }
+  .slots .selected small {
+    color: inherit;
+    opacity: 0.85;
+  }
+  /* 「종료 없음」은 고른 값이 없다는 뜻이라 고른 시각보다 약하게 표시한다 */
+  .slots .none.selected {
+    background: var(--ac-soft);
+    color: var(--ac);
+    font-weight: 600;
+  }
+  .empty,
+  .more {
+    margin: 0;
+    padding-top: 34px;
+    font-size: 12.5px;
+    line-height: 1.5;
+    text-align: center;
+    color: var(--tx-2);
+  }
+  .more {
+    padding-top: 14px;
+  }
   .foot {
     display: flex;
+    align-items: center;
     justify-content: center;
-    margin-top: 6px;
-    padding-top: 6px;
+    gap: 8px;
+    margin-top: 8px;
+    padding-top: 8px;
     border-top: 1px solid var(--line);
+    font-size: 12px;
+    color: var(--tx-2);
+    white-space: nowrap;
+  }
+  .hint {
+    margin-right: auto;
+    padding-left: 4px;
   }
   .foot :global(.chip) {
     height: 24px;
     padding: 0 10px;
+  }
+  .foot button:hover :global(.chip) {
+    filter: brightness(0.96);
   }
 </style>

@@ -105,10 +105,40 @@ export function resizedRange(t: DateRange, edge: "start" | "due", date: ISODate)
   return edge === "due" ? { start: t.start, due: date < t.start ? t.start : date } : { start: date > t.due ? t.due : date, due: t.due };
 }
 
-const toMinutes = (hm: string) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5));
+/** "HH:MM" 을 자정부터의 분으로 */
+export const toMinutes = (hm: string) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5));
 const fromMinutes = (n: number) => `${String(Math.floor(n / 60)).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}`;
-/** 시간 목록에서 고를 수 있는 마지막 시각 (5분 단위) */
+/** 길이를 지켜 옮긴 종료 시각이 하루를 넘을 때 멈추는 시각 */
 const LAST_SLOT = toMinutes("23:55");
+/** 시간 목록의 한 칸(분) */
+const SLOT_MINUTES = 30;
+
+/** 시간 목록에 늘어놓을 30분 단위 시각들. after 를 주면 그보다 늦은 시각만 준다 (하루짜리 업무의 종료 시각). */
+export function timeSlots(after = ""): string[] {
+  const from = after === "" ? 0 : (Math.floor(toMinutes(after) / SLOT_MINUTES) + 1) * SLOT_MINUTES;
+  return Array.from({ length: Math.max(0, Math.ceil((24 * 60 - from) / SLOT_MINUTES)) }, (_, i) => fromMinutes(from + i * SLOT_MINUTES));
+}
+
+/** time 이 든 목록 칸의 시각. 예: "14:10" -> "14:00" (목록을 그 칸까지 스크롤할 때 쓴다) */
+export const slotOf = (time: string): string => fromMinutes(Math.floor(toMinutes(time) / SLOT_MINUTES) * SLOT_MINUTES);
+
+/**
+ * 직접 적은 시각을 "HH:MM" 으로 읽는다: "14:10", "1410", "910", "14"(정각). 시각이 아니면 null.
+ */
+export function readTime(raw: string): string | null {
+  const m = /^(\d{1,2})(?::?(\d{2}))?$/.exec(raw.trim());
+  if (!m) return null;
+  const hour = Number(m[1]);
+  const minute = Number(m[2] ?? 0);
+  return hour <= 23 && minute <= 59 ? fromMinutes(hour * 60 + minute) : null;
+}
+
+/** 길이를 짧게 적는다: "30분", "1시간", "1시간 30분" */
+export function durationLabel(minutes: number): string {
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return [hours ? `${hours}시간` : "", rest || !hours ? `${rest}분` : ""].filter(Boolean).join(" ");
+}
 
 /**
  * 하루짜리 업무의 시작 시각을 바꿀 때의 새 종료 시각 ("HH:MM", 없으면 빈 글자).

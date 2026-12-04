@@ -80,7 +80,7 @@
     filter: brightness(0.96);
   }
   .selected :global(.chip) {
-    box-shadow: 0 0 0 2px currentColor;
+    box-shadow: 0 0 0 1.5px currentColor;
   }
   @keyframes bg {
     from {

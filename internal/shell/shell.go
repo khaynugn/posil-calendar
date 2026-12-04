@@ -31,8 +31,8 @@ const (
 
 	// 빠른 입력 창은 투명 창 위에 입력 카드를 그린다. 달력 같은 팝업은 카드 아래 투명한 자리에 뜬다.
 	// 높이는 화면이 카드와 팝업 높이를 재서 맞춘다(FitQuick).
-	// 너비 · 처음 높이는 두 줄 입력 카드(560 x 78)에 그림자 자리(위 12 · 양옆 18 · 아래 24, QuickWindow .card)를 더한 값이다.
-	quickWidth, quickHeight        = 596, 114
+	// 너비 · 처음 높이는 두 줄 입력 카드(560 x 82)에 그림자 자리(위 12 · 양옆 18 · 아래 24, QuickWindow .card)를 더한 값이다.
+	quickWidth, quickHeight        = 596, 118
 	quickMinHeight, quickMaxHeight = 40, 720
 	quickTopPercent                = 11 // 화면 위에서 몇 % 지점에 띄울지
 )
@@ -188,7 +188,7 @@ func (s *Shell) ShowQuick() {
 	s.quick.EmitEvent(EventQuickShown)
 }
 
-// FitQuick 은 빠른 입력 창 높이를 화면이 잰 카드 높이에 맞춘다 (팝업을 펼치거나 미리 보기 줄이 생길 때).
+// FitQuick 은 빠른 입력 창 높이를 화면이 잰 카드 높이에 맞춘다 (팝업을 펼치고 접을 때).
 func (s *Shell) FitQuick(height int) {
 	s.quick.SetSize(quickWidth, min(max(height, quickMinHeight), quickMaxHeight))
 }
