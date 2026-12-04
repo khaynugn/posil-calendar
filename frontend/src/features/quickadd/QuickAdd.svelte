@@ -235,7 +235,7 @@
       </label>
 
       <!-- data-keep-selection: 팝업의 빈 곳을 누른 것을 "달력 바깥을 눌러 날짜 선택 풀기"로 치지 않는다 (MainWindow) -->
-      <div class="options" data-keep-selection>
+      <div class="options" class:crowded={start !== ""} data-keep-selection>
         {#each DATE_FIELDS as { field, label, title } (field)}
           <!-- 마감일은 직접 고르기 전까지 시작일과 같으므로, 고른 것으로 치지 않는다 -->
           {@const value = field === "due" && !dueChosen ? "" : picked[field]}
@@ -244,7 +244,7 @@
           <span class="anchor" data-popover-anchor>
             <button type="button" class="option" class:set={value !== ""} class:open={popover === field} {title} data-popover={field} onclick={() => toggle(field)}>
               {#if value}
-                <ChipPill hue={285}>{md(value)} {weekdayName(value)}</ChipPill>
+                <ChipPill hue={285}>{md(value)}<span class="weekday"> {weekdayName(value)}</span></ChipPill>
               {:else}
                 {#if field === "start"}<Icon name="calendar" size={16} />{/if}{label}
               {/if}
@@ -399,9 +399,10 @@
     font-size: 13px;
     color: var(--tx-3);
   }
-  /* 칸이 좁으면 글자를 빼고 아이콘만 둔다 (설명은 버튼에 마우스를 올리면 뜬다) */
+  /* 칸이 좁은데 날짜를 골라 단추 줄이 붐비면 글자 · 요일을 빼고 아이콘 · 날짜만 둔다 (설명은 버튼에 마우스를 올리면 뜬다) */
   @container quickadd (max-width: 440px) {
-    .word {
+    .crowded .word,
+    .crowded .weekday {
       display: none;
     }
   }
@@ -415,9 +416,9 @@
   }
 
   /* 달력 머리 줄: 평소엔 옅은 칸, 커서가 들어오면 그라데이션 테두리. 미리 보기는 아래에 말풍선으로 뜬다 */
-  /* 모서리는 빠른 입력 창의 입력 카드(.window .sheet)와 같다 */
+  /* 모서리 · 테두리에서 글자까지 거리 · 글자 크기는 빠른 입력 창의 입력 카드(.window .sheet)와 같다 (위아래 10 · 양옆 16px) */
   .inline .box {
-    padding: 6px 10px;
+    padding: 8px 14px;
     border-radius: 18px;
     background: var(--fill);
   }
@@ -442,7 +443,7 @@
     color: #fff;
   }
   .inline input {
-    font-size: 15px;
+    font-size: 16px;
   }
   .inline .preview {
     display: none;
