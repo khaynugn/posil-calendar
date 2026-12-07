@@ -413,14 +413,28 @@
     outline: 2px solid var(--ac);
     outline-offset: 1px;
   }
+  /*
+    제목: 평소엔 글자만, 마우스를 올리면 옅은 바탕, 고치는 중이면 테두리로 입력 칸임을 보여 준다.
+    안쪽 여백만큼 바깥 여백을 당겨서 글자 자리는 예전과 같다 (위 2px · 아래 12px).
+  */
   .title {
-    width: 100%;
-    padding: 2px 0 12px;
+    width: calc(100% + 20px);
+    margin: -4px -10px 6px;
+    padding: 6px 10px;
     border: 0;
+    border-radius: 10px;
     outline: 0;
     background: none;
     font-size: 19px;
     font-weight: 700;
+    transition: background-color 0.12s, box-shadow 0.12s;
+  }
+  .title:hover {
+    background: var(--fill);
+  }
+  .title:focus {
+    background: var(--surface);
+    box-shadow: inset 0 0 0 1.5px var(--ac);
   }
 
   /* 속성 목록: 아이콘 · 이름 · 값 세 칸. 펼친 달력 · 시간 목록(.drawer)은 세 칸을 가로지른다 */
