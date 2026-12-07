@@ -302,6 +302,7 @@
       <button
         type="button"
         class="kind"
+        class:event={asEvent}
         title={asEvent ? "일정: 누르면 업무로 바꿉니다" : "업무: 누르면 일정으로 바꿉니다"}
         aria-label={asEvent ? "분류 일정, 눌러서 업무로 바꾸기" : "분류 업무, 눌러서 일정으로 바꾸기"}
         onclick={() => {
@@ -452,6 +453,14 @@
   }
   .kind:hover {
     background: var(--ac-drop);
+  }
+  /* 일정은 업무(보라)와 한눈에 갈리게 청록으로 칠한다. 입력칸 테두리 그라데이션의 끝 색과 같은 색상(175)이다 */
+  .kind.event {
+    background: oklch(0.95 0.04 175);
+    color: oklch(0.5 0.1 175);
+  }
+  .kind.event:hover {
+    background: oklch(0.91 0.065 175);
   }
   .kind:focus-visible {
     outline: 2px solid var(--ac);
