@@ -104,12 +104,6 @@
           </span>
         </div>
         <div class="row">
-          <span>막대에서 쉬는 날 비우기</span>
-          <span class="push">
-            <Switch label="막대에서 쉬는 날 비우기" checked={prefs.settings.skipOffDays} onchange={(skipOffDays) => prefs.update({ skipOffDays })} />
-          </span>
-        </div>
-        <div class="row">
           <span>빠른 입력 단축키</span>
           <span class="value">
             {#if recording}

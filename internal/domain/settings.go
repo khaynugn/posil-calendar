@@ -12,12 +12,10 @@ import (
 type Settings struct {
 	// 주 시작 요일: 0 일요일, 1 월요일
 	WeekFirst int `json:"weekFirst"`
-	// 쉬는 요일: 0 일요일 ~ 6 토요일. 매일 반복이 건너뛰고, SkipOffDays 를 켜면 막대에서 비운다
+	// 쉬는 요일: 0 일요일 ~ 6 토요일. 매일 반복이 건너뛴다
 	OffWeekdays []int `json:"offWeekdays"`
 	// 공휴일도 쉬는 날로 친다
 	HolidaysOff bool `json:"holidaysOff"`
-	// 달력 막대에서 쉬는 날을 비우고 점선으로 잇는다
-	SkipOffDays bool `json:"skipOffDays"`
 	// 빠른 입력 전역 단축키 (예: "Alt+`", "Ctrl+Alt+Space")
 	Hotkey string `json:"hotkey"`
 	// 창을 닫으면 끝내지 않고 트레이로 숨긴다
@@ -43,7 +41,6 @@ func DefaultSettings() Settings {
 		WeekFirst:   0,
 		OffWeekdays: []int{0, 6},
 		HolidaysOff: true,
-		SkipOffDays: false, // 여러 날 막대는 쉬는 날도 끊지 않고 쭉 잇는다 (2026-12-03, 전에는 켜짐)
 		Hotkey:      DefaultHotkey,
 		CloseToTray: true,
 		AutoStart:   false,

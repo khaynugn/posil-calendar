@@ -67,19 +67,7 @@
   </div>
 
   <div class="bars">
-    {#each week.connectors as c (itemKey(c.item))}
-      {@const hue = data.hueOf(c.item)}
-      <i
-        class="connector"
-        class:plain={hue === undefined}
-        class:flat-left={c.flatLeft}
-        class:flat-right={c.flatRight}
-        style:grid-column="{c.col + 1} / span {c.span}"
-        style:grid-row={c.lane + 1}
-        style:--h={hue}
-      ></i>
-    {/each}
-    {#each week.pieces as piece (`${itemKey(piece.item)}:${piece.col}`)}
+    {#each week.pieces as piece (itemKey(piece.item))}
       <TaskBar {piece} ws={week.ws} />
     {/each}
   </div>
@@ -254,23 +242,5 @@
   }
   .bars > :global(*) {
     pointer-events: auto;
-  }
-  /* 쉬는 날을 건너뛴 자리를 잇는 점선 (6px 칠하고 4px 비움) */
-  .bars > .connector {
-    --line: oklch(0.89 0.065 var(--h, 285));
-    pointer-events: none;
-    align-self: center;
-    height: 2px;
-    margin: 0 5px;
-    background: repeating-linear-gradient(90deg, var(--line) 0 6px, transparent 6px 10px);
-  }
-  .connector.plain {
-    --line: var(--plain-line);
-  }
-  .connector.flat-left {
-    margin-left: 0;
-  }
-  .connector.flat-right {
-    margin-right: 0;
   }
 </style>

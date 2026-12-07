@@ -21,13 +21,12 @@
   let { day }: Props = $props();
 
   const date = $derived(toDate(day));
-  const isOff = $derived(prefs.skipOffDays ? data.isOffDay : () => false);
   const tasks = $derived(filterTasks(data.tasks, ui));
   const series = $derived(filterTasks(data.series, ui));
   // 반복 날짜: 이날에 걸치는 것. 오늘을 볼 때는 기한 지남을 셀 수 있게 첫 반복 날짜부터 펼친다 (끝내지 않은 지난 날짜는 모두 기한 지남).
   const from = $derived(day === clock.today ? series.reduce((min, s) => (s.start < min ? s.start : min), day) : day);
   const all = $derived([...tasks, ...expandSeries(series, data.tasks, from, day, data.isOffDay)]);
-  const summary = $derived(summarizeDay(all, day, clock.today, isOff));
+  const summary = $derived(summarizeDay(all, day, clock.today));
   // 목록은 달력의 그 날짜 칸에 보이는 위에서 아래 순서를 따른다. 달력(MonthGrid)이 그 주에 그리는 것과 같은 목록으로 줄을 다시 배정해 쓴다.
   const ws = $derived(weekStart(day, prefs.weekFirst));
   const order = $derived.by(() => {

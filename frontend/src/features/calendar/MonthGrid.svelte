@@ -73,7 +73,6 @@
   let raised = $state(ui.month);
   const settle = () => (raised = ui.month);
 
-  const isOff = $derived(prefs.skipOffDays ? data.isOffDay : () => false);
   const weekHeight = $derived(weekHeightFor(gridHeight));
   const weekStarts = $derived(Array.from({ length: count }, (_, i) => addDays(first, i * 7)));
   // 주 높이에 따라 한 주에 그릴 수 있는 줄 수가 달라진다. 넘치는 것은 칸 맨 아래 "+N개" 로 표시된다 (fitWeek).
@@ -87,7 +86,7 @@
     const real = tasks.map((t) => (t.id === r.id ? { ...t, start: r.start, due: r.due } : t));
     return [...real, ...planned];
   });
-  const weeks = $derived(weekStarts.map((ws) => fitWeek(shown, ws, weekHeight, isOff)));
+  const weeks = $derived(weekStarts.map((ws) => fitWeek(shown, ws, weekHeight)));
 
   const indexOf = (date: ISODate): number => Math.floor(diffDays(first, date) / 7);
 

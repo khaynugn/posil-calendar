@@ -66,8 +66,8 @@ export interface DaySummary<T> {
 }
 
 /** 고른 날짜의 정리: 일정, 기한 지남, 할 일, 완료. 각 묶음은 달력과 같은 순서(calendarOrder)다 */
-export function summarizeDay<T extends TaskLike>(tasks: T[], day: ISODate, today: ISODate, isOff: (d: ISODate) => boolean): DaySummary<T> {
-  const on = (t: T) => isActiveOn(t, day, isOff);
+export function summarizeDay<T extends TaskLike>(tasks: T[], day: ISODate, today: ISODate): DaySummary<T> {
+  const on = (t: T) => isActiveOn(t, day);
   const work = tasks.filter((t) => !isEvent(t));
   return {
     events: tasks.filter((t) => isEvent(t) && on(t)).sort(calendarOrder),

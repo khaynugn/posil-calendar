@@ -8,7 +8,6 @@ const BEFORE_LOAD: Settings = {
   weekFirst: 0,
   offWeekdays: [0, 6],
   holidaysOff: true,
-  skipOffDays: false,
   hotkey: "Alt+`",
   closeToTray: true,
   autoStart: false,
@@ -28,8 +27,6 @@ class PrefsState {
 
   /** 주 시작 요일: 0 = 일요일, 1 = 월요일 */
   weekFirst = $derived<WeekFirst>(this.settings.weekFirst === 1 ? 1 : 0);
-  /** 막대에서 쉬는 날을 비울지 */
-  skipOffDays = $derived(this.settings.skipOffDays);
 
   /** 창이 뜰 때 한 번 부른다. */
   async start() {

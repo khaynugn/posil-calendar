@@ -69,27 +69,7 @@ export function laneOrder<T extends Span>(items: T[], ws: ISODate, key: (t: T) =
   return (a, b) => laneOf(a) - laneOf(b) || calendarOrder(a, b);
 }
 
-/** 칠할 덩어리: [시작 칸, 칸 수] */
-export type Run = [col: number, length: number];
-
-/**
- * 한 주 조각을 쉬는 날을 뺀 덩어리로 나눈다.
- * 시작일 · 마감일은 쉬는 날이어도 칠한다 (사용자가 직접 그날로 잡은 것이므로).
- */
-export function runsOf<T extends Span>(seg: Segment<T>, ws: ISODate, isOff: (d: ISODate) => boolean): Run[] {
-  const runs: Run[] = [];
-  for (let col = seg.col; col < seg.col + seg.span; col++) {
-    const d = addDays(ws, col);
-    if (isOff(d) && d !== seg.item.start && d !== seg.item.due) continue;
-    const last = runs[runs.length - 1];
-    if (last && last[0] + last[1] === col) last[1]++;
-    else runs.push([col, 1]);
-  }
-  return runs;
-}
-
-/** 그 날짜에 막대가 칠해지는지 (기간 안이고, 건너뛰는 쉬는 날이 아닌지) */
-export function isActiveOn(item: Span, d: ISODate, isOff: (d: ISODate) => boolean): boolean {
-  if (item.start === "" || item.start > d || item.due < d) return false;
-  return !isOff(d) || d === item.start || d === item.due;
+/** 그 날짜가 기간 안에 드는지 */
+export function isActiveOn(item: Span, d: ISODate): boolean {
+  return item.start !== "" && item.start <= d && d <= item.due;
 }

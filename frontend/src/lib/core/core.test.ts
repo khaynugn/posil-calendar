@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { dow, monthWeeks, weekStart, weekdayOrder } from "./dates";
 import { offDayChecker } from "./holidays";
-import { calendarOrder, isActiveOn, laneOrder, layoutWeek, runsOf, type Span } from "./layout";
+import { calendarOrder, isActiveOn, laneOrder, layoutWeek, type Span } from "./layout";
 import { parseQuick, stripDates } from "./parseQuick";
 
 const T = "2026-12-01"; // 화요일
@@ -120,26 +120,11 @@ describe("달력 순서", () => {
   });
 });
 
-describe("쉬는 날 비우기", () => {
-  const isOffDay = offDayChecker({ "2026-12-25": "성탄절" });
-  const runs = (item: Span, ws: string) => runsOf(layoutWeek([item], ws)[0]!, ws, isOffDay);
-
-  it("성탄절과 주말은 비우고 평일만 칠한다", () => {
+describe("쉬는 날", () => {
+  it("여러 날 항목은 쉬는 날에도 기간 안이면 그날에 있다", () => {
     const report = span(9, "2026-12-23", "2026-12-28");
-    expect(runs(report, "2026-12-20")).toEqual([[3, 2]]); // 수 · 목
-    expect(runs(report, "2026-12-27")).toEqual([[1, 1]]); // 일요일은 비우고 월요일만
-    expect(runs(span(11, "2026-12-21", "2026-12-31"), "2026-12-20")).toEqual([[1, 4]]);
-    expect(runs(span(12, "2026-12-21", "2026-12-23"), "2026-12-20")).toEqual([[1, 3]]);
-  });
-  it("시작일 · 마감일은 쉬는 날이어도 칠한다", () => {
-    expect(runs(span(10, "2026-12-24", "2026-12-25"), "2026-12-20")).toEqual([[4, 2]]);
-    expect(isActiveOn(span(10, "2026-12-24", "2026-12-25"), "2026-12-25", isOffDay)).toBe(true);
-  });
-  it("건너뛴 날에는 그 업무가 없는 것으로 본다", () => {
-    const report = span(9, "2026-12-23", "2026-12-28");
-    expect(isActiveOn(report, "2026-12-24", isOffDay)).toBe(true);
-    expect(isActiveOn(report, "2026-12-25", isOffDay)).toBe(false);
-    expect(isActiveOn(report, "2026-12-29", isOffDay)).toBe(false);
+    expect(["2026-12-22", "2026-12-23", "2026-12-25", "2026-12-27", "2026-12-28", "2026-12-29"].map((d) => isActiveOn(report, d))).toEqual([false, true, true, true, true, false]);
+    expect(isActiveOn(span(1, "", ""), "2026-12-23")).toBe(false);
   });
   it("설정한 쉬는 요일 · 공휴일을 따른다", () => {
     const sundayOnly = offDayChecker({ "2026-12-25": "성탄절" }, [0], false);

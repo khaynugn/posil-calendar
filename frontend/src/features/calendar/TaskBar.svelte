@@ -1,5 +1,5 @@
 <!--
-  달력 막대의 한 덩어리. 누르면 상세가 열리고, 끌면 날짜가 옮겨지고, 양 끝을 끌면 기간이 바뀐다.
+  달력의 한 주 안에 그리는 막대 하나. 누르면 상세가 열리고, 끌면 날짜가 옮겨지고, 양 끝을 끌면 기간이 바뀐다.
   업무 막대는 맨 앞에 상태 동그라미(목록 줄과 같은 StatusIcon)를, 일정 막대는 같은 크기의 일정 아이콘을 둔다. 그래서 제목이 같은 자리에서 시작한다.
   오른쪽 단추로 누르면 메뉴(상태 · 복제 · 삭제)가 뜬다.
   상태는 테두리로도 표시한다: 대기는 테두리 없음, 진행 중은 가는 실선, 보류는 점선, 완료는 색을 그대로 두고 취소선만.
@@ -7,7 +7,7 @@
   상태를 바꾸는 것은 오른쪽 단추 메뉴, 오른쪽 칸, 상세에서 한다.
   반복 날짜(planned, 원본을 펼친 건)도 평범한 막대처럼 그린다. 열거나 끌거나 메뉴를 띄우면 그 날짜의 예외 건이 된다 (actions.realize).
   반복 날짜는 끝을 끌어 기간을 바꾸지 못한다 (바꾸려면 열어서 그 날의 날짜를 고친다).
-  반복 날짜는 원본과 id 가 같아서, 마우스를 올리면 같은 반복의 펼친 막대가 함께 진해진다 (주를 넘긴 덩어리도 같다).
+  반복 날짜는 원본과 id 가 같아서, 마우스를 올리면 같은 반복의 펼친 막대가 함께 진해진다 (주를 넘긴 막대도 같다).
 -->
 <script lang="ts" module>
   // 마우스가 올라가 있는 업무의 id. 모든 막대가 함께 본다.
@@ -43,7 +43,7 @@
   const isDoing = $derived(task.status === Status.StatusDoing);
   const isHold = $derived(task.status === Status.StatusHold);
   const hue = $derived(data.hueOf(task));
-  const showFlag = $derived(piece.lead && !isDone && task.important);
+  const showFlag = $derived(!isDone && task.important);
   // 여러 날 업무는 끝나는 막대의 오른쪽 끝에 마감 시각을 적는다 (하루짜리는 막대가 짧아 시작 시각만).
   const showDueTime = $derived(piece.endsHere && task.dueTime !== "" && task.start !== task.due);
 
@@ -104,17 +104,15 @@
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <i class="grip left" onpointerdown={(e) => startResize(e, "start")}></i>
   {/if}
-  <!-- 맨 앞 아이콘: 업무는 상태 동그라미, 일정은 일정 아이콘. 제목을 적는 덩어리에만 -->
-  {#if piece.lead}
-    {#if isEvent(task)}
-      <span class="lead event" title="일정"><Icon name="event" size={16} /></span>
-    {:else}
-      <span class="lead" title={STATUS_LABEL[shownStatus]}><StatusIcon status={shownStatus} size={14} /></span>
-    {/if}
+  <!-- 맨 앞 아이콘: 업무는 상태 동그라미, 일정은 일정 아이콘 -->
+  {#if isEvent(task)}
+    <span class="lead event" title="일정"><Icon name="event" size={16} /></span>
+  {:else}
+    <span class="lead" title={STATUS_LABEL[shownStatus]}><StatusIcon status={shownStatus} size={14} /></span>
   {/if}
   <span class="title">
-    <!-- 제목은 주마다 첫 덩어리에 다시 적지만, 시작 시각은 시작일이 든 덩어리에만 적는다 -->
-    {#if piece.lead}{#if piece.startsHere && task.time}<span class="time">{task.time}</span>{/if}{task.title}{/if}
+    <!-- 제목은 주마다 다시 적지만, 시작 시각은 시작일이 든 주에만 적는다 -->
+    {#if piece.startsHere && task.time}<span class="time">{task.time}</span>{/if}{task.title}
   </span>
   {#if showFlag}<span class="flag" title="중요"><ImportantMark /></span>{/if}
   {#if showDueTime}<span class="due-time" title="마감 시각">~{task.dueTime}</span>{/if}

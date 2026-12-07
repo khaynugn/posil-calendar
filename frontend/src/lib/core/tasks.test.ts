@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { offDayChecker } from "./holidays";
 import {
   calendarItems,
   checkProgress,
@@ -21,7 +20,6 @@ import {
 } from "./tasks";
 
 const T = "2026-12-04"; // 금요일
-const isOffDay = offDayChecker({});
 
 let seq = 0;
 const task = (title: string, start: string, due: string, over: Partial<TaskLike> = {}): TaskLike => ({
@@ -54,7 +52,7 @@ describe("그날 정리", () => {
   ];
 
   it("일정 · 기한 지남 · 할 일 · 완료로 나눈다", () => {
-    const day = summarizeDay(tasks, T, T, isOffDay);
+    const day = summarizeDay(tasks, T, T);
     // 일정은 끝내지 않아도 기한 지남에 뜨지 않는다.
     expect(titles(day.events)).toEqual(["오후반차"]);
     expect(titles(day.overdue)).toEqual(["결과 회수"]);
@@ -63,14 +61,13 @@ describe("그날 정리", () => {
     expect(titles(day.done)).toEqual(["기안 상신", "랙 위치 협의"]);
   });
   it("날짜가 있는 업무는 일찍 끝내도 끝낸 날이 아니라 제 날짜에 나온다", () => {
-    expect(titles(summarizeDay(tasks, "2026-12-10", T, isOffDay).done)).toEqual(["미리 끝낸 업무"]);
+    expect(titles(summarizeDay(tasks, "2026-12-10", T).done)).toEqual(["미리 끝낸 업무"]);
   });
   it("기한 지남은 오늘을 볼 때만 나온다", () => {
-    expect(summarizeDay(tasks, "2026-12-03", T, isOffDay).overdue).toEqual([]);
+    expect(summarizeDay(tasks, "2026-12-03", T).overdue).toEqual([]);
   });
-  it("막대에서 비운 쉬는 날에는 그 업무가 없는 것으로 본다", () => {
-    expect(titles(summarizeDay(tasks, "2026-12-05", T, isOffDay).todo)).toEqual([]);
-    expect(titles(summarizeDay(tasks, "2026-12-05", T, () => false).todo)).toEqual(["설계서 갱신"]);
+  it("여러 날 업무는 주말에도 그날 할 일에 나온다", () => {
+    expect(titles(summarizeDay(tasks, "2026-12-05", T).todo)).toEqual(["설계서 갱신"]);
   });
   it("날짜 미정은 끝내지 않은 업무만, 우선순위 순으로", () => {
     const more = [...tasks, task("급한 확인", "", "", { important: true })];
