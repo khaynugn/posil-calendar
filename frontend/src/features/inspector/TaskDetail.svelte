@@ -8,16 +8,16 @@
 -->
 <script lang="ts">
   import { onMount } from "svelte";
-  import { Kind, Repeat, Status, type DeleteScope, type Task, type TaskPatch } from "$lib/api";
+  import { Kind, Repeat, Status, type Task, type TaskPatch } from "$lib/api";
   import { md, toDate, weekdayName, type ISODate } from "$lib/core/dates";
   import { checkProgress, editedRange, isEvent, shiftedEndTime, STATUS_LABEL } from "$lib/core/tasks";
   import { actions } from "$lib/state/actions";
   import { clock } from "$lib/state/clock.svelte";
   import { data } from "$lib/state/data.svelte";
+  import { deleteAsk } from "$lib/state/deleteAsk.svelte";
   import { prefs } from "$lib/state/prefs.svelte";
   import { ui } from "$lib/state/ui.svelte";
   import AddLine from "$lib/ui/AddLine.svelte";
-  import ConfirmButton from "$lib/ui/ConfirmButton.svelte";
   import DatePicker from "$lib/ui/DatePicker.svelte";
   import Icon from "$lib/ui/Icon.svelte";
   import IconButton from "$lib/ui/IconButton.svelte";
@@ -54,13 +54,8 @@
   let titleInput: HTMLInputElement | undefined = $state();
   let newChip = $state("");
   /** 펼친 목록 · 달력. 한 번에 하나만 연다 */
-  type Open = "status" | "repeat" | "chips" | "start" | "due" | "startTime" | "dueTime" | "remove";
+  type Open = "status" | "repeat" | "chips" | "start" | "due" | "startTime" | "dueTime";
 
-  const DELETE_SCOPES: { value: DeleteScope; label: string }[] = [
-    { value: "one", label: "이 날만 삭제" },
-    { value: "following", label: "이 날부터 삭제" },
-    { value: "all", label: "모든 반복 삭제" },
-  ];
   let open = $state<Open | null>(null);
 
   const multiDay = $derived(task.start !== "" && task.start !== task.due);
@@ -198,19 +193,7 @@
   <IconButton icon="chevronLeft" title="뒤로 (Esc)" onclick={() => ui.closeTask()} />
   <span>{backLabel}</span>
   <span class="spacer"></span>
-  {#if task.seriesId}
-    <!-- 반복 날짜는 지울 범위를 고른다. 고르는 것이 확인이라 한 번 더 묻지 않는다 -->
-    <span class="anchor remove-scope" data-popover-anchor>
-      <IconButton icon="trash" title="삭제" active={open === "remove"} onclick={() => toggle("remove")} />
-      {#if open === "remove"}
-        <ListMenu items={DELETE_SCOPES} isSelected={() => false} onpick={(o) => actions.remove(task, o.value)}>
-          {#snippet children(o)}{o.label}{/snippet}
-        </ListMenu>
-      {/if}
-    </span>
-  {:else}
-    <ConfirmButton icon="trash" title="삭제" onconfirm={() => actions.remove(task)} />
-  {/if}
+  <IconButton icon="trash" title="삭제 (Delete)" onclick={() => deleteAsk.task(task)} />
 </header>
 
 <div class="body">
@@ -540,15 +523,6 @@
     }
   }
 
-  /* 머리 줄의 삭제 범위 목록: 단추가 칸 오른쪽 끝에 있어 오른쪽 끝에 맞춰 왼쪽으로 펼친다 */
-  .anchor.remove-scope {
-    display: inline-block;
-    position: relative;
-  }
-  .remove-scope :global(.list-menu) {
-    left: auto;
-    right: 0;
-  }
   /* 칩 목록은 묶음의 오른쪽 끝에 맞춰 왼쪽으로 펼친다 (칩이 많으면 「칩」 알약이 오른쪽에 있다) */
   .chips :global(.list-menu) {
     left: auto;

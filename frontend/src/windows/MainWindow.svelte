@@ -12,15 +12,14 @@
   import Inspector from "$features/inspector/Inspector.svelte";
   import ReportView from "$features/report/ReportView.svelte";
   import SettingsView from "$features/settings/SettingsView.svelte";
-  import DeleteDialog from "$features/taskmenu/DeleteDialog.svelte";
+  import DeleteDialog from "$lib/ui/DeleteDialog.svelte";
+  import { deleteAsk } from "$lib/state/deleteAsk.svelte";
   import TaskMenu from "$features/taskmenu/TaskMenu.svelte";
   import Sidebar from "./Sidebar.svelte";
   import TitleBar from "./TitleBar.svelte";
 
   let calendar: ReturnType<typeof CalendarView> | undefined = $state();
   /** 삭제 확인 팝업을 띄운 업무 번호. 팝업이 떠 있는 동안 다른 창에서 지워졌으면 팝업도 사라진다 */
-  let deleting = $state<number | null>(null);
-  const deletingTask = $derived(deleting === null ? undefined : data.tasks.find((t) => t.id === deleting));
 
   /*
     오른쪽 칸을 접고 펴는 애니메이션. 칸 자리(격자의 둘째 칸) 너비만 0 과 칸 너비 사이로 바꾸고,
@@ -76,9 +75,9 @@
    * Delete: 상세를 열어 둔 업무의 삭제 확인 팝업을 띄운다 (글 칸에서는 글자를 지운다).
    */
   function onkeydown(e: KeyboardEvent) {
-    if (e.key === "Delete" && !e.defaultPrevented && ui.screen === "calendar" && ui.taskId !== null && !isTyping(e.target) && !ui.menu) {
+    if (e.key === "Delete" && !e.defaultPrevented && ui.screen === "calendar" && ui.task && !isTyping(e.target) && !ui.menu) {
       e.preventDefault();
-      deleting = ui.taskId;
+      deleteAsk.task(ui.task);
       return;
     }
     // 팝업 · 검색 · 칩 만들기처럼 Esc 를 먼저 쓴 곳이 있으면 여기서는 아무것도 하지 않는다.
@@ -117,14 +116,14 @@
     </main>
   </div>
 </div>
-<!-- 열 때마다 새로 만든다. 놓일 자리와 "삭제를 한 번 눌렀음"이 앞 메뉴에서 넘어오지 않게 한다 -->
+<!-- 열 때마다 새로 만든다. 놓일 자리가 앞 메뉴에서 넘어오지 않게 한다 -->
 {#if ui.menu}
   {#key ui.menu}
     <TaskMenu menu={ui.menu} />
   {/key}
 {/if}
-{#if deletingTask}
-  <DeleteDialog task={deletingTask} onclose={() => (deleting = null)} />
+{#if deleteAsk.current}
+  <DeleteDialog ask={deleteAsk.current} onclose={() => deleteAsk.close()} />
 {/if}
 <Toast />
 

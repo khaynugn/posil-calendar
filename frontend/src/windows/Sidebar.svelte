@@ -6,9 +6,9 @@
   import { actions } from "$lib/state/actions";
   import { clock } from "$lib/state/clock.svelte";
   import { data } from "$lib/state/data.svelte";
+  import { deleteAsk } from "$lib/state/deleteAsk.svelte";
   import { prefs } from "$lib/state/prefs.svelte";
   import { ui, type Screen } from "$lib/state/ui.svelte";
-  import ConfirmButton from "$lib/ui/ConfirmButton.svelte";
   import Icon from "$lib/ui/Icon.svelte";
   import IconButton from "$lib/ui/IconButton.svelte";
   import type { IconName } from "$lib/ui/icons";
@@ -136,7 +136,7 @@
       >
         <i class="dot hue-dot" class:open={recoloring === chip.id} style:--h={chip.hue}></i>
       </button>
-      <span class="remove"><ConfirmButton icon="x" title="칩 지우기" size={26} iconSize={13} onconfirm={() => actions.removeChip(chip)} /></span>
+      <span class="remove"><IconButton icon="x" title="칩 지우기" size={26} iconSize={13} onclick={() => deleteAsk.chip(chip)} /></span>
     </div>
     {#if recoloring === chip.id}
       <div class="recolor-row">{@render swatches(chip.hue, (h) => recolor(chip, h))}</div>
