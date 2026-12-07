@@ -102,15 +102,17 @@
   }
 
   /** 지난 글과 단추로 고른 값을 지운다 (빠른 입력 창이 다시 나타날 때). */
+  /** 빠른 입력 창을 새로 열 때. 업무 · 일정 선택도 처음(업무)으로 돌린다 */
   export function reset() {
     text = "";
     clearPicks();
+    asEvent = false;
   }
 
+  /** 한 건을 넣은 뒤 지우는 값들. 업무 · 일정 선택은 연달아 넣을 수 있게 남긴다 */
   function clearPicks() {
     picked = NO_DATES;
     important = false;
-    asEvent = false;
     pickedTime = "";
     pickedDueTime = "";
     popover = null;
