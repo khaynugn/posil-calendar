@@ -88,6 +88,8 @@
     margin-block: 4px;
     padding: 0 14px 0 8px;
     border-radius: var(--r-md);
+    /* 달력 막대와 같은 그림자. 칩이 있든 없든 같다 */
+    box-shadow: var(--task-shadow);
     font-size: 14.5px;
     cursor: pointer;
   }
@@ -117,10 +119,6 @@
     font-size: 13px;
     font-variant-numeric: tabular-nums;
     opacity: 0.65;
-  }
-  /* 칩 없는 줄은 흰 카드라 막대처럼 옅은 그림자로 띄운다 */
-  .task-plain {
-    box-shadow: var(--plain-shadow);
   }
   .task-done .title {
     text-decoration: line-through;

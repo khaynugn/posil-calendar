@@ -13,11 +13,12 @@
   --dot-plain: #c3c8d1;
   /*
     칩이 없는 업무의 기본 모양: 아주 옅은 회색(#f9f9f9) 카드. 흰색에 마우스를 올렸을 때의 색(#f6f6f6)보다 아주 조금 밝다.
-    흰 날짜 칸 위에서도 보이도록 테두리 대신 옅은 그림자(--plain-shadow)로 살짝 띄운다 (Todoist · Things 방식). 칩 색(palette.ts)과 가장 잘 구분된다. --plain-line 은 쉬는 날을 건너 잇는 점선 색이다.
+    칩 색(palette.ts)과 잘 구분된다. --plain-line 은 쉬는 날을 건너 잇는 점선 색이다.
   */
   --plain-bar: #f9f9f9;
+  /* 업무 막대 · 목록 줄의 그림자. 칩이 있든 없든 모두 같은 그림자로 살짝 띄운다 (Todoist · Things 방식) */
+  --task-shadow: 0 0 0 1px rgb(0 0 0 / 0.05), 0 1px 3px rgb(30 30 60 / 0.12);
   --plain-tx: oklch(0.32 0.012 285);
-  --plain-shadow: 0 0 0 1px rgb(0 0 0 / 0.05), 0 1px 3px rgb(30 30 60 / 0.12);
   --plain-state: oklch(0.72 0.02 285);
   --plain-line: oklch(0.915 0.005 285);
   --switch-off: #d6dae1;

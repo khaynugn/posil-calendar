@@ -144,8 +144,13 @@
     cursor: grab;
     /* 상태 테두리 색: 바탕(밝기 0.93 · 채도 0.05)과 같은 색상으로 밝기 0.72 · 채도 0.13 */
     --state-color: oklch(0.72 0.13 var(--h, 285));
-    /* 고른 막대는 선택 표시만 그린다. 상태 테두리와 함께 그리면 테두리가 두 줄로 보인다 */
-    box-shadow: var(--pick-ring, var(--state-ring, none));
+    /*
+      테두리는 하나만 그린다: 고른 막대는 선택 표시, 아니면 상태 테두리 (둘을 같이 그리면 테두리가 두 줄로 보인다).
+      그림자(--task-shadow)는 칩 · 상태와 상관없이 모든 막대에 함께 그린다. 테두리가 없을 때 자리는 투명한 0 그림자가 채운다.
+    */
+    box-shadow:
+      var(--pick-ring, var(--state-ring, 0 0 transparent)),
+      var(--task-shadow);
   }
   .bar:hover,
   .bar.hovered {
@@ -155,10 +160,8 @@
     outline: 2px solid var(--ac);
     outline-offset: 1px;
   }
-  /* 칩 없는 막대: 흰 카드라 옅은 그림자로 띄운다. 진행 중(.doing)이면 상태 테두리가 대신한다 */
   .task-plain {
     --state-color: var(--plain-state);
-    --state-ring: var(--plain-shadow);
   }
   /* 진행 중: 실선. 선택 표시(바깥 2px)와 헷갈리지 않게 안쪽으로 더 얇게 그린다 */
   .doing {
