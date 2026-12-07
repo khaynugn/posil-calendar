@@ -11,7 +11,6 @@
   import { ui, type Screen } from "$lib/state/ui.svelte";
   import Icon from "$lib/ui/Icon.svelte";
   import IconButton from "$lib/ui/IconButton.svelte";
-  import StatusIcon from "$lib/ui/StatusIcon.svelte";
   import type { IconName } from "$lib/ui/icons";
 
   const SCREENS: { screen: Screen; label: string; icon: IconName; hue: number }[] = [
@@ -116,7 +115,7 @@
   {/each}
   <!-- 끝낸 업무를 빼고 보기. 분류 · 칩 걸러 보기와 함께 걸린다. 수는 끝내지 않은 업무 수다 -->
   <button type="button" class="item" class:current={ui.hideDone} title="끝낸 업무 빼고 보기" aria-pressed={ui.hideDone} onclick={toggleHideDone}>
-    <span class="kind-icon"><StatusIcon status={Status.StatusTodo} size={16} /></span>
+    <span class="kind-icon"><Icon name="circleDashed" size={16} /></span>
     <span class="name">미완료</span>
     <span class="count">{kindCount[Kind.KindTask] || ""}</span>
   </button>
