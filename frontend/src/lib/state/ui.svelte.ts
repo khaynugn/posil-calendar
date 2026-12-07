@@ -47,8 +47,8 @@ class UiState {
   day = $state<ISODate | null>(clock.today);
   /** 오른쪽 칸에 상세를 열어 둔 업무 번호 */
   taskId = $state<number | null>(null);
-  /** 이 칩이 붙은 것만 보기. null 이면 전부 */
-  chipId = $state<number | null>(null);
+  /** 이 칩 가운데 하나라도 붙은 것만 보기. 비어 있으면 전부 */
+  chipIds = $state<number[]>([]);
   /** 이 분류(업무 "task" · 일정 "event")만 보기. null 이면 전부 */
   kind = $state<string | null>(null);
   /** 달력에서 끝낸 업무 숨기기 */
@@ -138,8 +138,9 @@ class UiState {
     localStorage.setItem(PANEL_WIDTH_KEY, String(this.panelWidth));
   }
 
+  /** 칩 걸러 보기에 넣거나 뺀다. 여러 개를 고를 수 있다 */
   toggleChip(id: number) {
-    this.chipId = this.chipId === id ? null : id;
+    this.chipIds = this.chipIds.includes(id) ? this.chipIds.filter((c) => c !== id) : [...this.chipIds, id];
   }
 
   toggleKind(kind: string) {

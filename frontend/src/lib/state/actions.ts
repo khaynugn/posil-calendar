@@ -196,7 +196,7 @@ export const actions = {
 
   async removeChip(chip: Chip) {
     if (!(await ok(api.chips.delete(chip.id)))) return;
-    if (ui.chipId === chip.id) ui.chipId = null;
+    ui.chipIds = ui.chipIds.filter((id) => id !== chip.id);
     toast.show(`「${chip.name}」 칩을 지웠습니다`);
   },
 
@@ -213,7 +213,7 @@ export const actions = {
     await told(api.backup.restore(), (done) => {
       if (!done) return false;
       // 복원한 데이터에는 걸러 보던 칩이나 열어 둔 업무가 없을 수 있다. 그대로 두면 달력이 비어 보인다.
-      ui.chipId = null;
+      ui.chipIds = [];
       ui.closeTask();
       return "백업의 내용으로 바꿨습니다";
     });

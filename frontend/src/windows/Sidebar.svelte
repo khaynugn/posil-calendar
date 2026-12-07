@@ -67,7 +67,7 @@
     ui.screen = "calendar";
   }
 
-  /** 칩을 누르면 그 칩이 붙은 것만 본다. 걸러 보기는 달력 화면에 있으므로 달력으로 간다. */
+  /** 칩을 누르면 걸러 보기에 넣거나 뺀다. 여러 칩을 고르면 그중 하나라도 붙은 것을 본다. 걸러 보기는 달력 화면에 있으므로 달력으로 간다. */
   function filterBy(chipId: number) {
     ui.toggleChip(chipId);
     ui.screen = "calendar";
@@ -135,8 +135,9 @@
   {/snippet}
 
   {#each data.chips as chip (chip.id)}
-    <div class="chip-row" class:current={ui.chipId === chip.id}>
-      <button type="button" class="item" title="이 칩만 보기" aria-pressed={ui.chipId === chip.id} onclick={() => filterBy(chip.id)}>
+    {@const on = ui.chipIds.includes(chip.id)}
+    <div class="chip-row" class:current={on}>
+      <button type="button" class="item" title={on ? "이 칩 빼기" : "이 칩도 보기 (여러 개 고를 수 있음)"} aria-pressed={on} onclick={() => filterBy(chip.id)}>
         <!-- 색 점 자리. 점은 그 위에 따로 놓인 「색 바꾸기」 버튼이 그린다 (버튼 안에 버튼을 넣을 수 없어서) -->
         <i class="dot-space"></i>
         <span class="name">{chip.name}</span>

@@ -44,7 +44,8 @@ export const byImportance = (a: TaskLike, b: TaskLike): number =>
 
 /** 왼쪽 메뉴의 걸러 보기. 값이 null 이면 그 조건은 보지 않는다 */
 export interface TaskFilter {
-  chipId: number | null;
+  /** 이 칩 가운데 하나라도 붙은 것만. 비어 있으면 전부 */
+  chipIds: readonly number[];
   /** "task" 또는 "event" */
   kind: string | null;
   /** 끝낸 것은 빼고 보기 (사이드바 「미완료」) */
@@ -54,7 +55,7 @@ export interface TaskFilter {
 /** 걸러 보기 조건(칩 · 분류 · 미완료)에 맞는 것만 */
 export const filterTasks = <T extends TaskLike>(tasks: T[], f: TaskFilter): T[] =>
   tasks.filter(
-    (t) => (f.chipId === null || t.chipIds.includes(f.chipId)) && (f.kind === null || t.kind === f.kind) && !(f.hideDone && isDone(t)),
+    (t) => (f.chipIds.length === 0 || t.chipIds.some((id) => f.chipIds.includes(id))) && (f.kind === null || t.kind === f.kind) && !(f.hideDone && isDone(t)),
   );
 
 /** 달력에 막대로 그릴 것: 날짜가 있는 것 */

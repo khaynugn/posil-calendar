@@ -82,7 +82,7 @@ describe("걸러 보기 · 검색", () => {
     task("랙 위치 협의", "", "", { chipIds: [4] }),
   ];
 
-  const off = { chipId: null, kind: null, hideDone: false };
+  const off = { chipIds: [], kind: null, hideDone: false };
   it("달력에는 날짜 있는 것만", () => {
     expect(titles(calendarItems(tasks))).toEqual(["견적 비교", "VM 테스트"]);
   });
@@ -90,12 +90,16 @@ describe("걸러 보기 · 검색", () => {
     expect(titles(filterTasks(tasks, { ...off, hideDone: true }))).toEqual(["견적 비교", "랙 위치 협의"]);
     expect(filterTasks(tasks, { ...off, kind: "event", hideDone: true })).toHaveLength(0);
   });
+  it("칩을 여러 개 고르면 하나라도 붙은 것을 모두 보여 준다", () => {
+    expect(titles(filterTasks(tasks, { ...off, chipIds: [3, 4] }))).toEqual(["견적 비교", "VM 테스트", "랙 위치 협의"]);
+    expect(titles(filterTasks(tasks, { ...off, chipIds: [3] }))).toEqual(["VM 테스트"]);
+  });
   it("칩 · 분류로 거른다 (둘 다 걸면 둘 다 맞는 것만)", () => {
-    expect(titles(filterTasks(tasks, { ...off, chipId: 4 }))).toEqual(["견적 비교", "랙 위치 협의"]);
+    expect(titles(filterTasks(tasks, { ...off, chipIds: [4] }))).toEqual(["견적 비교", "랙 위치 협의"]);
     expect(filterTasks(tasks, off)).toHaveLength(3);
     expect(titles(filterTasks(tasks, { ...off, kind: "event" }))).toEqual(["VM 테스트"]);
-    expect(titles(filterTasks(tasks, { ...off, chipId: 4, kind: "task" }))).toEqual(["견적 비교", "랙 위치 협의"]);
-    expect(filterTasks(tasks, { ...off, chipId: 4, kind: "event" })).toHaveLength(0);
+    expect(titles(filterTasks(tasks, { ...off, chipIds: [4], kind: "task" }))).toEqual(["견적 비교", "랙 위치 협의"]);
+    expect(filterTasks(tasks, { ...off, chipIds: [4], kind: "event" })).toHaveLength(0);
   });
   it("제목으로 찾고 개수를 제한한다", () => {
     expect(titles(searchTasks(tasks, " vm "))).toEqual(["VM 테스트"]);
