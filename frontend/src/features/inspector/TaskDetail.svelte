@@ -1,15 +1,16 @@
 <!--
   업무 한 건의 상세. 칸을 고치면 바로 저장된다 (글 칸은 Enter 를 누르거나 칸을 벗어날 때).
-  속성은 「아이콘 · 이름 · 값」 줄로 놓는다. 상태 · 우선순위 · 시각 · 반복 · 칩은 값을 누르면 그 아래에 목록이 떠서 다른 줄을 덮고,
+  맨 위 「분류」는 업무 · 일정이다. 상태는 업무에만 있어서 일정이면 「상태」 줄을 감춘다.
+  속성은 「아이콘 · 이름 · 값」 줄로 놓는다. 분류 · 상태 · 우선순위 · 시각 · 반복 · 칩은 값을 누르면 그 아래에 목록이 떠서 다른 줄을 덮고,
   날짜 달력은 오른쪽 칸 너비를 거의 다 써서 떠 있으면 칸 밖으로 잘리므로 그 줄 아래에 펼친다.
   하루짜리는 「일정」 한 줄(날짜, 시작 ~ 종료 시각, + 마감), 기간이면 「시작」 · 「마감」 두 줄(각각 날짜와 시각)이다.
 -->
 <script lang="ts">
   import { onMount } from "svelte";
-  import { Repeat, Status, type Task, type TaskPatch } from "$lib/api";
+  import { Kind, Repeat, Status, type Task, type TaskPatch } from "$lib/api";
   import { md, toDate, weekdayName, type ISODate } from "$lib/core/dates";
   import { checkProgress, editedRange, isEvent, shiftedEndTime, STATUS_LABEL } from "$lib/core/tasks";
-  import { actions, type StatusChoice } from "$lib/state/actions";
+  import { actions } from "$lib/state/actions";
   import { clock } from "$lib/state/clock.svelte";
   import { data } from "$lib/state/data.svelte";
   import { prefs } from "$lib/state/prefs.svelte";
@@ -31,11 +32,16 @@
   }
   let { task }: Props = $props();
 
-  // 상태 넷 뒤에 「일정」: 반차 · 회의처럼 끝낼 필요가 없는 것. 기한 지남에 뜨지 않는다.
-  const STATUS_OPTIONS: { value: StatusChoice; label: string }[] = [
-    ...[Status.StatusTodo, Status.StatusDoing, Status.StatusHold, Status.StatusDone].map((value) => ({ value, label: STATUS_LABEL[value] ?? "" })),
-    { value: "event", label: "일정" },
-  ];
+  const STATUS_OPTIONS = [Status.StatusTodo, Status.StatusDoing, Status.StatusHold, Status.StatusDone].map((value) => ({
+    value,
+    label: STATUS_LABEL[value] ?? "",
+  }));
+
+  // 일정은 반차 · 회의처럼 끝낼 필요가 없는 것이라 상태가 없고, 기한 지남에 뜨지 않는다.
+  const KIND_OPTIONS = [
+    { value: Kind.KindTask, label: "업무", icon: "checkCircle" },
+    { value: Kind.KindEvent, label: "일정", icon: "event" },
+  ] as const;
 
   // 반복이 켜진 건을 끝내거나 그 기한이 지나면 다음 건이 생기고, 반복 표시는 그 건으로 넘어간다 (internal/domain/repeat.go).
   const REPEAT_OPTIONS = [
@@ -49,11 +55,11 @@
   let titleInput: HTMLInputElement | undefined = $state();
   let newChip = $state("");
   /** 펼친 목록 · 달력. 한 번에 하나만 연다 */
-  type Open = "status" | "priority" | "repeat" | "chips" | "start" | "due" | "startTime" | "dueTime";
+  type Open = "kind" | "status" | "priority" | "repeat" | "chips" | "start" | "due" | "startTime" | "dueTime";
   let open = $state<Open | null>(null);
 
   const multiDay = $derived(task.start !== "" && task.start !== task.due);
-  const statusChoice = $derived<StatusChoice>(isEvent(task) ? "event" : task.status);
+  const kindOption = $derived(KIND_OPTIONS.find((o) => o.value === task.kind) ?? KIND_OPTIONS[0]);
   const attached = $derived(data.chips.filter((chip) => task.chipIds.includes(chip.id)));
   const progress = $derived(checkProgress(task));
   // 메모는 최근 것이 위로 온다. 상태 변경처럼 프로그램이 남긴 기록은 여기에 보여 주지 않는다.
@@ -155,10 +161,6 @@
   </button>
 {/snippet}
 
-{#snippet statusLabel(choice: StatusChoice)}
-  {#if choice === "event"}<Icon name="event" size={16} />일정{:else}<StatusIcon status={choice} size={15} />{STATUS_LABEL[choice]}{/if}
-{/snippet}
-
 <!-- 시각 단추: 누르면 바로 아래에 시간 목록(30분 단위 + 직접 입력)이 떠서 다른 줄을 덮는다 -->
 {#snippet timeButton(which: "startTime" | "dueTime")}
   {@const value = which === "startTime" ? task.time : task.dueTime}
@@ -211,26 +213,42 @@
 
   <!-- 속성 목록: 아이콘 · 이름 · 값. 값을 누르면 목록이 뜨거나(상태 · 우선순위 · 반복 · 칩) 이 칸 안에 달력 · 시간 목록이 펼쳐진다 -->
   <div class="props">
-    <Icon name="status" />
-    <span class="name">상태</span>
+    <Icon name="kind" />
+    <span class="name">분류</span>
     <span class="anchor" data-popover-anchor>
-      <button type="button" class="value" class:open={open === "status"} aria-expanded={open === "status"} onclick={() => toggle("status")}>
-        {@render statusLabel(statusChoice)}
+      <button type="button" class="value" class:open={open === "kind"} aria-expanded={open === "kind"} onclick={() => toggle("kind")}>
+        <Icon name={kindOption.icon} size={16} />{kindOption.label}
       </button>
-      {#if open === "status"}
+      {#if open === "kind"}
         <ListMenu
-          items={STATUS_OPTIONS}
-          isSelected={(o) => o.value === statusChoice}
+          items={KIND_OPTIONS}
+          isSelected={(o) => o.value === task.kind}
           onpick={(o) => {
             open = null;
-            actions.pickStatus(task, o.value);
+            actions.setKind(task, o.value);
           }}
         >
-          {#snippet children(o)}{@render statusLabel(o.value)}{/snippet}
+          {#snippet children(o)}<Icon name={o.icon} size={16} />{o.label}{/snippet}
         </ListMenu>
       {/if}
     </span>
-    {#if task.status === Status.StatusHold}
+
+    <!-- 상태는 업무에만 있다 -->
+    {#if !isEvent(task)}
+      <Icon name="status" />
+      <span class="name">상태</span>
+      <span class="anchor" data-popover-anchor>
+        <button type="button" class="value" class:open={open === "status"} aria-expanded={open === "status"} onclick={() => toggle("status")}>
+          <StatusIcon status={task.status} size={15} />{STATUS_LABEL[task.status]}
+        </button>
+        {#if open === "status"}
+          <ListMenu items={STATUS_OPTIONS} isSelected={(o) => o.value === task.status} onpick={(o) => pick({ status: o.value }, o.value !== task.status)}>
+            {#snippet children(o)}<StatusIcon status={o.value} size={15} />{o.label}{/snippet}
+          </ListMenu>
+        {/if}
+      </span>
+    {/if}
+    {#if !isEvent(task) && task.status === Status.StatusHold}
       <span></span>
       <span class="name">사유</span>
       <input

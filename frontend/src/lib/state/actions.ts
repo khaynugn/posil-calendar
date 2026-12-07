@@ -20,9 +20,6 @@ const NEXT_STATUS: Partial<Record<Status, Status>> = {
   [Status.StatusHold]: Status.StatusDoing,
 };
 
-/** 상태 목록에서 고르는 값: 업무의 상태 넷 또는 일정 */
-export type StatusChoice = Status | "event";
-
 export interface NewTask {
   /** 주지 않으면 업무 */
   kind?: Kind;
@@ -102,13 +99,8 @@ export const actions = {
   /** 기간을 바꾼다. 둘 다 빈 글자면 날짜 미정으로 보낸다. */
   setRange: (id: number, range: DateRange) => actions.update(id, { start: range.start, due: range.due }),
 
-  /** 상태 목록에서 고른 값을 저장한다. 일정을 고르면 일정이 되고, 일정에서 상태를 고르면 그 상태의 업무로 돌아간다. */
-  pickStatus(task: Task, choice: StatusChoice) {
-    const event = task.kind === Kind.KindEvent;
-    if (choice === "event") return event ? Promise.resolve(true) : actions.update(task.id, { kind: Kind.KindEvent });
-    if (event) return actions.update(task.id, { kind: Kind.KindTask, status: choice });
-    return choice === task.status ? Promise.resolve(true) : actions.update(task.id, { status: choice });
-  },
+  /** 분류(업무 · 일정)를 바꾼다. 일정이 되면 상태가 대기로 돌아간다 (Go 의 Task.Apply). */
+  setKind: (task: Task, kind: Kind) => (kind === task.kind ? Promise.resolve(true) : actions.update(task.id, { kind })),
 
   cycleStatus: (task: Task) => actions.update(task.id, { status: NEXT_STATUS[task.status] ?? Status.StatusTodo }),
 
