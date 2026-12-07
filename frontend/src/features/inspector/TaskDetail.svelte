@@ -200,7 +200,7 @@
   <div class="kinds" role="radiogroup" aria-label="분류">
     {#each KIND_OPTIONS as o (o.value)}
       {@const on = o.value === task.kind}
-      <button type="button" role="radio" aria-checked={on} class:on onclick={() => actions.setKind(task, o.value)}>
+      <button type="button" role="radio" aria-checked={on} class:on class:event={o.value === Kind.KindEvent} onclick={() => actions.setKind(task, o.value)}>
         <Icon name={o.icon} size={16} />{o.label}
       </button>
     {/each}
@@ -380,6 +380,10 @@
     box-shadow:
       0 0 0 1px rgb(0 0 0 / 0.04),
       0 1px 3px rgb(0 0 0 / 0.09);
+  }
+  /* 일정을 고르면 청록 (빠른 입력의 업무 · 일정 단추와 같은 색) */
+  .kinds .on.event {
+    color: var(--ev);
   }
   .kinds button:focus-visible {
     outline: 2px solid var(--ac);

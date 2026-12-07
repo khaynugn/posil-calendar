@@ -449,13 +449,13 @@
   .kind:hover {
     background: var(--ac-drop);
   }
-  /* 일정은 업무(보라)와 한눈에 갈리게 청록으로 칠한다. 입력칸 테두리 그라데이션의 끝 색과 같은 색상(175)이다 */
+  /* 일정은 업무(보라)와 한눈에 갈리게 청록(--ev)으로 칠한다 */
   .kind.event {
-    background: oklch(0.95 0.04 175);
-    color: oklch(0.5 0.1 175);
+    background: var(--ev-soft);
+    color: var(--ev);
   }
   .kind.event:hover {
-    background: oklch(0.91 0.065 175);
+    background: var(--ev-drop);
   }
   .kind:focus-visible {
     outline: 2px solid var(--ac);
