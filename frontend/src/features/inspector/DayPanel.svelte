@@ -30,7 +30,7 @@
   // 목록은 달력의 그 날짜 칸에 보이는 위에서 아래 순서를 따른다. 달력(MonthGrid)이 그 주에 그리는 것과 같은 목록으로 줄을 다시 배정해 쓴다.
   const ws = $derived(weekStart(day, prefs.weekFirst));
   const order = $derived.by(() => {
-    return laneOrder([...calendarItems(tasks, ui.hideDone), ...expandSeries(series, data.tasks, ws, addDays(ws, 6), data.isOffDay)], ws, itemKey);
+    return laneOrder([...calendarItems(tasks), ...expandSeries(series, data.tasks, ws, addDays(ws, 6), data.isOffDay)], ws, itemKey);
   });
   const groups = $derived(
     [

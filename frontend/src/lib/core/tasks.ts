@@ -47,15 +47,18 @@ export interface TaskFilter {
   chipId: number | null;
   /** "task" 또는 "event" */
   kind: string | null;
+  /** 끝낸 것은 빼고 보기 (사이드바 「미완료」) */
+  hideDone: boolean;
 }
 
-/** 걸러 보기 조건(칩 · 분류)에 맞는 것만 */
+/** 걸러 보기 조건(칩 · 분류 · 미완료)에 맞는 것만 */
 export const filterTasks = <T extends TaskLike>(tasks: T[], f: TaskFilter): T[] =>
-  tasks.filter((t) => (f.chipId === null || t.chipIds.includes(f.chipId)) && (f.kind === null || t.kind === f.kind));
+  tasks.filter(
+    (t) => (f.chipId === null || t.chipIds.includes(f.chipId)) && (f.kind === null || t.kind === f.kind) && !(f.hideDone && isDone(t)),
+  );
 
-/** 달력에 막대로 그릴 것: 날짜가 있고, 완료 숨기기를 켰으면 끝낸 업무는 뺀다. */
-export const calendarItems = <T extends TaskLike>(tasks: T[], hideDone: boolean): T[] =>
-  tasks.filter((t) => t.start !== "" && !(hideDone && isDone(t)));
+/** 달력에 막대로 그릴 것: 날짜가 있는 것 */
+export const calendarItems = <T extends TaskLike>(tasks: T[]): T[] => tasks.filter((t) => t.start !== "");
 
 export interface DaySummary<T> {
   events: T[];

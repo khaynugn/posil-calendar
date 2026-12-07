@@ -25,7 +25,7 @@
     if (month !== lastMonth) dir = month > lastMonth ? 1 : -1;
     lastMonth = month;
   });
-  const tasks = $derived(calendarItems(filterTasks(data.tasks, ui), ui.hideDone));
+  const tasks = $derived(calendarItems(filterTasks(data.tasks, ui)));
 
   // 제목을 누르면 뜨는 달 목록
   let picking = $state(false);
@@ -88,14 +88,6 @@
     </div>
     <div class="side right">
       <TextButton onclick={() => ui.goToday()}>오늘</TextButton>
-      <TextButton
-        icon={ui.hideDone ? "eyeOff" : "eye"}
-        active={ui.hideDone}
-        title={ui.hideDone ? "완료 보이기" : "완료 숨기기"}
-        onclick={() => (ui.hideDone = !ui.hideDone)}
-      >
-        <span class="word">{ui.hideDone ? "완료 보이기" : "완료 숨기기"}</span>
-      </TextButton>
       <IconButton icon="panelRight" title={ui.panelOpen ? "오른쪽 칸 접기" : "오른쪽 칸 펴기"} active={ui.panelOpen} onclick={() => ui.togglePanel()} />
     </div>
   </header>
@@ -175,16 +167,12 @@
 
   /*
     양옆을 같은 너비로 두면 입력 칸이 너무 좁아지는 너비: 양옆을 내용 너비로 줄이고 입력 칸이 남는 자리를 다 쓴다.
-    「완료 숨기기」는 아이콘만 남긴다 (이름은 마우스를 올리면 뜬다).
   */
   @container calendar (max-width: 980px) {
     .head {
       grid-template-columns: auto minmax(0, 1fr) auto;
       justify-content: normal;
       column-gap: 12px;
-    }
-    .word {
-      display: none;
     }
   }
 </style>

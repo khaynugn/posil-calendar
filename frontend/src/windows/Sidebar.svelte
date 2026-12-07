@@ -11,6 +11,7 @@
   import { ui, type Screen } from "$lib/state/ui.svelte";
   import Icon from "$lib/ui/Icon.svelte";
   import IconButton from "$lib/ui/IconButton.svelte";
+  import StatusIcon from "$lib/ui/StatusIcon.svelte";
   import type { IconName } from "$lib/ui/icons";
 
   const SCREENS: { screen: Screen; label: string; icon: IconName; hue: number }[] = [
@@ -61,6 +62,12 @@
     ui.screen = "calendar";
   }
 
+  /** 끝낸 업무 빼고 보기. 걸러 보기는 달력 화면에 있으므로 달력으로 간다. */
+  function toggleHideDone() {
+    ui.hideDone = !ui.hideDone;
+    ui.screen = "calendar";
+  }
+
   /** 칩을 누르면 그 칩이 붙은 것만 본다. 걸러 보기는 달력 화면에 있으므로 달력으로 간다. */
   function filterBy(chipId: number) {
     ui.toggleChip(chipId);
@@ -107,6 +114,11 @@
       <span class="count">{kindCount[k.kind] || ""}</span>
     </button>
   {/each}
+  <!-- 끝낸 업무를 빼고 보기. 분류 · 칩 걸러 보기와 함께 걸린다. 수는 위 「업무」와 같아서 적지 않는다 -->
+  <button type="button" class="item" class:current={ui.hideDone} title="끝낸 업무 빼고 보기" aria-pressed={ui.hideDone} onclick={toggleHideDone}>
+    <span class="kind-icon"><StatusIcon status={Status.StatusTodo} size={16} /></span>
+    <span class="name">미완료</span>
+  </button>
 
   <div class="label">
     칩
