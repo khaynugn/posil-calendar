@@ -302,7 +302,7 @@
   </div>
 
   <div class="section">
-    <Icon name="checklist" size={15} />체크리스트 {progress.done}/{progress.total}
+    <Icon name="checklist" size={15} />체크리스트{#if progress.total} {progress.done}/{progress.total}{/if}
   </div>
   <ul class="lines">
     {#each task.checks as check (check.id)}
@@ -320,7 +320,7 @@
   <AddLine placeholder="단계 추가" onadd={(text) => actions.addCheck(task.id, text)} />
 
   <div class="section"><Icon name="note" size={15} />메모</div>
-  <AddLine placeholder="오늘 한 일" onadd={(text) => actions.addLog(task.id, text)} />
+  <AddLine placeholder={isEvent(task) ? "메모 추가" : "오늘 한 일"} onadd={(text) => actions.addLog(task.id, text)} />
   <ul class="lines">
     {#each notes as note (note.id)}
       <li class="note">
