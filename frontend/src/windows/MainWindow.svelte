@@ -12,11 +12,15 @@
   import Inspector from "$features/inspector/Inspector.svelte";
   import ReportView from "$features/report/ReportView.svelte";
   import SettingsView from "$features/settings/SettingsView.svelte";
+  import DeleteDialog from "$features/taskmenu/DeleteDialog.svelte";
   import TaskMenu from "$features/taskmenu/TaskMenu.svelte";
   import Sidebar from "./Sidebar.svelte";
   import TitleBar from "./TitleBar.svelte";
 
   let calendar: ReturnType<typeof CalendarView> | undefined = $state();
+  /** 삭제 확인 팝업을 띄운 업무 번호. 팝업이 떠 있는 동안 다른 창에서 지워졌으면 팝업도 사라진다 */
+  let deleting = $state<number | null>(null);
+  const deletingTask = $derived(deleting === null ? undefined : data.tasks.find((t) => t.id === deleting));
 
   /*
     오른쪽 칸을 접고 펴는 애니메이션. 칸 자리(격자의 둘째 칸) 너비만 0 과 칸 너비 사이로 바꾸고,
@@ -63,8 +67,20 @@
     if (!keep) ui.clearDay();
   }
 
-  /** Esc: 열어 둔 상세를 닫고, 상세가 없으면 날짜 선택을 푼다. */
+  /** 글을 쓰는 칸인지. 그 안의 Delete 는 글자를 지우는 키다 */
+  const isTyping = (el: EventTarget | null) =>
+    el instanceof HTMLElement && (el.isContentEditable || el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && !["checkbox", "radio", "button"].includes(el.type)));
+
+  /**
+   * Esc: 열어 둔 상세를 닫고, 상세가 없으면 날짜 선택을 푼다.
+   * Delete: 상세를 열어 둔 업무의 삭제 확인 팝업을 띄운다 (글 칸에서는 글자를 지운다).
+   */
   function onkeydown(e: KeyboardEvent) {
+    if (e.key === "Delete" && !e.defaultPrevented && ui.screen === "calendar" && ui.taskId !== null && !isTyping(e.target) && !ui.menu) {
+      e.preventDefault();
+      deleting = ui.taskId;
+      return;
+    }
     // 팝업 · 검색 · 칩 만들기처럼 Esc 를 먼저 쓴 곳이 있으면 여기서는 아무것도 하지 않는다.
     if (e.key !== "Escape" || e.defaultPrevented || ui.screen !== "calendar") return;
     // 고치던 글 칸이 있으면 먼저 벗어나게 해서 저장되게 한다.
@@ -106,6 +122,9 @@
   {#key ui.menu}
     <TaskMenu menu={ui.menu} />
   {/key}
+{/if}
+{#if deletingTask}
+  <DeleteDialog task={deletingTask} onclose={() => (deleting = null)} />
 {/if}
 <Toast />
 
