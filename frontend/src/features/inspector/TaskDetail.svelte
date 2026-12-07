@@ -1,9 +1,10 @@
 <!--
   업무 한 건의 상세. 칸을 고치면 바로 저장된다 (글 칸은 Enter 를 누르거나 칸을 벗어날 때).
   맨 위의 두 단추로 분류(업무 · 일정)를 고른다. 상태는 업무에만 있어서 일정이면 「상태」 줄을 감춘다.
-  속성은 「아이콘 · 이름 · 값」 줄로 놓는다. 분류 · 상태 · 우선순위 · 시각 · 반복 · 칩은 값을 누르면 그 아래에 목록이 떠서 다른 줄을 덮고,
-  날짜 달력은 오른쪽 칸 너비를 거의 다 써서 떠 있으면 칸 밖으로 잘리므로 그 줄 아래에 펼친다.
-  하루짜리는 「날짜」 한 줄(날짜, 시작 ~ 종료 시각, + 마감), 기간이면 「시작」 · 「마감」 두 줄(각각 날짜와 시각)이다.
+  속성은 값마다 알약 하나로 놓는다 (상태 · 중요 / 날짜 / 반복 · 칩 세 묶음). 값이 없는 속성은 점선 알약이고 누르면 정한다.
+  ▾ 가 붙은 알약은 목록에서 고르고, 중요는 누를 때마다 켜고 끈다.
+  목록 · 시간 목록은 알약이 줄바꿈되어 오른쪽 끝에 있어도 칸 밖으로 잘리지 않게 알약이 아니라 묶음 아래에 띄운다.
+  날짜 달력은 칸 너비를 거의 다 써서 날짜 묶음 아래에 펼친다.
 -->
 <script lang="ts">
   import { onMount } from "svelte";
@@ -16,7 +17,6 @@
   import { prefs } from "$lib/state/prefs.svelte";
   import { ui } from "$lib/state/ui.svelte";
   import AddLine from "$lib/ui/AddLine.svelte";
-  import ChipPill from "$lib/ui/ChipPill.svelte";
   import ConfirmButton from "$lib/ui/ConfirmButton.svelte";
   import DatePicker from "$lib/ui/DatePicker.svelte";
   import Icon from "$lib/ui/Icon.svelte";
@@ -148,23 +148,19 @@
 
 <svelte:window onkeydowncapture={onWindowKeydown} onclick={onWindowClick} />
 
-<!--
-  날짜 단추: 누르면 그 줄 아래에 달력이 펼쳐진다.
-  폭은 가장 긴 날짜(두 자리 월 · 일)에 맞춰 고정한다. 그래야 「시작」 · 「마감」 줄의 시각 단추가 위아래로 맞는다.
--->
-{#snippet dateButton(field: "start" | "due")}
-  <button type="button" class="value date" data-popover-anchor class:empty={!task.start} class:open={open === field} aria-expanded={open === field} onclick={() => toggle(field)}>
-    <span>{task.start ? dayLabel(field === "start" ? task.start : task.due) : "날짜 미정"}</span>
-    <span class="sizer" aria-hidden="true">12월 30일 (목)</span>
+<!-- 날짜 알약: 누르면 날짜 묶음 아래에 달력이 펼쳐진다. 비어 있으면(날짜 미정 · 하루짜리의 마감일) 점선 -->
+{#snippet datePill(field: "start" | "due", text: string, empty: boolean)}
+  <button type="button" class="pill" class:add={empty} data-popover-anchor class:open={open === field} aria-expanded={open === field} onclick={() => toggle(field)}>
+    <Icon name={field === "start" ? "calendar" : "calendarDue"} size={15} />{text}
   </button>
 {/snippet}
 
-<!-- 시각 단추: 누르면 바로 아래에 시간 목록(30분 단위 + 직접 입력)이 떠서 다른 줄을 덮는다 -->
-{#snippet timeButton(which: "startTime" | "dueTime")}
+<!-- 시각 알약: 누르면 시간 목록(30분 단위 + 직접 입력)이 떠서 아래를 덮는다. 하루짜리의 종료 시각은 「~ 15:00」 처럼 아이콘 없이 -->
+{#snippet timePill(which: "startTime" | "dueTime", emptyText: string, isEnd: boolean)}
   {@const value = which === "startTime" ? task.time : task.dueTime}
-  <span class="anchor time" data-popover-anchor>
-    <button type="button" class="value" class:empty={!value} class:open={open === which} aria-expanded={open === which} onclick={() => toggle(which)}>
-      {value || (multiDay ? "시간" : which === "startTime" ? "시작" : "종료")}
+  <span class="anchor" data-popover-anchor>
+    <button type="button" class="pill" class:add={!value} class:open={open === which} aria-expanded={open === which} onclick={() => toggle(which)}>
+      {#if !isEnd}<Icon name="clock" size={15} />{/if}{value ? (isEnd ? `~ ${value}` : value) : emptyText}
     </button>
     {#if open === which}<TimePicker {value} min={which === "dueTime" && !multiDay ? task.time : ""} onpick={(time) => pickTime(which, time)} onclose={() => (open = null)} />{/if}
   </span>
@@ -218,15 +214,12 @@
     onchange={(e) => save(e.currentTarget, { title: e.currentTarget.value }, task.title)}
   />
 
-  <!-- 속성 목록: 아이콘 · 이름 · 값. 값을 누르면 목록이 뜨거나(상태 · 우선순위 · 반복 · 칩) 이 칸 안에 달력 · 시간 목록이 펼쳐진다 -->
-  <div class="props">
-    <!-- 상태는 업무에만 있다 -->
+  <!-- 상태(업무에만) · 중요 -->
+  <div class="pills">
     {#if !isEvent(task)}
-      <Icon name="status" />
-      <span class="name">상태</span>
       <span class="anchor" data-popover-anchor>
-        <button type="button" class="value" class:open={open === "status"} aria-expanded={open === "status"} onclick={() => toggle("status")}>
-          <StatusIcon status={task.status} size={15} />{STATUS_LABEL[task.status]}
+        <button type="button" class="pill" title="상태" class:open={open === "status"} aria-expanded={open === "status"} onclick={() => toggle("status")}>
+          <StatusIcon status={task.status} size={15} />{STATUS_LABEL[task.status]}<span class="chev"><Icon name="chevronDown" size={13} /></span>
         </button>
         {#if open === "status"}
           <ListMenu items={STATUS_OPTIONS} isSelected={(o) => o.value === task.status} onpick={(o) => pick({ status: o.value }, o.value !== task.status)}>
@@ -235,73 +228,50 @@
         {/if}
       </span>
     {/if}
-    {#if !isEvent(task) && task.status === Status.StatusHold}
-      <span></span>
-      <span class="name">사유</span>
+    <button type="button" class="pill" class:add={!task.important} class:important={task.important} role="switch" aria-checked={task.important} onclick={() => actions.update(task.id, { important: !task.important })}>
+      <ImportantMark on={task.important} size={16} />중요
+    </button>
+  </div>
+  {#if !isEvent(task) && task.status === Status.StatusHold}
+    <label class="reason">
+      <span>사유</span>
       <input
-        class="field"
         value={task.holdReason}
         placeholder="멈춘 사유"
         autocomplete="off"
         onkeydown={blurOnEnter}
         onchange={(e) => save(e.currentTarget, { holdReason: e.currentTarget.value }, task.holdReason)}
       />
-    {/if}
+    </label>
+  {/if}
 
-    <!-- 중요: 누를 때마다 켜고 끈다 -->
-    <Icon name="important" />
-    <span class="name">중요</span>
-    <button type="button" class="value" role="switch" aria-checked={task.important} onclick={() => actions.update(task.id, { important: !task.important })}>
-      <span class="mark"><ImportantMark on={task.important} size={16} /></span>{task.important ? "중요" : "일반"}
-    </button>
-
-    <!--
-      날짜 미정: 「날짜」 한 줄뿐이다.
-      하루짜리: 「날짜」 · 「시간」(시작 ~ 종료) · 「마감 추가」 세 줄. 마감 추가에서 다른 날을 고르면 바로 기간 모양이 된다.
-      기간: 「시작」 · 「마감」 두 줄에 각각 날짜와 시각. 종료 시각과 마감 시각은 같은 값(dueTime)이다.
-    -->
+  <!--
+    날짜 미정: 점선 「날짜」 알약 하나뿐이다.
+    하루짜리: 날짜 · 시작 시각 · 종료 시각(시작 시각이 있을 때) · 점선 「마감일」. 마감일에서 다른 날을 고르면 바로 기간이 된다.
+    기간: 시작일 · 시작 시각, 줄을 바꿔 마감일 · 마감 시각. 종료 시각과 마감 시각은 같은 값(dueTime)이다.
+  -->
+  <div class="group-label">날짜</div>
+  <div class="pills">
+    {@render datePill("start", task.start ? dayLabel(task.start) : "날짜", !task.start)}
     {#if multiDay}
-      <Icon name="calendar" />
-      <span class="name">시작</span>
-      <span class="line">
-        {@render dateButton("start")}
-        {@render timeButton("startTime")}
-      </span>
-      {#if open === "start"}{@render datePicker("start")}{/if}
-
-      <Icon name="calendarDue" />
-      <span class="name">마감</span>
-      <span class="line">
-        {@render dateButton("due")}
-        {@render timeButton("dueTime")}
-      </span>
-      {#if open === "due"}{@render datePicker("due")}{/if}
-    {:else}
-      <Icon name="calendar" />
-      <span class="name">날짜</span>
-      <span class="line">{@render dateButton("start")}</span>
-      {#if open === "start"}{@render datePicker("start")}{/if}
-      {#if task.start}
-        <Icon name="clock" />
-        <span class="name">시간</span>
-        <span class="line">
-          {@render timeButton("startTime")}
-          <span class="tilde">~</span>
-          {@render timeButton("dueTime")}
-        </span>
-        <button type="button" class="add-due" data-popover-anchor class:open={open === "due"} aria-expanded={open === "due"} onclick={() => toggle("due")}>
-          <Icon name="plus" />
-          <span>마감 추가</span>
-        </button>
-        {#if open === "due"}{@render datePicker("due")}{/if}
-      {/if}
+      {@render timePill("startTime", "시간", false)}
+      <span class="break"></span>
+      {@render datePill("due", `~ ${dayLabel(task.due)}`, false)}
+      {@render timePill("dueTime", "시간", false)}
+    {:else if task.start}
+      {@render timePill("startTime", "시간", false)}
+      {#if task.time || task.dueTime}{@render timePill("dueTime", "종료", true)}{/if}
+      {@render datePill("due", "마감일", true)}
     {/if}
+  </div>
+  {#if open === "start" || open === "due"}{@render datePicker(open)}{/if}
 
-    <Icon name="repeat" />
-    <span class="name">반복</span>
+  <div class="group-label">반복 · 칩</div>
+  <div class="pills">
     <span class="anchor" data-popover-anchor>
-      <button type="button" class="value" class:empty={task.repeat === Repeat.RepeatNone} class:open={open === "repeat"} aria-expanded={open === "repeat"} onclick={() => toggle("repeat")}>
-        {repeatLabel(task.repeat)}
+      <button type="button" class="pill" class:add={task.repeat === Repeat.RepeatNone} class:open={open === "repeat"} aria-expanded={open === "repeat"} onclick={() => toggle("repeat")}>
+        <Icon name="repeat" size={15} />{task.repeat === Repeat.RepeatNone ? "반복" : repeatLabel(task.repeat)}
+        {#if task.repeat !== Repeat.RepeatNone}<span class="chev"><Icon name="chevronDown" size={13} /></span>{/if}
       </button>
       {#if open === "repeat"}
         <ListMenu items={REPEAT_OPTIONS} isSelected={(o) => o.value === task.repeat} onpick={(o) => pick({ repeat: o.value }, o.value !== task.repeat)}>
@@ -309,15 +279,14 @@
         </ListMenu>
       {/if}
     </span>
-
-    <Icon name="tag" />
-    <span class="name">칩</span>
-    <!-- 붙은 칩만 보이고, + 를 누르면 모든 칩을 켜고 끄는 목록과 새 칩 칸이 뜬다 -->
+    <!-- 붙은 칩과 점선 「칩」. 어느 것을 눌러도 모든 칩을 켜고 끄는 목록과 새 칩 칸이 뜬다 -->
     <span class="anchor chips" data-popover-anchor>
       {#each attached as chip (chip.id)}
-        <ChipPill hue={chip.hue}>{chip.name}</ChipPill>
+        <button type="button" class="pill" class:open={open === "chips"} onclick={() => toggle("chips")}><i class="dot hue-dot" style:--h={chip.hue}></i>{chip.name}</button>
       {/each}
-      <IconButton icon="plus" title="칩 붙이기" size={25} iconSize={13} active={open === "chips"} onclick={() => toggle("chips")} />
+      <button type="button" class="pill add" class:open={open === "chips"} aria-expanded={open === "chips"} onclick={() => toggle("chips")}>
+        <Icon name="plus" size={15} />칩
+      </button>
       {#if open === "chips"}
         <ListMenu items={data.chips} multiple isSelected={(chip) => task.chipIds.includes(chip.id)} onpick={(chip) => actions.toggleChip(task, chip.id)}>
           {#snippet children(chip)}<i class="dot hue-dot" style:--h={chip.hue}></i>{chip.name}{/snippet}
@@ -427,6 +396,7 @@
     background: none;
     font-size: 19px;
     font-weight: 700;
+    line-height: 27px;
     transition: background-color 0.12s, box-shadow 0.12s;
   }
   .title:hover {
@@ -437,126 +407,111 @@
     box-shadow: inset 0 0 0 1.5px var(--ac);
   }
 
-  /* 속성 목록: 아이콘 · 이름 · 값 세 칸. 펼친 달력 · 시간 목록(.drawer)은 세 칸을 가로지른다 */
-  .props {
-    display: grid;
-    grid-template-columns: 18px 62px minmax(0, 1fr);
-    align-items: center;
-    column-gap: 8px;
-    row-gap: 2px;
-  }
-  .props > :global(svg) {
-    color: var(--tx-3);
-  }
-  .name {
-    font-size: 13px;
-    color: var(--tx-3);
-    white-space: nowrap;
-  }
-  .anchor {
-    position: relative;
-  }
-  /* 값: 바탕 없이 글자만. 마우스를 올리거나 펼치면 글자가 보라색이 된다. 글자가 이름 칸과 줄 맞게 안쪽 여백만큼 왼쪽으로 당긴다 */
-  .value {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    max-width: 100%;
-    height: 34px;
-    margin-left: -9px;
-    padding: 0 9px;
-    border-radius: 9px;
-    font-size: 13.5px;
-    white-space: nowrap;
-  }
-  .value.empty {
-    color: var(--tx-3);
-  }
-  /* 빈 값(흐린 글자)도 올리거나 펼치면 보라색이 되게 .empty 뒤에 둔다 */
-  .value:hover,
-  .value.open {
-    color: var(--ac);
-  }
-  /* 날짜 글자와 보이지 않는 가장 긴 날짜를 같은 칸에 겹쳐 둬서, 단추 폭이 늘 긴 쪽에 맞는다 */
-  .date {
-    display: inline-grid;
-    justify-items: start;
-  }
-  .date > span {
-    grid-area: 1 / 1;
-  }
-  .sizer {
-    visibility: hidden;
-  }
-  /* 꺼진 중요 표시(테두리 동그라미)는 흐린 글자색으로 */
-  .mark {
-    display: grid;
-    color: var(--tx-3);
-  }
-  .drawer {
-    grid-column: 1 / -1;
-  }
   /*
-    시간 목록은 단추 바로 아래, 단추의 오른쪽 끝에 맞춰 띄운다.
-    시각 단추는 줄의 오른쪽에 있어서 왼쪽 끝에 맞추면 목록(124 ~ 170px)이 패널 밖으로 나가 잘린다.
+    속성 알약 묶음. 알약을 감싼 .anchor 는 상자를 만들지 않아(display: contents) 알약끼리 한 줄로 흐르고,
+    목록 · 시간 목록은 이 묶음을 기준으로 뜬다. 그래서 줄바꿈된 알약의 목록도 칸 밖으로 나가지 않는다.
   */
-  .time :global(.time-picker) {
-    top: calc(100% + 4px);
-    left: auto;
-    right: 0;
-    transform: none;
-  }
-  /* 한 줄에 값 단추가 여럿(날짜 · 시각)일 때: 줄 전체를 안쪽 여백만큼 당기고 단추끼리는 붙인다 */
-  .line {
+  .pills {
+    position: relative;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    margin-left: -9px;
+    gap: 8px;
   }
-  .line .value {
-    margin-left: 0;
+  .anchor {
+    display: contents;
   }
-  /*
-    「마감 추가」: 바탕 없이 글자색만 바뀐다 (올리거나 펼치면 보라).
-    + 는 위 줄 아이콘과, 글자는 이름 칸과 맞는다 (아이콘 17px + 간격 9px = 아이콘 칸 18px + 칸 사이 8px).
-  */
-  .add-due {
-    grid-column: 1 / -1;
-    justify-self: start;
+  /* 기간의 마감일을 다음 줄로 보낸다 */
+  .break {
+    flex-basis: 100%;
+    height: 0;
+  }
+  .group-label {
+    margin: 16px 0 8px;
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--tx-3);
+  }
+  /* 알약: 값이 있으면 흰 바탕에 실선, 비어 있으면(누르면 정함) 점선과 흐린 글자. 올리면 옅은 바탕, 펼치면 보라 테두리 */
+  .pill {
     display: inline-flex;
     align-items: center;
-    gap: 9px;
-    height: 34px;
+    gap: 6px;
+    /* 홀수 높이: 한글 글자(11px)의 위아래 여백이 같아진다 */
+    height: 31px;
+    padding: 0 11px;
+    border: 1px solid var(--fill-strong);
+    border-radius: 16px;
+    background: var(--surface);
     font-size: 13px;
+    line-height: 18px;
     white-space: nowrap;
+    transition: background-color 0.12s, border-color 0.12s;
+  }
+  .pill.add {
+    border-style: dashed;
     color: var(--tx-3);
   }
-  .add-due:hover,
-  .add-due.open,
-  /* 칩의 + 도 값과 같이 바탕 없이 글자색만 (IconButton 은 다른 화면과 함께 쓰므로 여기서만 바꾼다) */
-  .chips :global(.icon-button:hover),
-  .chips :global(.icon-button.active) {
-    background: none;
-    color: var(--ac);
+  .pill:hover {
+    background: var(--fill);
   }
-  .tilde {
-    padding: 0 1px;
+  .pill.open {
+    border-color: var(--ac);
+  }
+  .pill:focus-visible {
+    outline: 2px solid var(--ac);
+    outline-offset: 1px;
+  }
+  .chev {
+    display: grid;
+    margin-right: -2px;
     color: var(--tx-3);
   }
-  .field {
+  /* 켜진 중요: 옅은 빨강 바탕 */
+  .pill.important {
+    border-color: oklch(0.88 0.08 22);
+    background: oklch(0.955 0.035 22);
+    color: oklch(0.45 0.15 22);
+    font-weight: 600;
+  }
+  .pill.important:hover {
+    background: oklch(0.93 0.05 22);
+  }
+  /* 시간 목록은 묶음 가운데 아래 (기본값은 기준 칸 아래 12px) */
+  .pills :global(.time-picker) {
+    top: calc(100% + 6px);
+  }
+  .drawer {
+    margin-top: 8px;
+  }
+  /* 멈춘 사유: 상태 묶음 아래의 입력 칸 */
+  .reason {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 36px;
+    margin-top: 8px;
+    padding: 0 12px;
+    border-radius: 10px;
+    background: var(--fill);
+    font-size: 13px;
+  }
+  .reason span {
+    flex: none;
+    color: var(--tx-3);
+  }
+  .reason input {
+    flex: 1;
     min-width: 0;
-    height: 34px;
-    margin-left: -9px;
-    padding: 0 9px;
+    height: 100%;
     border: 0;
-    border-radius: 9px;
     outline: 0;
     background: none;
-    font-size: 13.5px;
+    font-size: 13px;
   }
-  .field:hover,
-  .field:focus {
-    background: var(--fill);
+  .reason:focus-within {
+    box-shadow: inset 0 0 0 1.5px var(--ac);
+    background: var(--surface);
   }
   /* 오른쪽 칸을 좁혔을 때: 양옆 여백을 줄인다 */
   @container inspector (max-width: 290px) {
@@ -565,15 +520,7 @@
     }
   }
 
-  /* 칩: 붙은 칩만 보이고 + 로 목록을 연다 */
-  .chips {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 5px;
-    padding: 5px 0;
-  }
-  /* 칩 칸은 오른쪽 칸의 오른쪽 끝까지 닿아 있으므로, 목록을 오른쪽 끝에 맞춰 왼쪽으로 펼친다 (왼쪽에 맞추면 칸 밖으로 넘친다) */
+  /* 칩 목록은 묶음의 오른쪽 끝에 맞춰 왼쪽으로 펼친다 (칩이 많으면 「칩」 알약이 오른쪽에 있다) */
   .chips :global(.list-menu) {
     left: auto;
     right: 0;
