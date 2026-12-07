@@ -1,7 +1,7 @@
 <!-- 왼쪽 메뉴: 화면 고르기, 칩 목록(만들기 · 걸러 보기 · 색 바꾸기 · 지우기), 마지막 백업 시각 -->
 <script lang="ts">
   import { Kind, Status, type Chip } from "$lib/api";
-  import { dayAndTime } from "$lib/core/dates";
+  import { dayAndTime, diffDays, fmt } from "$lib/core/dates";
   import { CHIP_HUES } from "$lib/core/palette";
   import { actions } from "$lib/state/actions";
   import { clock } from "$lib/state/clock.svelte";
@@ -50,6 +50,10 @@
     return counts;
   });
   const lastBackup = $derived(dayAndTime(prefs.backup.lastAt, clock.today));
+  /** 백업한 지 이만큼 지나면 경고로 보여 준다 (자동 백업은 하루 한 번) */
+  const STALE_DAYS = 7;
+  const backupAge = $derived(lastBackup ? diffDays(fmt(new Date(prefs.backup.lastAt)), clock.today) : Infinity);
+  const backupStale = $derived(backupAge > STALE_DAYS);
 
   /** 분류를 누르면 그 분류만 본다. 칩과 같이 걸면 둘 다 맞는 것만 남는다. */
   function filterByKind(kind: string) {
@@ -151,8 +155,15 @@
   {/if}
 
   <!-- 마지막으로 백업한 때. 누르면 백업 · 설정 화면으로 간다 -->
-  <button type="button" class="backup" title="마지막 백업" onclick={() => (ui.screen = "settings")}>
-    <Icon name="checkCircle" size={15} />{lastBackup ? `백업 ${lastBackup}` : "백업 없음"}
+  <!-- 백업이 없거나 오래됐으면 초록 체크 대신 주황 느낌표로 알린다 -->
+  <button
+    type="button"
+    class="backup"
+    class:stale={backupStale}
+    title={!lastBackup ? "아직 백업하지 않았습니다" : backupStale ? `백업한 지 ${backupAge}일 지났습니다` : "마지막 백업"}
+    onclick={() => (ui.screen = "settings")}
+  >
+    <Icon name={backupStale ? "bang" : "checkCircle"} size={15} />{lastBackup ? `백업 ${lastBackup}` : "백업 없음"}
   </button>
 </nav>
 
@@ -335,6 +346,9 @@
   }
   .backup :global(svg) {
     color: var(--green);
+  }
+  .backup.stale :global(svg) {
+    color: var(--amber);
   }
   .backup:hover {
     color: var(--tx);
