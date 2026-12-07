@@ -50,7 +50,7 @@
 
 <div
   class="row"
-  class:hue-soft={hue !== undefined && !isDone}
+  class:hue-soft={hue !== undefined}
   class:task-plain={hue === undefined}
   class:task-done={isDone}
   style:--h={hue}

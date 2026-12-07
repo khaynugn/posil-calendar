@@ -3,7 +3,7 @@
   막대 맨 앞에는 분류 아이콘(업무 · 일정)을 둔다.
   오른쪽 단추로 누르면 메뉴(상태 · 복제 · 삭제)가 뜬다.
   칸이 좁아 제목이 잘리므로 막대에는 상태 아이콘을 두지 않고 테두리로 표시한다:
-  대기는 테두리 없음, 진행 중은 가는 실선, 보류는 점선, 완료는 테두리 없이 흐리게 + 취소선.
+  대기는 테두리 없음, 진행 중은 가는 실선, 보류는 점선, 완료는 색을 그대로 두고 맨 앞 아이콘을 체크로 + 취소선.
   테두리 색은 따로 정하지 않고 막대 바탕(칩 색)과 같은 색상에서 더 진하게 뽑는다.
   상태를 바꾸는 것은 오른쪽 단추 메뉴, 오른쪽 칸, 상세에서 한다.
   반복의 예정 건(아직 저장되지 않은 앞으로 올 건)은 흐리게 그리고, 누르면 그 반복의 지금 건을 연다.
@@ -76,7 +76,7 @@
 
 <div
   class="bar"
-  class:hue-soft={hue !== undefined && !isDone}
+  class:hue-soft={hue !== undefined}
   class:task-plain={hue === undefined}
   class:task-done={isDone}
   class:doing={isDoing}
@@ -106,8 +106,14 @@
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <i class="grip left" onpointerdown={(e) => startResize(e, "start")}></i>
   {/if}
-  <!-- 맨 앞 아이콘으로 분류(업무 · 일정)를 구분한다. 제목을 적는 덩어리에만 -->
-  {#if piece.lead}<span class="kind" title={isEvent(task) ? "일정" : "업무"}><Icon name={isEvent(task) ? "event" : "task"} size={isEvent(task) ? 14 : 13} /></span>{/if}
+  <!-- 맨 앞 아이콘으로 분류(업무 · 일정)를 구분한다. 끝낸 업무는 체크로 바뀐다. 제목을 적는 덩어리에만 -->
+  {#if piece.lead}
+    {#if isDone}
+      <span class="kind done" title="완료"><Icon name="checkCircle" size={13} /></span>
+    {:else}
+      <span class="kind" title={isEvent(task) ? "일정" : "업무"}><Icon name={isEvent(task) ? "event" : "task"} size={isEvent(task) ? 14 : 13} /></span>
+    {/if}
+  {/if}
   <span class="title">
     <!-- 제목은 주마다 첫 덩어리에 다시 적지만, 시작 시각은 시작일이 든 덩어리에만 적는다 -->
     {#if piece.lead}{#if piece.startsHere && task.time}<span class="time">{task.time}</span>{/if}{task.title}{/if}
@@ -181,6 +187,10 @@
     flex: none;
     margin-left: 8px;
     opacity: 0.7;
+  }
+  /* 완료 체크는 흐리게 두지 않아 한눈에 보이게 한다 */
+  .kind.done {
+    opacity: 1;
   }
   .kind + .title {
     padding-left: 1px;
