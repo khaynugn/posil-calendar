@@ -3,7 +3,7 @@
   import { untrack } from "svelte";
   import { fly } from "svelte/transition";
   import { toDate } from "$lib/core/dates";
-  import { calendarItems, withChip } from "$lib/core/tasks";
+  import { calendarItems, filterTasks } from "$lib/core/tasks";
   import { clock } from "$lib/state/clock.svelte";
   import { data } from "$lib/state/data.svelte";
   import { ui } from "$lib/state/ui.svelte";
@@ -25,7 +25,7 @@
     if (month !== lastMonth) dir = month > lastMonth ? 1 : -1;
     lastMonth = month;
   });
-  const tasks = $derived(calendarItems(withChip(data.tasks, ui.chipId), ui.hideDone));
+  const tasks = $derived(calendarItems(filterTasks(data.tasks, ui), ui.hideDone));
 
   // 제목을 누르면 뜨는 달 목록
   let picking = $state(false);

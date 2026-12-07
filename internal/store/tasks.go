@@ -13,8 +13,18 @@ import (
 // ErrNotFound 는 찾는 대상이 없을 때 돌려준다.
 var ErrNotFound = errors.New("대상을 찾을 수 없습니다")
 
+// priority 칸은 예전 우선순위(1 높음 · 2 보통 · 3 낮음) 자리다. 지금은 중요 표시만 담아 1 이면 중요, 2 면 일반이다.
+// 예전의 3(낮음)도 일반으로 읽는다. 칸을 그대로 쓰는 것은 SQLite 에서 칸을 바꾸려면 표를 다시 만들어야 해서다.
 const taskColumns = `id, kind, title, COALESCE(start_date, ''), COALESCE(due_date, ''), time, due_time,
-	status, priority, hold_reason, repeat, COALESCE(done_at, '')`
+	status, priority = 1, hold_reason, repeat, COALESCE(done_at, '')`
+
+// priorityOf 는 중요 표시를 priority 칸의 값으로 바꾼다 (taskColumns 설명 참고).
+func priorityOf(important bool) int {
+	if important {
+		return 1
+	}
+	return 2
+}
 
 // ListTasks 는 모든 업무를 칩 · 체크리스트 · 메모와 함께 돌려준다.
 func (s *Store) ListTasks(ctx context.Context) ([]domain.Task, error) {
@@ -40,7 +50,7 @@ func (s *Store) CreateTask(ctx context.Context, in domain.TaskInput, now time.Ti
 		res, err := tx.ExecContext(ctx,
 			`INSERT INTO tasks (kind, title, start_date, due_date, time, due_time, priority, created_at, updated_at)
 			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			in.Kind, in.Title, nullable(in.Start), nullable(in.Due), in.Time, in.DueTime, in.Priority, stamp(now), stamp(now))
+			in.Kind, in.Title, nullable(in.Start), nullable(in.Due), in.Time, in.DueTime, priorityOf(in.Important), stamp(now), stamp(now))
 		if err != nil {
 			return err
 		}
@@ -69,7 +79,7 @@ func (s *Store) UpdateTask(ctx context.Context, t domain.Task, statusLog string,
 			`UPDATE tasks SET kind = ?, title = ?, start_date = ?, due_date = ?, time = ?, due_time = ?, status = ?, priority = ?,
 			        hold_reason = ?, repeat = ?, done_at = ?, updated_at = ?
 			  WHERE id = ?`,
-			t.Kind, t.Title, nullable(t.Start), nullable(t.Due), t.Time, t.DueTime, t.Status, t.Priority,
+			t.Kind, t.Title, nullable(t.Start), nullable(t.Due), t.Time, t.DueTime, t.Status, priorityOf(t.Important),
 			t.HoldReason, t.Repeat, nullable(t.DoneAt), stamp(now), t.ID)
 		if err != nil {
 			return err
@@ -115,7 +125,7 @@ func (s *Store) SpawnNext(ctx context.Context, prevID int64, next domain.Task, n
 		res, err = tx.ExecContext(ctx,
 			`INSERT INTO tasks (kind, title, start_date, due_date, time, due_time, status, priority, repeat, created_at, updated_at)
 			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			next.Kind, next.Title, nullable(next.Start), nullable(next.Due), next.Time, next.DueTime, next.Status, next.Priority, next.Repeat,
+			next.Kind, next.Title, nullable(next.Start), nullable(next.Due), next.Time, next.DueTime, next.Status, priorityOf(next.Important), next.Repeat,
 			stamp(now), stamp(now))
 		if err != nil {
 			return err
@@ -234,7 +244,7 @@ func (s *Store) queryTasks(ctx context.Context, only int64) ([]domain.Task, erro
 	for rows.Next() {
 		t := domain.Task{ChipIDs: []int64{}, Checks: []domain.Check{}, Logs: []domain.Log{}}
 		if err := rows.Scan(&t.ID, &t.Kind, &t.Title, &t.Start, &t.Due, &t.Time, &t.DueTime,
-			&t.Status, &t.Priority, &t.HoldReason, &t.Repeat, &t.DoneAt); err != nil {
+			&t.Status, &t.Important, &t.HoldReason, &t.Repeat, &t.DoneAt); err != nil {
 			return nil, fmt.Errorf("업무 읽기: %w", err)
 		}
 		tasks = append(tasks, t)

@@ -3,7 +3,7 @@
   import { addDays, toDate, weekdayName, weekStart, type ISODate } from "$lib/core/dates";
   import { isActiveOn, laneOrder } from "$lib/core/layout";
   import { itemKey, plannedBetween } from "$lib/core/repeat";
-  import { calendarItems, summarizeDay, withChip } from "$lib/core/tasks";
+  import { calendarItems, summarizeDay, filterTasks } from "$lib/core/tasks";
   import { actions } from "$lib/state/actions";
   import { clock } from "$lib/state/clock.svelte";
   import { data } from "$lib/state/data.svelte";
@@ -22,7 +22,7 @@
 
   const date = $derived(toDate(day));
   const isOff = $derived(prefs.skipOffDays ? data.isOffDay : () => false);
-  const tasks = $derived(withChip(data.tasks, ui.chipId));
+  const tasks = $derived(filterTasks(data.tasks, ui));
   const summary = $derived(summarizeDay(tasks, day, clock.today, isOff));
   // 반복 업무의 앞으로 올 건 중 이날에 걸치는 것 (저장된 것은 지금 건 하나라 위 묶음에는 없다)
   const planned = $derived(plannedBetween(tasks, clock.today, day, day, data.isOffDay).filter((t) => isActiveOn(t, day, isOff)));

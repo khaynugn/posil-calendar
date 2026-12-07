@@ -10,11 +10,10 @@ func TestTaskInputNormalizedAndValidate(t *testing.T) {
 	}{
 		{"날짜 없는 업무", TaskInput{Title: "  견적 비교  "}, false},
 		{"하루짜리: 마감만 주면 시작도 같은 날", TaskInput{Title: "a", Due: "2026-12-04"}, false},
-		{"기간", TaskInput{Title: "a", Start: "2026-12-03", Due: "2026-12-08", Priority: PriorityHigh}, false},
+		{"기간", TaskInput{Title: "a", Start: "2026-12-03", Due: "2026-12-08", Important: true}, false},
 		{"제목 없음", TaskInput{Title: "   "}, true},
 		{"시작이 마감보다 늦음", TaskInput{Title: "a", Start: "2026-12-09", Due: "2026-12-08"}, true},
 		{"없는 날짜", TaskInput{Title: "a", Start: "2026-02-30", Due: "2026-03-01"}, true},
-		{"범위 밖 우선순위", TaskInput{Title: "a", Priority: 7}, true},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -26,7 +25,7 @@ func TestTaskInputNormalizedAndValidate(t *testing.T) {
 	}
 
 	in := TaskInput{Title: "  a ", Due: "2026-12-04"}.Normalized()
-	if in.Title != "a" || in.Start != "2026-12-04" || in.Priority != PriorityNormal {
+	if in.Title != "a" || in.Start != "2026-12-04" || in.Important {
 		t.Fatalf("기본값 채우기 실패: %+v", in)
 	}
 	// 하루짜리에서 종료 시각이 시작 시각보다 이르면 종료 시각을 지운다. 같거나 늦으면 그대로다.
@@ -54,7 +53,7 @@ func ptr[T any](v T) *T { return &v }
 
 func TestApplyPatch(t *testing.T) {
 	const today = "2026-12-04"
-	base := Task{Title: "견적 비교", Start: "2026-12-03", Due: "2026-12-08", Status: StatusTodo, Priority: PriorityNormal, ChipIDs: []int64{1}}
+	base := Task{Title: "견적 비교", Start: "2026-12-03", Due: "2026-12-08", Status: StatusTodo, ChipIDs: []int64{1}}
 
 	// 완료로 바꾸면 완료일과 기록 글이 생기고, 다시 풀면 완료일이 지워진다.
 	done, log, err := base.Apply(TaskPatch{Status: ptr(StatusDone)}, today)
@@ -128,7 +127,6 @@ func TestApplyPatch(t *testing.T) {
 		{"빈 제목", base, TaskPatch{Title: ptr("  ")}},
 		{"거꾸로 된 기간", base, TaskPatch{Due: ptr("2026-12-01")}},
 		{"한쪽 날짜만 비움", base, TaskPatch{Start: ptr("")}},
-		{"범위 밖 우선순위", base, TaskPatch{Priority: ptr(Priority(9))}},
 		{"알 수 없는 상태", base, TaskPatch{Status: ptr(Status("later"))}},
 		{"알 수 없는 종류", base, TaskPatch{Kind: ptr(Kind("memo"))}},
 		{"일정의 상태", event, TaskPatch{Status: ptr(StatusDone)}},

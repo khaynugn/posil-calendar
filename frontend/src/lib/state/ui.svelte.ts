@@ -49,6 +49,8 @@ class UiState {
   taskId = $state<number | null>(null);
   /** 이 칩이 붙은 것만 보기. null 이면 전부 */
   chipId = $state<number | null>(null);
+  /** 이 분류(업무 "task" · 일정 "event")만 보기. null 이면 전부 */
+  kind = $state<string | null>(null);
   /** 달력에서 끝낸 업무 숨기기 */
   hideDone = $state(false);
   /** 방금 만든 업무라서, 상세가 열리면 제목을 바로 고칠 수 있게 커서를 둔다. */
@@ -138,6 +140,10 @@ class UiState {
 
   toggleChip(id: number) {
     this.chipId = this.chipId === id ? null : id;
+  }
+
+  toggleKind(kind: string) {
+    this.kind = this.kind === kind ? null : kind;
   }
 }
 

@@ -12,7 +12,7 @@
   (창 밖으로는 띄울 수 없어서 흐름 안에 두고, QuickWindow 가 늘어난 높이에 창을 맞춘다).
 -->
 <script lang="ts">
-  import { Kind, Priority, type Task } from "$lib/api";
+  import { Kind, type Task } from "$lib/api";
   import { md, mdw, weekdayName, type ISODate } from "$lib/core/dates";
   import { parseQuick, stripDates } from "$lib/core/parseQuick";
   import { shiftedEndTime, type DateRange } from "$lib/core/tasks";
@@ -24,10 +24,7 @@
   import DatePicker from "$lib/ui/DatePicker.svelte";
   import Icon from "$lib/ui/Icon.svelte";
   import type { IconName } from "$lib/ui/icons";
-  import PriorityChip from "$lib/ui/PriorityChip.svelte";
-  import SpreadMenu from "$lib/ui/SpreadMenu.svelte";
   import TimePicker from "$lib/ui/TimePicker.svelte";
-  import { PRIORITY_OPTIONS } from "$lib/ui/priority";
 
   interface Props {
     /** inline: 달력 머리 줄에 놓이는 한 줄 모양, window: 빠른 입력 창 안의 두 줄 모양 */
@@ -39,7 +36,7 @@
 
   const NO_DATES: DateRange = { start: "", due: "" };
 
-  type Popover = "date" | "time" | "priority";
+  type Popover = "date" | "time";
   /** 기간을 고를 때 달력에서 누른 날짜가 들어갈 칸 */
   type DateTarget = "start" | "due";
 
@@ -48,7 +45,7 @@
   // 달력으로 고른 날짜. 글에 적은 날짜가 있으면 그쪽이 먼저다.
   let picked = $state<DateRange>(NO_DATES);
   // 고르지 않았으면 null 이고 저장할 때 보통이 된다. 「보통」도 직접 고르면 칩으로 보여야 해서 둘을 나눈다.
-  let priority = $state<Priority | null>(null);
+  let important = $state(false);
   /** 「일정」 단추: 켜면 끝낼 필요가 없는 일정으로 넣는다 */
   let asEvent = $state(false);
   let pickedTime = $state("");
@@ -111,7 +108,7 @@
 
   function clearPicks() {
     picked = NO_DATES;
-    priority = null;
+    important = false;
     asEvent = false;
     pickedTime = "";
     pickedDueTime = "";
@@ -216,12 +213,6 @@
     if (popover === "time") pickedDueTime = next;
   }
 
-  /** 우선순위를 고른다. 고른 것을 다시 누르면 고르지 않은 상태로 돌아간다. */
-  function pickPriority(value: Priority) {
-    priority = priority === value ? null : value;
-    closePopover();
-  }
-
   async function submit() {
     if (!parsed.title || saving) return;
     saving = true;
@@ -232,7 +223,7 @@
       due,
       time,
       dueTime,
-      priority: priority ?? Priority.PriorityNormal,
+      important,
     });
     saving = false;
     if (!task) return;
@@ -267,11 +258,7 @@
 <svelte:window onclick={onWindowClick} onkeydowncapture={onWindowKeydown} />
 
 {#snippet popup(which: Popover)}
-  {#if which === "priority"}
-    <SpreadMenu inline={docked} items={PRIORITY_OPTIONS} isSelected={(o) => o.value === priority} onpick={(o) => pickPriority(o.value)}>
-      {#snippet children(o)}<PriorityChip value={o.value} />{/snippet}
-    </SpreadMenu>
-  {:else if which === "time"}
+  {#if which === "time"}
     <!-- 하루짜리면 종료 시각은 시작 시각보다 늦어야 한다 -->
     <TimePicker
       inline={docked}
@@ -379,28 +366,13 @@
               {/if}
             </span>
           {/if}
-          {#if !docked && popover && popover !== "priority"}{@render popup(popover)}{/if}
+          {#if !docked && popover}{@render popup(popover)}{/if}
         </span>
 
-        <span class="anchor" data-popover-anchor>
-          <button
-            type="button"
-            class="ghost"
-            class:set={priority !== null}
-            class:open={popover === "priority"}
-            title="우선순위 고르기"
-            aria-label="우선순위 고르기"
-            aria-expanded={popover === "priority"}
-            onclick={(e) => toggle("priority", e)}
-          >
-            {#if priority === null}
-              <Icon name="priority" size={15} /><span class="word">우선순위</span>
-            {:else}
-              <PriorityChip value={priority} />
-            {/if}
-          </button>
-          {#if popover === "priority" && !docked}{@render popup("priority")}{/if}
-        </span>
+        <!-- 중요 표시: 누를 때마다 켜고 끈다. 켜면 별을 칠한다 -->
+        <button type="button" class="ghost" class:starred={important} title="중요 표시" aria-pressed={important} onclick={() => (important = !important)}>
+          <span class="star"><Icon name="star" size={15} filled={important} /></span><span class="word">중요</span>
+        </button>
 
         {#if docked}
           <button type="button" class="submit" class:ready={parsed.title !== ""} title="추가 (Enter)" aria-disabled={parsed.title === ""} onclick={submit}>추가<kbd>↵</kbd></button>
@@ -542,6 +514,16 @@
   }
   .ghost.set {
     padding: 0 4px;
+  }
+  /* 중요를 켜면 별만 노랗게 칠하고 글자는 진하게 */
+  .ghost.starred {
+    color: var(--tx);
+  }
+  .ghost.starred .star {
+    color: var(--amber);
+  }
+  .star {
+    display: grid;
   }
   .ghost:focus-visible,
   .zone:focus-visible,

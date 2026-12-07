@@ -26,7 +26,7 @@ func open(t *testing.T) (*Store, string) {
 func TestOpenIsRepeatable(t *testing.T) {
 	s, file := open(t)
 	ctx := context.Background()
-	if _, err := s.CreateTask(ctx, domain.TaskInput{Kind: domain.KindTask, Title: "남는 업무", Priority: domain.PriorityNormal}, time.Now()); err != nil {
+	if _, err := s.CreateTask(ctx, domain.TaskInput{Kind: domain.KindTask, Title: "남는 업무"}, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	s.Close()
@@ -57,7 +57,7 @@ func TestCreateAndListTasks(t *testing.T) {
 
 	created, err := s.CreateTask(ctx, domain.TaskInput{
 		Kind: domain.KindTask, Title: "견적 비교", Start: "2026-12-03", Due: "2026-12-08", Time: "14:30", DueTime: "18:00",
-		Priority: domain.PriorityHigh, ChipIDs: []int64{doc.ID, buy.ID},
+		Important: true, ChipIDs: []int64{doc.ID, buy.ID},
 	}, time.Now())
 	if err != nil {
 		t.Fatal(err)
@@ -70,7 +70,7 @@ func TestCreateAndListTasks(t *testing.T) {
 		t.Fatalf("칩 순서 = %v", created.ChipIDs)
 	}
 
-	undated, err := s.CreateTask(ctx, domain.TaskInput{Kind: domain.KindTask, Title: "날짜 미정", Priority: domain.PriorityNormal}, time.Now())
+	undated, err := s.CreateTask(ctx, domain.TaskInput{Kind: domain.KindTask, Title: "날짜 미정"}, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,10 +95,9 @@ func TestSchemaRejectsBadRows(t *testing.T) {
 	s, _ := open(t)
 	ctx := context.Background()
 	bad := []domain.TaskInput{
-		{Kind: domain.KindTask, Title: "거꾸로", Start: "2026-12-09", Due: "2026-12-08", Priority: 2},
-		{Kind: domain.KindTask, Title: "한쪽만", Start: "2026-12-09", Priority: 2},
-		{Kind: domain.KindTask, Title: "우선순위", Priority: 9},
-		{Kind: domain.KindTask, Title: "없는 칩", Priority: 2, ChipIDs: []int64{12345}},
+		{Kind: domain.KindTask, Title: "거꾸로", Start: "2026-12-09", Due: "2026-12-08"},
+		{Kind: domain.KindTask, Title: "한쪽만", Start: "2026-12-09"},
+		{Kind: domain.KindTask, Title: "없는 칩", ChipIDs: []int64{12345}},
 	}
 	for _, in := range bad {
 		if _, err := s.CreateTask(ctx, in, time.Now()); err == nil {
@@ -162,7 +161,7 @@ func TestDuplicateTask(t *testing.T) {
 	buy, _, _ := s.EnsureChip(ctx, "구매", 250)
 	task, err := s.CreateTask(ctx, domain.TaskInput{
 		Kind: domain.KindEvent, Title: "견적 비교", Start: "2026-12-03", Due: "2026-12-08",
-		Priority: domain.PriorityHigh, ChipIDs: []int64{buy.ID},
+		Important: true, ChipIDs: []int64{buy.ID},
 	}, now)
 	if err != nil {
 		t.Fatal(err)
@@ -188,7 +187,7 @@ func TestDuplicateTask(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.ID == task.ID || got.Kind != domain.KindEvent || got.Title != "견적 비교" || got.Start != "2026-12-03" || got.Due != "2026-12-08" || got.Priority != domain.PriorityHigh {
+	if got.ID == task.ID || got.Kind != domain.KindEvent || got.Title != "견적 비교" || got.Start != "2026-12-03" || got.Due != "2026-12-08" || !got.Important {
 		t.Fatalf("사본 = %+v", got)
 	}
 	// 상태 · 반복은 옮기지 않는다.
@@ -223,7 +222,7 @@ func TestUpdateAndDeleteTask(t *testing.T) {
 	doc, _, _ := s.EnsureChip(ctx, "문서", 150)
 	task, err := s.CreateTask(ctx, domain.TaskInput{
 		Kind: domain.KindTask, Title: "견적 비교", Start: "2026-12-03", Due: "2026-12-08",
-		Priority: domain.PriorityNormal, ChipIDs: []int64{buy.ID},
+		ChipIDs: []int64{buy.ID},
 	}, now)
 	if err != nil {
 		t.Fatal(err)
@@ -258,7 +257,7 @@ func TestUpdateAndDeleteTask(t *testing.T) {
 	if after, _ := s.GetTask(ctx, task.ID); after.Title != "금액표 갱신" || len(after.ChipIDs) != 2 {
 		t.Fatalf("실패한 수정이 남았다: %+v", after)
 	}
-	if err := s.UpdateTask(ctx, domain.Task{ID: 999, Title: "x", Status: domain.StatusTodo, Priority: 2}, "", now); !errors.Is(err, ErrNotFound) {
+	if err := s.UpdateTask(ctx, domain.Task{ID: 999, Title: "x", Status: domain.StatusTodo}, "", now); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("없는 업무 수정 = %v", err)
 	}
 
@@ -287,7 +286,7 @@ func TestChecksAndLogs(t *testing.T) {
 	s, _ := open(t)
 	ctx := context.Background()
 	now := time.Date(2026, 12, 4, 9, 0, 0, 0, time.Local)
-	task, err := s.CreateTask(ctx, domain.TaskInput{Kind: domain.KindTask, Title: "설계서 갱신", Priority: 2}, now)
+	task, err := s.CreateTask(ctx, domain.TaskInput{Kind: domain.KindTask, Title: "설계서 갱신"}, now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -340,7 +339,7 @@ func TestSpawnNext(t *testing.T) {
 	doc, _, _ := s.EnsureChip(ctx, "문서", 150)
 	prev, err := s.CreateTask(ctx, domain.TaskInput{
 		Kind: domain.KindTask, Title: "주간보고 작성", Start: "2026-12-04", Due: "2026-12-04",
-		Priority: domain.PriorityNormal, ChipIDs: []int64{doc.ID},
+		ChipIDs: []int64{doc.ID},
 	}, now)
 	if err != nil {
 		t.Fatal(err)
@@ -387,7 +386,7 @@ func TestBackupAndRestore(t *testing.T) {
 	chip, _, _ := s.EnsureChip(ctx, "구매", 250)
 	kept, err := s.CreateTask(ctx, domain.TaskInput{
 		Kind: domain.KindTask, Title: "견적 비교", Start: "2026-12-03", Due: "2026-12-08",
-		Priority: domain.PriorityHigh, ChipIDs: []int64{chip.ID},
+		Important: true, ChipIDs: []int64{chip.ID},
 	}, now)
 	if err != nil {
 		t.Fatal(err)
@@ -411,7 +410,7 @@ func TestBackupAndRestore(t *testing.T) {
 	if err := s.DeleteTask(ctx, kept.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.CreateTask(ctx, domain.TaskInput{Kind: domain.KindTask, Title: "백업 뒤에 만든 업무", Priority: 2}, now); err != nil {
+	if _, err := s.CreateTask(ctx, domain.TaskInput{Kind: domain.KindTask, Title: "백업 뒤에 만든 업무"}, now); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := s.EnsureChip(ctx, "문서", 150); err != nil {
@@ -441,7 +440,7 @@ func TestBackupAndRestore(t *testing.T) {
 		t.Fatalf("임시 파일이 남았다: %v", left)
 	}
 	// 복원한 뒤에도 평소처럼 쓸 수 있어야 한다.
-	if _, err := s.CreateTask(ctx, domain.TaskInput{Kind: domain.KindTask, Title: "복원 뒤 업무", Priority: 2}, now); err != nil {
+	if _, err := s.CreateTask(ctx, domain.TaskInput{Kind: domain.KindTask, Title: "복원 뒤 업무"}, now); err != nil {
 		t.Fatal(err)
 	}
 

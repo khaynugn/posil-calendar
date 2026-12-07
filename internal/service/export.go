@@ -77,8 +77,15 @@ func (e *ExportService) save(title, name string, filter FileFilter, body []byte)
 	return true, nil
 }
 
-var priorityLabel = map[domain.Priority]string{domain.PriorityHigh: "높음", domain.PriorityNormal: "보통", domain.PriorityLow: "낮음"}
 var repeatLabel = map[domain.Repeat]string{domain.RepeatDaily: "매일", domain.RepeatWeekly: "매주", domain.RepeatMonthly: "매월", domain.RepeatYearly: "매년"}
+
+// importantLabel 은 CSV 의 중요 칸 글자다. 중요가 아니면 비워 둔다.
+func importantLabel(important bool) string {
+	if important {
+		return "중요"
+	}
+	return ""
+}
 
 // tasksCSV 는 업무 한 건을 한 줄로 만든다. 엑셀이 한글을 바르게 읽도록 맨 앞에 BOM 을 붙인다.
 func tasksCSV(tasks []domain.Task, chips []domain.Chip) ([]byte, error) {
@@ -90,7 +97,7 @@ func tasksCSV(tasks []domain.Task, chips []domain.Chip) ([]byte, error) {
 	buf.WriteString("\xEF\xBB\xBF")
 	w := csv.NewWriter(&buf)
 	w.UseCRLF = true
-	rows := [][]string{{"제목", "시작일", "시작 시각", "마감일", "마감 시각", "상태", "우선순위", "칩", "멈춘 사유", "반복", "완료일", "체크리스트", "메모"}}
+	rows := [][]string{{"제목", "시작일", "시작 시각", "마감일", "마감 시각", "상태", "중요", "칩", "멈춘 사유", "반복", "완료일", "체크리스트", "메모"}}
 	for _, t := range tasks {
 		names := make([]string, 0, len(t.ChipIDs))
 		for _, id := range t.ChipIDs {
@@ -117,7 +124,7 @@ func tasksCSV(tasks []domain.Task, chips []domain.Chip) ([]byte, error) {
 			status = "일정"
 		}
 		rows = append(rows, []string{
-			t.Title, t.Start, t.Time, t.Due, t.DueTime, status, priorityLabel[t.Priority],
+			t.Title, t.Start, t.Time, t.Due, t.DueTime, status, importantLabel(t.Important),
 			strings.Join(names, ", "), t.HoldReason, repeatLabel[t.Repeat], t.DoneAt, checks, strings.Join(notes, "\n"),
 		})
 	}

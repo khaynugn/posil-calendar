@@ -25,6 +25,21 @@
   /** 색 줄을 펼친 칩. 칩 앞의 색 점을 누르면 펼쳐지고, 색을 고르거나 점을 다시 누르면 닫힌다. */
   let recoloring = $state<number | null>(null);
 
+  // 분류 걸러 보기. 업무는 끝나지 않은 수, 일정은 오늘부터 앞으로 남은 수를 적는다
+  const KINDS: { kind: Kind; label: string; icon: IconName }[] = [
+    { kind: Kind.KindTask, label: "업무", icon: "task" },
+    { kind: Kind.KindEvent, label: "일정", icon: "event" },
+  ];
+  const kindCount = $derived.by(() => {
+    let tasks = 0;
+    let events = 0;
+    for (const t of data.tasks) {
+      if (t.kind === Kind.KindEvent) events += t.due >= clock.today ? 1 : 0;
+      else tasks += t.status === Status.StatusDone ? 0 : 1;
+    }
+    return { [Kind.KindTask]: tasks, [Kind.KindEvent]: events } as Record<string, number>;
+  });
+
   // 칩마다 아직 끝나지 않은 업무 수 (일정은 끝내는 것이 아니라서 세지 않는다)
   const openCount = $derived.by(() => {
     const counts = new Map<number, number>();
@@ -35,6 +50,12 @@
     return counts;
   });
   const lastBackup = $derived(dayAndTime(prefs.backup.lastAt, clock.today));
+
+  /** 분류를 누르면 그 분류만 본다. 칩과 같이 걸면 둘 다 맞는 것만 남는다. */
+  function filterByKind(kind: string) {
+    ui.toggleKind(kind);
+    ui.screen = "calendar";
+  }
 
   /** 칩을 누르면 그 칩이 붙은 것만 본다. 걸러 보기는 달력 화면에 있으므로 달력으로 간다. */
   function filterBy(chipId: number) {
@@ -71,6 +92,15 @@
   {#each SCREENS as item (item.screen)}
     <button type="button" class="item" class:current={ui.screen === item.screen} aria-current={ui.screen === item.screen} onclick={() => (ui.screen = item.screen)}>
       <span class="tile hue-soft" style:--h={item.hue}><Icon name={item.icon} size={16} /></span>{item.label}
+    </button>
+  {/each}
+
+  <div class="label">분류</div>
+  {#each KINDS as k (k.kind)}
+    <button type="button" class="item" class:current={ui.kind === k.kind} title="이 분류만 보기" aria-pressed={ui.kind === k.kind} onclick={() => filterByKind(k.kind)}>
+      <span class="kind-icon"><Icon name={k.icon} size={16} /></span>
+      <span class="name">{k.label}</span>
+      <span class="count">{kindCount[k.kind] || ""}</span>
     </button>
   {/each}
 
@@ -175,6 +205,17 @@
     margin: 22px 0 4px 12px;
     font-size: 12.5px;
     color: var(--tx-2);
+  }
+  /* 분류 아이콘 자리: 칩의 색 점 자리(26px)와 폭을 맞춰 이름이 같은 선에서 시작한다 */
+  .kind-icon {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 26px;
+    color: var(--tx-2);
+  }
+  .current .kind-icon {
+    color: var(--ac);
   }
   .dot,
   .dot-space {

@@ -4,7 +4,7 @@
   일정은 끝낼 것이 없어서 상태 단추 자리에 달력 아이콘을 둔다.
 -->
 <script lang="ts">
-  import { Priority, Status, type Task } from "$lib/api";
+  import { Status, type Task } from "$lib/api";
   import { md } from "$lib/core/dates";
   import { isPlanned } from "$lib/core/repeat";
   import { isEvent, rowNote } from "$lib/core/tasks";
@@ -14,7 +14,6 @@
   import { drag } from "$lib/state/drag.svelte";
   import { ui } from "$lib/state/ui.svelte";
   import Icon from "$lib/ui/Icon.svelte";
-  import PriorityIcon from "$lib/ui/PriorityIcon.svelte";
   import StatusButton from "$lib/ui/StatusButton.svelte";
 
   interface Props {
@@ -28,7 +27,7 @@
   const hue = $derived(data.hueOf(task));
   // 예정 건의 체크리스트 진행은 지금 건의 것이라 적지 않는다. 여러 날 업무는 끝나는 날만 적는다.
   const note = $derived(planned ? { text: task.start !== task.due ? `~${md(task.due)}` : "", late: false } : rowNote(task, clock.today));
-  const showFlag = $derived(!planned && !isDone && task.priority === Priority.PriorityHigh);
+  const showFlag = $derived(!planned && !isDone && task.important);
 
   function open() {
     ui.openTask(task.id);
@@ -74,7 +73,7 @@
     <StatusButton status={task.status} onclick={() => actions.cycleStatus(task)} />
   {/if}
   <span class="title">{#if task.time}<span class="time">{task.time}</span>{/if}{task.title}</span>
-  {#if showFlag}<span class="flag" title="우선순위 높음"><PriorityIcon value={task.priority} size={14} /></span>{/if}
+  {#if showFlag}<span class="flag" title="중요"><Icon name="star" size={14} filled /></span>{/if}
   {#if note.text}<span class="note" class:late={note.late}>{note.text}</span>{/if}
 </div>
 
@@ -131,7 +130,7 @@
   .flag {
     flex: none;
     display: grid;
-    color: var(--red);
+    color: var(--amber);
   }
   .note {
     flex: none;

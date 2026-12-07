@@ -14,7 +14,7 @@ const task = (id: number, start: string, due: string, over: Partial<ReportTask> 
   start,
   due,
   status: "todo",
-  priority: 2,
+  important: false,
   doneAt: "",
   holdReason: "",
   chipIds: [],

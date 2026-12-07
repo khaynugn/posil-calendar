@@ -49,7 +49,7 @@ func TestNextOccurrence(t *testing.T) {
 	isOff := DefaultSettings().IsOffDay
 	base := Task{
 		ID: 7, Title: "주간보고 작성", Start: "2026-12-04", Due: "2026-12-04",
-		Status: StatusTodo, Priority: PriorityHigh, Repeat: RepeatWeekly, HoldReason: "대기",
+		Status: StatusTodo, Important: true, Repeat: RepeatWeekly, HoldReason: "대기",
 		ChipIDs: []int64{5}, Checks: []Check{{ID: 1, Text: "초안", Done: true}}, Logs: []Log{{Text: "메모"}},
 	}
 
@@ -62,7 +62,7 @@ func TestNextOccurrence(t *testing.T) {
 		t.Fatalf("다음 건 = %+v, %v", next, ok)
 	}
 	// 제목 · 우선순위 · 칩 · 단계는 가져가고, 상태 · 완료 표시 · 메모 · 멈춘 사유는 새로 시작한다.
-	if next.ID != 0 || next.Title != base.Title || next.Priority != PriorityHigh || len(next.ChipIDs) != 1 ||
+	if next.ID != 0 || next.Title != base.Title || !next.Important || len(next.ChipIDs) != 1 ||
 		next.Status != StatusTodo || next.HoldReason != "" || len(next.Logs) != 0 ||
 		len(next.Checks) != 1 || next.Checks[0].Done || next.Checks[0].ID != 0 {
 		t.Fatalf("다음 건의 내용 = %+v", next)
@@ -117,7 +117,7 @@ func TestNextOccurrence(t *testing.T) {
 
 func TestRepeatNeedsDate(t *testing.T) {
 	weekly := RepeatWeekly
-	undated := Task{Title: "랙 위치 협의", Status: StatusTodo, Priority: PriorityNormal}
+	undated := Task{Title: "랙 위치 협의", Status: StatusTodo}
 	if _, _, err := undated.Apply(TaskPatch{Repeat: &weekly}, "2026-12-01"); err == nil {
 		t.Fatal("날짜 없는 업무에 반복을 켤 수 없다")
 	}

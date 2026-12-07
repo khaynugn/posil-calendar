@@ -17,7 +17,7 @@
 </script>
 
 <script lang="ts">
-  import { Priority, Status, type Task } from "$lib/api";
+  import { Status, type Task } from "$lib/api";
   import { addDays, diffDays, type ISODate } from "$lib/core/dates";
   import { isPlanned } from "$lib/core/repeat";
   import { data } from "$lib/state/data.svelte";
@@ -25,7 +25,6 @@
   import { ui } from "$lib/state/ui.svelte";
   import { isEvent } from "$lib/core/tasks";
   import Icon from "$lib/ui/Icon.svelte";
-  import PriorityIcon from "$lib/ui/PriorityIcon.svelte";
   import type { Piece } from "./weekModel";
 
   interface Props {
@@ -42,7 +41,7 @@
   const isDoing = $derived(!planned && task.status === Status.StatusDoing);
   const isHold = $derived(!planned && task.status === Status.StatusHold);
   const hue = $derived(data.hueOf(task));
-  const showFlag = $derived(piece.lead && !planned && !isDone && task.priority === Priority.PriorityHigh);
+  const showFlag = $derived(piece.lead && !planned && !isDone && task.important);
   // 여러 날 업무는 끝나는 막대의 오른쪽 끝에 마감 시각을 적는다 (하루짜리는 막대가 짧아 시작 시각만).
   const showDueTime = $derived(piece.endsHere && task.dueTime !== "" && task.start !== task.due);
 
@@ -113,7 +112,7 @@
     <!-- 제목은 주마다 첫 덩어리에 다시 적지만, 시작 시각은 시작일이 든 덩어리에만 적는다 -->
     {#if piece.lead}{#if piece.startsHere && task.time}<span class="time">{task.time}</span>{/if}{task.title}{/if}
   </span>
-  {#if showFlag}<span class="flag" title="우선순위 높음"><PriorityIcon value={task.priority} size={13} /></span>{/if}
+  {#if showFlag}<span class="flag" title="중요"><Icon name="star" size={14} filled /></span>{/if}
   {#if showDueTime}<span class="due-time" title="마감 시각">~{task.dueTime}</span>{/if}
   {#if piece.endsHere && !planned}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -194,7 +193,7 @@
   }
   .flag {
     display: grid;
-    color: var(--red);
+    color: var(--amber);
   }
   /* 시작 시각(.time)과 같은 흐린 글자 */
   .due-time {

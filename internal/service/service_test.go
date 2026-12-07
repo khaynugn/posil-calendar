@@ -42,7 +42,7 @@ func TestCreateValidatesThenNotifies(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if task.Title != "견적 비교" || task.Start != "2026-12-04" || task.Priority != domain.PriorityNormal {
+	if task.Title != "견적 비교" || task.Start != "2026-12-04" || task.Important {
 		t.Fatalf("저장된 업무 = %+v", task)
 	}
 	if len(rec.events) != 1 || rec.events[0] != EventTasksChanged {

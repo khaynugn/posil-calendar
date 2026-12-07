@@ -28,15 +28,6 @@ const (
 	StatusDone  Status = "done"  // 완료
 )
 
-// Priority 는 우선순위다. 숫자가 작을수록 높다.
-type Priority int
-
-const (
-	PriorityHigh   Priority = 1
-	PriorityNormal Priority = 2
-	PriorityLow    Priority = 3
-)
-
 // Repeat 은 반복 주기다.
 type Repeat string
 
@@ -73,33 +64,33 @@ type Log struct {
 // 하루짜리에서 DueTime 이 Time 보다 이르면 거절하지 않고 DueTime 을 지운다 (sameDayTimes):
 // 기간을 하루로 줄이는 것(막대 끝 끌기, 마감 지우기)이 시각 때문에 거절되지 않게.
 type Task struct {
-	ID         int64    `json:"id"`
-	Kind       Kind     `json:"kind"`
-	Title      string   `json:"title"`
-	Start      string   `json:"start"`
-	Due        string   `json:"due"`
-	Time       string   `json:"time"`
-	DueTime    string   `json:"dueTime"`
-	Status     Status   `json:"status"`
-	Priority   Priority `json:"priority"`
-	HoldReason string   `json:"holdReason"`
-	Repeat     Repeat   `json:"repeat"`
-	DoneAt     string   `json:"doneAt"` // 완료한 날짜, 완료가 아니면 빈 글자
-	ChipIDs    []int64  `json:"chipIds"`
-	Checks     []Check  `json:"checks"`
-	Logs       []Log    `json:"logs"`
+	ID         int64   `json:"id"`
+	Kind       Kind    `json:"kind"`
+	Title      string  `json:"title"`
+	Start      string  `json:"start"`
+	Due        string  `json:"due"`
+	Time       string  `json:"time"`
+	DueTime    string  `json:"dueTime"`
+	Status     Status  `json:"status"`
+	Important  bool    `json:"important"` // 중요 표시 (별)
+	HoldReason string  `json:"holdReason"`
+	Repeat     Repeat  `json:"repeat"`
+	DoneAt     string  `json:"doneAt"` // 완료한 날짜, 완료가 아니면 빈 글자
+	ChipIDs    []int64 `json:"chipIds"`
+	Checks     []Check `json:"checks"`
+	Logs       []Log   `json:"logs"`
 }
 
 // TaskInput 은 새 업무를 만들 때 화면이 보내는 값이다.
 type TaskInput struct {
-	Kind     Kind     `json:"kind"`
-	Title    string   `json:"title"`
-	Start    string   `json:"start"`
-	Due      string   `json:"due"`
-	Time     string   `json:"time"`
-	DueTime  string   `json:"dueTime"`
-	Priority Priority `json:"priority"`
-	ChipIDs  []int64  `json:"chipIds"`
+	Kind      Kind    `json:"kind"`
+	Title     string  `json:"title"`
+	Start     string  `json:"start"`
+	Due       string  `json:"due"`
+	Time      string  `json:"time"`
+	DueTime   string  `json:"dueTime"`
+	Important bool    `json:"important"`
+	ChipIDs   []int64 `json:"chipIds"`
 }
 
 // Normalized 는 앞뒤 공백을 지우고 비어 있는 값에 기본값을 채운 사본을 돌려준다.
@@ -107,9 +98,6 @@ func (in TaskInput) Normalized() TaskInput {
 	in.Title = strings.TrimSpace(in.Title)
 	if in.Kind == "" {
 		in.Kind = KindTask
-	}
-	if in.Priority == 0 {
-		in.Priority = PriorityNormal
 	}
 	if in.Start != "" && in.Due == "" {
 		in.Due = in.Start
@@ -141,9 +129,6 @@ func (in TaskInput) Validate() error {
 	if !in.Kind.Valid() {
 		return fmt.Errorf("알 수 없는 종류: %q", in.Kind)
 	}
-	if !in.Priority.Valid() {
-		return fmt.Errorf("알 수 없는 우선순위: %d", in.Priority)
-	}
 	if err := validateTime(in.Time); err != nil {
 		return err
 	}
@@ -167,8 +152,6 @@ func validateTime(s string) error {
 func (s Status) Valid() bool {
 	return s == StatusTodo || s == StatusDoing || s == StatusHold || s == StatusDone
 }
-
-func (p Priority) Valid() bool { return p >= PriorityHigh && p <= PriorityLow }
 
 func (r Repeat) Valid() bool {
 	return r == RepeatNone || r == RepeatDaily || r == RepeatWeekly || r == RepeatMonthly || r == RepeatYearly
@@ -212,17 +195,17 @@ func (s Status) Label() string {
 // TaskPatch 는 업무의 일부만 고칠 때 화면이 보내는 값이다. nil 인 항목은 그대로 둔다.
 // 날짜를 바꿀 때는 Start · Due 를 함께 보낸다 (둘 다 빈 글자면 날짜 미정).
 type TaskPatch struct {
-	Kind       *Kind     `json:"kind"` // 일정으로 바꾸면 상태가 대기로 돌아간다
-	Title      *string   `json:"title"`
-	Start      *string   `json:"start"`
-	Due        *string   `json:"due"`
-	Time       *string   `json:"time"`    // 빈 글자면 시각을 지운다
-	DueTime    *string   `json:"dueTime"` // 빈 글자면 마감 시각을 지운다
-	Status     *Status   `json:"status"`
-	Priority   *Priority `json:"priority"`
-	HoldReason *string   `json:"holdReason"`
-	Repeat     *Repeat   `json:"repeat"`
-	ChipIDs    []int64   `json:"chipIds"` // nil 이면 그대로, 빈 목록이면 모두 뗀다
+	Kind       *Kind   `json:"kind"` // 일정으로 바꾸면 상태가 대기로 돌아간다
+	Title      *string `json:"title"`
+	Start      *string `json:"start"`
+	Due        *string `json:"due"`
+	Time       *string `json:"time"`    // 빈 글자면 시각을 지운다
+	DueTime    *string `json:"dueTime"` // 빈 글자면 마감 시각을 지운다
+	Status     *Status `json:"status"`
+	Important  *bool   `json:"important"`
+	HoldReason *string `json:"holdReason"`
+	Repeat     *Repeat `json:"repeat"`
+	ChipIDs    []int64 `json:"chipIds"` // nil 이면 그대로, 빈 목록이면 모두 뗀다
 }
 
 // Apply 는 고친 사본을 돌려준다. 업무의 규칙(제목 · 기간 · 상태와 완료일)은 여기서만 판단한다.
@@ -270,11 +253,8 @@ func (t Task) Apply(p TaskPatch, today string) (next Task, statusLog string, err
 	if t.Repeat != RepeatNone && t.Start == "" {
 		return Task{}, "", errors.New("반복하는 업무에는 날짜가 필요합니다")
 	}
-	if p.Priority != nil {
-		if !p.Priority.Valid() {
-			return Task{}, "", fmt.Errorf("알 수 없는 우선순위: %d", *p.Priority)
-		}
-		t.Priority = *p.Priority
+	if p.Important != nil {
+		t.Important = *p.Important
 	}
 	if p.HoldReason != nil {
 		t.HoldReason = strings.TrimSpace(*p.HoldReason)

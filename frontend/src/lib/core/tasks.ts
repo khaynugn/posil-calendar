@@ -18,7 +18,8 @@ export interface TaskLike {
   start: ISODate | "";
   due: ISODate | "";
   status: string;
-  priority: number;
+  /** 중요 표시 (별) */
+  important: boolean;
   doneAt: string;
   chipIds: number[];
   checks: { done: boolean }[];
@@ -37,13 +38,20 @@ export const isEvent = (t: TaskLike): boolean => t.kind === EVENT;
 /** 끝낸 업무인지 */
 export const isDone = (t: TaskLike): boolean => t.status === STATUS.done;
 
-/** 우선순위 높은 순, 같으면 마감이 빠른 순 (날짜 미정은 뒤로) */
-export const byPriority = (a: TaskLike, b: TaskLike): number =>
-  a.priority - b.priority || compare(a.due || "9", b.due || "9") || a.id - b.id;
+/** 중요한 것 먼저, 같으면 마감이 빠른 순 (날짜 미정은 뒤로) */
+export const byImportance = (a: TaskLike, b: TaskLike): number =>
+  Number(b.important) - Number(a.important) || compare(a.due || "9", b.due || "9") || a.id - b.id;
 
-/** chipId 가 null 이면 전부, 아니면 그 칩이 붙은 것만 */
-export const withChip = <T extends TaskLike>(tasks: T[], chipId: number | null): T[] =>
-  chipId === null ? tasks : tasks.filter((t) => t.chipIds.includes(chipId));
+/** 왼쪽 메뉴의 걸러 보기. 값이 null 이면 그 조건은 보지 않는다 */
+export interface TaskFilter {
+  chipId: number | null;
+  /** "task" 또는 "event" */
+  kind: string | null;
+}
+
+/** 걸러 보기 조건(칩 · 분류)에 맞는 것만 */
+export const filterTasks = <T extends TaskLike>(tasks: T[], f: TaskFilter): T[] =>
+  tasks.filter((t) => (f.chipId === null || t.chipIds.includes(f.chipId)) && (f.kind === null || t.kind === f.kind));
 
 /** 달력에 막대로 그릴 것: 날짜가 있고, 완료 숨기기를 켰으면 끝낸 업무는 뺀다. */
 export const calendarItems = <T extends TaskLike>(tasks: T[], hideDone: boolean): T[] =>
@@ -72,7 +80,7 @@ export function summarizeDay<T extends TaskLike>(tasks: T[], day: ISODate, today
 
 /** 날짜 미정: 날짜가 없고 아직 끝내지 않은 업무 */
 export const undatedTasks = <T extends TaskLike>(tasks: T[]): T[] =>
-  tasks.filter((t) => t.start === "" && !isDone(t)).sort(byPriority);
+  tasks.filter((t) => t.start === "" && !isDone(t)).sort(byImportance);
 
 /** 제목으로 찾는다 (대소문자 무시). 찾는 말이 비어 있으면 결과도 비어 있다. */
 export function searchTasks<T extends TaskLike>(tasks: T[], query: string, limit = 7): T[] {

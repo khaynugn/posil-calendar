@@ -16,7 +16,7 @@ import {
   summarizeDay,
   timeSlots,
   undatedTasks,
-  withChip,
+  filterTasks,
   type TaskLike,
 } from "./tasks";
 
@@ -31,7 +31,7 @@ const task = (title: string, start: string, due: string, over: Partial<TaskLike>
   start,
   due,
   status: "todo",
-  priority: 2,
+  important: false,
   doneAt: "",
   chipIds: [],
   checks: [],
@@ -41,7 +41,7 @@ const titles = (list: TaskLike[]) => list.map((t) => t.title);
 
 describe("그날 정리", () => {
   const tasks = [
-    task("가이드 보완", "2026-12-02", T, { priority: 1 }),
+    task("가이드 보완", "2026-12-02", T, { important: true }),
     task("설계서 갱신", "2026-12-03", "2026-12-09"),
     task("결과 회수", "2026-11-27", "2026-12-01", { status: "hold" }),
     task("기안 상신", T, T, { status: "done", doneAt: T }),
@@ -73,7 +73,7 @@ describe("그날 정리", () => {
     expect(titles(summarizeDay(tasks, "2026-12-05", T, () => false).todo)).toEqual(["설계서 갱신"]);
   });
   it("날짜 미정은 끝내지 않은 업무만, 우선순위 순으로", () => {
-    const more = [...tasks, task("급한 확인", "", "", { priority: 1 })];
+    const more = [...tasks, task("급한 확인", "", "", { important: true })];
     expect(titles(undatedTasks(more))).toEqual(["급한 확인", "날짜 미정 업무"]);
   });
 });
@@ -81,7 +81,7 @@ describe("그날 정리", () => {
 describe("걸러 보기 · 검색", () => {
   const tasks = [
     task("견적 비교", T, T, { chipIds: [4] }),
-    task("VM 테스트", T, T, { chipIds: [3], status: "done", doneAt: T }),
+    task("VM 테스트", T, T, { kind: "event", chipIds: [3], status: "done", doneAt: T }),
     task("랙 위치 협의", "", "", { chipIds: [4] }),
   ];
 
@@ -89,9 +89,12 @@ describe("걸러 보기 · 검색", () => {
     expect(titles(calendarItems(tasks, false))).toEqual(["견적 비교", "VM 테스트"]);
     expect(titles(calendarItems(tasks, true))).toEqual(["견적 비교"]);
   });
-  it("칩으로 거른다", () => {
-    expect(titles(withChip(tasks, 4))).toEqual(["견적 비교", "랙 위치 협의"]);
-    expect(withChip(tasks, null)).toHaveLength(3);
+  it("칩 · 분류로 거른다 (둘 다 걸면 둘 다 맞는 것만)", () => {
+    expect(titles(filterTasks(tasks, { chipId: 4, kind: null }))).toEqual(["견적 비교", "랙 위치 협의"]);
+    expect(filterTasks(tasks, { chipId: null, kind: null })).toHaveLength(3);
+    expect(titles(filterTasks(tasks, { chipId: null, kind: "event" }))).toEqual(["VM 테스트"]);
+    expect(titles(filterTasks(tasks, { chipId: 4, kind: "task" }))).toEqual(["견적 비교", "랙 위치 협의"]);
+    expect(filterTasks(tasks, { chipId: 4, kind: "event" })).toHaveLength(0);
   });
   it("제목으로 찾고 개수를 제한한다", () => {
     expect(titles(searchTasks(tasks, " vm "))).toEqual(["VM 테스트"]);

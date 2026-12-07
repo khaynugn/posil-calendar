@@ -22,10 +22,8 @@
   import Icon from "$lib/ui/Icon.svelte";
   import IconButton from "$lib/ui/IconButton.svelte";
   import ListMenu from "$lib/ui/ListMenu.svelte";
-  import PriorityIcon from "$lib/ui/PriorityIcon.svelte";
   import StatusIcon from "$lib/ui/StatusIcon.svelte";
   import TimePicker from "$lib/ui/TimePicker.svelte";
-  import { PRIORITY_OPTIONS, priorityColor, priorityOption } from "$lib/ui/priority";
 
   interface Props {
     task: Task;
@@ -55,7 +53,7 @@
   let titleInput: HTMLInputElement | undefined = $state();
   let newChip = $state("");
   /** 펼친 목록 · 달력. 한 번에 하나만 연다 */
-  type Open = "status" | "priority" | "repeat" | "chips" | "start" | "due" | "startTime" | "dueTime";
+  type Open = "status" | "repeat" | "chips" | "start" | "due" | "startTime" | "dueTime";
   let open = $state<Open | null>(null);
 
   const multiDay = $derived(task.start !== "" && task.start !== task.due);
@@ -249,18 +247,12 @@
       />
     {/if}
 
-    <Icon name="priority" />
-    <span class="name">우선순위</span>
-    <span class="anchor" data-popover-anchor>
-      <button type="button" class="value" class:open={open === "priority"} aria-expanded={open === "priority"} onclick={() => toggle("priority")}>
-        <span class="prio" style:--prio-color={priorityColor(task.priority)}><PriorityIcon value={task.priority} size={15} /></span>{priorityOption(task.priority).label}
-      </button>
-      {#if open === "priority"}
-        <ListMenu items={PRIORITY_OPTIONS} isSelected={(o) => o.value === task.priority} onpick={(o) => pick({ priority: o.value }, o.value !== task.priority)}>
-          {#snippet children(o)}<span class="prio" style:--prio-color={priorityColor(o.value)}><PriorityIcon value={o.value} size={15} /></span>{o.label}{/snippet}
-        </ListMenu>
-      {/if}
-    </span>
+    <!-- 중요: 누를 때마다 켜고 끈다 -->
+    <Icon name="star" />
+    <span class="name">중요</span>
+    <button type="button" class="value" role="switch" aria-checked={task.important} onclick={() => actions.update(task.id, { important: !task.important })}>
+      <span class="star" class:on={task.important}><Icon name="star" size={16} filled={task.important} /></span>{task.important ? "중요" : "일반"}
+    </button>
 
     <!--
       날짜 미정: 「날짜」 한 줄뿐이다.
@@ -481,9 +473,12 @@
   .sizer {
     visibility: hidden;
   }
-  .prio {
+  .star {
     display: grid;
-    color: var(--prio-color);
+    color: var(--tx-3);
+  }
+  .star.on {
+    color: var(--amber);
   }
   .drawer {
     grid-column: 1 / -1;
