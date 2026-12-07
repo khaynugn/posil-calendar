@@ -155,10 +155,10 @@
     outline: 2px solid var(--ac);
     outline-offset: 1px;
   }
-  /* 칩 없는 막대: 바탕이 흰색에 가까워 옅은 테두리를 두른다. 진행 중(.doing)이면 상태 테두리가 대신한다 */
+  /* 칩 없는 막대: 흰 카드라 옅은 그림자로 띄운다. 진행 중(.doing)이면 상태 테두리가 대신한다 */
   .task-plain {
     --state-color: var(--plain-state);
-    --state-ring: inset 0 0 0 1px var(--plain-line);
+    --state-ring: var(--plain-shadow);
   }
   /* 진행 중: 실선. 선택 표시(바깥 2px)와 헷갈리지 않게 안쪽으로 더 얇게 그린다 */
   .doing {

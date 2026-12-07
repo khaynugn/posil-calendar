@@ -118,9 +118,9 @@
     font-variant-numeric: tabular-nums;
     opacity: 0.65;
   }
-  /* 칩 없는 줄은 바탕이 흰색에 가까워 막대처럼 옅은 테두리를 두른다 */
+  /* 칩 없는 줄은 흰 카드라 막대처럼 옅은 그림자로 띄운다 */
   .task-plain {
-    box-shadow: inset 0 0 0 1px var(--plain-line);
+    box-shadow: var(--plain-shadow);
   }
   .task-done .title {
     text-decoration: line-through;
