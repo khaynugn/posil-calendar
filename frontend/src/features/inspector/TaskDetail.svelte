@@ -39,7 +39,7 @@
 
   // 일정은 반차 · 회의처럼 끝낼 필요가 없는 것이라 상태가 없고, 기한 지남에 뜨지 않는다.
   const KIND_OPTIONS = [
-    { value: Kind.KindTask, label: "업무", icon: "checkCircle" },
+    { value: Kind.KindTask, label: "업무", icon: "task" },
     { value: Kind.KindEvent, label: "일정", icon: "event" },
   ] as const;
 

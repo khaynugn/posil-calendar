@@ -90,7 +90,7 @@
   <div class="menu" role="menu" aria-label={task.title} tabindex="-1" data-keep-selection bind:this={root} use:place>
     {#if isEvent(task)}
       <button type="button" role="menuitem" onclick={() => setKind(task, Kind.KindTask)}>
-        <Icon name="checkCircle" size={16} />
+        <Icon name="task" size={16} />
         <span>업무로 바꾸기</span>
       </button>
     {:else}

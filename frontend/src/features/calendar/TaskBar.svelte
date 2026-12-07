@@ -1,5 +1,6 @@
 <!--
   달력 막대의 한 덩어리. 누르면 상세가 열리고, 끌면 날짜가 옮겨지고, 양 끝을 끌면 기간이 바뀐다.
+  막대 맨 앞에는 분류 아이콘(업무 · 일정)을 둔다.
   오른쪽 단추로 누르면 메뉴(상태 · 복제 · 삭제)가 뜬다.
   칸이 좁아 제목이 잘리므로 막대에는 상태 아이콘을 두지 않고 테두리로 표시한다:
   대기는 테두리 없음, 진행 중은 가는 실선, 보류는 점선, 완료는 테두리 없이 흐리게 + 취소선.
@@ -22,6 +23,8 @@
   import { data } from "$lib/state/data.svelte";
   import { drag } from "$lib/state/drag.svelte";
   import { ui } from "$lib/state/ui.svelte";
+  import { isEvent } from "$lib/core/tasks";
+  import Icon from "$lib/ui/Icon.svelte";
   import PriorityIcon from "$lib/ui/PriorityIcon.svelte";
   import type { Piece } from "./weekModel";
 
@@ -104,6 +107,8 @@
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <i class="grip left" onpointerdown={(e) => startResize(e, "start")}></i>
   {/if}
+  <!-- 맨 앞 아이콘으로 분류(업무 · 일정)를 구분한다. 제목을 적는 덩어리에만 -->
+  {#if piece.lead}<span class="kind" title={isEvent(task) ? "일정" : "업무"}><Icon name={isEvent(task) ? "event" : "task"} size={isEvent(task) ? 14 : 13} /></span>{/if}
   <span class="title">
     <!-- 제목은 주마다 첫 덩어리에 다시 적지만, 시작 시각은 시작일이 든 덩어리에만 적는다 -->
     {#if piece.lead}{#if piece.startsHere && task.time}<span class="time">{task.time}</span>{/if}{task.title}{/if}
@@ -167,6 +172,19 @@
     padding-left: 8px;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  /* 막대(24px) 안 한글은 11줄로 그려져 가운데보다 0.5px 위에 선다. 아이콘도 1px 올려 글자와 같은 높이에 둔다.
+     서류 가방(업무)은 14px 로 그리면 잉크가 0.5px 위로 반올림되어 13px 로 둔다 (재서 맞춘 값) */
+  .kind {
+    position: relative;
+    top: -1px;
+    display: grid;
+    flex: none;
+    margin-left: 8px;
+    opacity: 0.7;
+  }
+  .kind + .title {
+    padding-left: 1px;
   }
   .time {
     margin-right: 5px;
