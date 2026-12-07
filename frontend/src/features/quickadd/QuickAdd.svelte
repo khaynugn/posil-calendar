@@ -416,20 +416,15 @@
     background: var(--fill);
     container: quickadd / inline-size;
   }
+  /*
+    커서가 들어오면(빠른 입력 창은 늘) 그라데이션 테두리와 그림자. 둘레에 반투명한 띠는 두지 않는다 (흐릿하게 번지고, 어두운 바탕에서는 회색 테두리로 보인다).
+    그림자는 빠른 입력 창의 둘레 여백(QuickWindow .card: 위 12 · 양옆 18 · 아래 24px) 안에 들어가는 크기다
+  */
   .box:focus-within,
   .window .box {
     background:
       linear-gradient(#fff, #fff) padding-box,
       var(--ring) border-box;
-    box-shadow:
-      0 0 0 5px oklch(0.93 0.045 285 / 0.75),
-      0 12px 30px oklch(0.6 0.16 285 / 0.18);
-  }
-  /*
-    빠른 입력 창은 투명한 창이라 뒤가 바탕화면이다. 반투명한 보라 띠는 어두운 바탕 위에서 회색 테두리로 보여서 빼고 그림자만 둔다.
-    그림자는 창 둘레 여백(QuickWindow .card: 위 12 · 양옆 18 · 아래 24px) 안에 들어가게 줄인다
-  */
-  .window .box {
     box-shadow: 0 6px 18px rgb(16 24 40 / 0.22);
   }
   /* label 은 칸 나누기에 끼지 않는다 */
