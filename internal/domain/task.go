@@ -8,6 +8,16 @@ import (
 	"time"
 )
 
+// Kind 는 항목의 종류다. 일정(반차 · 회의처럼 끝낼 필요가 없는 것)은 상태가 늘 대기이고 기한 지남에 잡히지 않는다.
+type Kind string
+
+const (
+	KindTask  Kind = "task"
+	KindEvent Kind = "event"
+)
+
+func (k Kind) Valid() bool { return k == KindTask || k == KindEvent }
+
 // Status 는 업무의 진행 상태다.
 type Status string
 
@@ -56,8 +66,7 @@ type Log struct {
 	Auto bool   `json:"auto"`
 }
 
-// Task 는 업무 한 건이다. 예전에는 업무 · 일정(상태 없음, 시각 있음)으로 나눴으나 2026-12-03 에 하나로 합쳤다.
-// DB 의 kind 열은 남아 있지만 읽지도 쓰지도 않는다 (넣을 때는 기본값 task 가 들어간다).
+// Task 는 업무 또는 일정 한 건이다. 일정은 Kind 만 다르고 나머지 값은 업무와 같다.
 // Start · Due 는 둘 다 빈 글자("날짜 미정")이거나 둘 다 날짜이며 Start <= Due 다.
 // Time 은 시작일의 시작 시각, DueTime 은 마감일의 끝나는 시각이다 ("HH:MM", 없으면 빈 글자).
 // 하루짜리 업무도 DueTime 을 가질 수 있다 (같은 날 끝나는 시각). 날짜 미정이면 둘 다 언제나 빈 글자다.
@@ -65,6 +74,7 @@ type Log struct {
 // 기간을 하루로 줄이는 것(막대 끝 끌기, 마감 지우기)이 시각 때문에 거절되지 않게.
 type Task struct {
 	ID         int64    `json:"id"`
+	Kind       Kind     `json:"kind"`
 	Title      string   `json:"title"`
 	Start      string   `json:"start"`
 	Due        string   `json:"due"`
@@ -82,6 +92,7 @@ type Task struct {
 
 // TaskInput 은 새 업무를 만들 때 화면이 보내는 값이다.
 type TaskInput struct {
+	Kind     Kind     `json:"kind"`
 	Title    string   `json:"title"`
 	Start    string   `json:"start"`
 	Due      string   `json:"due"`
@@ -94,6 +105,9 @@ type TaskInput struct {
 // Normalized 는 앞뒤 공백을 지우고 비어 있는 값에 기본값을 채운 사본을 돌려준다.
 func (in TaskInput) Normalized() TaskInput {
 	in.Title = strings.TrimSpace(in.Title)
+	if in.Kind == "" {
+		in.Kind = KindTask
+	}
 	if in.Priority == 0 {
 		in.Priority = PriorityNormal
 	}
@@ -123,6 +137,9 @@ func sameDayDueTime(start, due, tm, dueTime string) string {
 func (in TaskInput) Validate() error {
 	if in.Title == "" {
 		return errors.New("제목이 비어 있습니다")
+	}
+	if !in.Kind.Valid() {
+		return fmt.Errorf("알 수 없는 종류: %q", in.Kind)
 	}
 	if !in.Priority.Valid() {
 		return fmt.Errorf("알 수 없는 우선순위: %d", in.Priority)
@@ -195,6 +212,7 @@ func (s Status) Label() string {
 // TaskPatch 는 업무의 일부만 고칠 때 화면이 보내는 값이다. nil 인 항목은 그대로 둔다.
 // 날짜를 바꿀 때는 Start · Due 를 함께 보낸다 (둘 다 빈 글자면 날짜 미정).
 type TaskPatch struct {
+	Kind       *Kind     `json:"kind"` // 일정으로 바꾸면 상태가 대기로 돌아간다
 	Title      *string   `json:"title"`
 	Start      *string   `json:"start"`
 	Due        *string   `json:"due"`
@@ -264,7 +282,19 @@ func (t Task) Apply(p TaskPatch, today string) (next Task, statusLog string, err
 	if p.ChipIDs != nil {
 		t.ChipIDs = uniqueIDs(p.ChipIDs)
 	}
+	if p.Kind != nil {
+		if !p.Kind.Valid() {
+			return Task{}, "", fmt.Errorf("알 수 없는 종류: %q", *p.Kind)
+		}
+		t.Kind = *p.Kind
+		if t.Kind == KindEvent {
+			t.Status, t.DoneAt, t.HoldReason = StatusTodo, "", ""
+		}
+	}
 	if p.Status != nil && *p.Status != t.Status {
+		if t.Kind == KindEvent {
+			return Task{}, "", errors.New("일정에는 상태가 없습니다")
+		}
 		if !p.Status.Valid() {
 			return Task{}, "", fmt.Errorf("알 수 없는 상태: %q", *p.Status)
 		}

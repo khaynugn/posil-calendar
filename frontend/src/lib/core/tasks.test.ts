@@ -26,6 +26,7 @@ const isOffDay = offDayChecker({});
 let seq = 0;
 const task = (title: string, start: string, due: string, over: Partial<TaskLike> = {}): TaskLike => ({
   id: ++seq,
+  kind: "task",
   title,
   start,
   due,
@@ -48,10 +49,14 @@ describe("그날 정리", () => {
     task("다음 주 업무", "2026-12-07", "2026-12-08"),
     task("날짜 미정 업무", "", ""),
     task("미리 끝낸 업무", "2026-12-10", "2026-12-10", { status: "done", doneAt: T }),
+    task("오후반차", T, T, { kind: "event" }),
+    task("지난 반차", "2026-12-02", "2026-12-02", { kind: "event" }),
   ];
 
-  it("기한 지남 · 할 일 · 완료로 나눈다", () => {
+  it("일정 · 기한 지남 · 할 일 · 완료로 나눈다", () => {
     const day = summarizeDay(tasks, T, T, isOffDay);
+    // 일정은 끝내지 않아도 기한 지남에 뜨지 않는다.
+    expect(titles(day.events)).toEqual(["오후반차"]);
     expect(titles(day.overdue)).toEqual(["결과 회수"]);
     expect(titles(day.todo)).toEqual(["가이드 보완", "설계서 갱신"]);
     // 날짜 미정이던 업무도 그날 끝냈으면 완료에 나온다.
@@ -103,6 +108,7 @@ describe("한 줄 표시", () => {
     expect(rowNote(task("긴 일", T, "2026-12-09"), T)).toEqual({ text: "~12/9", late: false });
     expect(rowNote(task("단계 있는 일", T, T, { checks: [{ done: true }, { done: false }] }), T)).toEqual({ text: "1/2", late: false });
     expect(rowNote(task("그냥 일", T, T), T).text).toBe("");
+    expect(rowNote(task("지난 일정", "2026-12-01", "2026-12-02", { kind: "event" }), T)).toEqual({ text: "~12/2", late: false });
   });
   it("기간과 진행률을 적는다", () => {
     expect(periodLabel({ start: T, due: T })).toBe("12/4 금");

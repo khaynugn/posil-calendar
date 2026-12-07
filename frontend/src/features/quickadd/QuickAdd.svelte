@@ -6,12 +6,13 @@
   달력은 하루를 고르는 것이 기본이고, 달력 머리의 「기간」 스위치를 켜면 시작일과 마감일을 고른다.
   기간을 고를 때는 달력의 시작일 · 마감일 칸 가운데 표시된 쪽에 누른 날짜가 들어간다. 마감일은 시작일보다 이른 날을 누를 수 없다.
   시간 · 우선순위 · 칩은 글에서 읽지 않는다 (「3시 방향 점검」 같은 제목을 잘못 읽지 않게). 칩은 추가한 뒤 업무 상세에서 붙인다.
+  「일정」 단추를 켜고 넣으면 끝낼 필요가 없는 일정(반차 · 회의 등)이 된다. 기한이 지나도 기한 지남에 뜨지 않는다.
   종료 시각은 시작 시각이 있어야 고를 수 있다. 하루짜리면 그날 끝나는 시각, 기간이면 마감일의 시각이다 (업무 상세와 같은 규칙).
   팝업(달력 · 시간 목록 · 우선순위)은 달력 머리 줄에서는 단추 아래에 떠 있고, 빠른 입력 창에서는 입력 카드(.sheet) 아래의 투명한 자리에 따로 뜬다
   (창 밖으로는 띄울 수 없어서 흐름 안에 두고, QuickWindow 가 늘어난 높이에 창을 맞춘다).
 -->
 <script lang="ts">
-  import { Priority, type Task } from "$lib/api";
+  import { Kind, Priority, type Task } from "$lib/api";
   import { md, mdw, weekdayName, type ISODate } from "$lib/core/dates";
   import { parseQuick, stripDates } from "$lib/core/parseQuick";
   import { shiftedEndTime, type DateRange } from "$lib/core/tasks";
@@ -20,6 +21,7 @@
   import { data } from "$lib/state/data.svelte";
   import { prefs } from "$lib/state/prefs.svelte";
   import { toast } from "$lib/state/toast.svelte";
+  import ChipPill from "$lib/ui/ChipPill.svelte";
   import DatePicker from "$lib/ui/DatePicker.svelte";
   import Icon from "$lib/ui/Icon.svelte";
   import type { IconName } from "$lib/ui/icons";
@@ -48,6 +50,8 @@
   let picked = $state<DateRange>(NO_DATES);
   // 고르지 않았으면 null 이고 저장할 때 보통이 된다. 「보통」도 직접 고르면 칩으로 보여야 해서 둘을 나눈다.
   let priority = $state<Priority | null>(null);
+  /** 「일정」 단추: 켜면 끝낼 필요가 없는 일정으로 넣는다 */
+  let asEvent = $state(false);
   let pickedTime = $state("");
   let pickedDueTime = $state("");
   let popover = $state<Popover | null>(null);
@@ -109,6 +113,7 @@
   function clearPicks() {
     picked = NO_DATES;
     priority = null;
+    asEvent = false;
     pickedTime = "";
     pickedDueTime = "";
     popover = null;
@@ -221,10 +226,19 @@
   async function submit() {
     if (!parsed.title || saving) return;
     saving = true;
-    const task = await actions.add({ title: parsed.title, start, due, time, dueTime, priority: priority ?? Priority.PriorityNormal });
+    const task = await actions.add({
+      kind: asEvent ? Kind.KindEvent : Kind.KindTask,
+      title: parsed.title,
+      start,
+      due,
+      time,
+      dueTime,
+      priority: priority ?? Priority.PriorityNormal,
+    });
     saving = false;
     if (!task) return;
-    toast.show(task.start ? `${mdw(task.start)}에 추가` : "날짜 미정에 추가");
+    const what = asEvent ? "일정 " : "";
+    toast.show(task.start ? `${mdw(task.start)}에 ${what}추가` : `날짜 미정에 ${what}추가`);
     text = "";
     clearPicks();
     onadded?.(task);
@@ -377,6 +391,14 @@
           </button>
           {#if popover === "priority" && !docked}{@render popup("priority")}{/if}
         </span>
+
+        <button type="button" class="ghost" class:set={asEvent} title="일정으로 넣기 (끝낼 필요 없음)" aria-label="일정으로 넣기" aria-pressed={asEvent} onclick={() => (asEvent = !asEvent)}>
+          {#if asEvent}
+            <ChipPill hue={285}><Icon name="event" size={15} />일정</ChipPill>
+          {:else}
+            <Icon name="event" size={15} /><span class="word">일정</span>
+          {/if}
+        </button>
 
         {#if docked}
           <button type="button" class="submit" class:ready={parsed.title !== ""} title="추가 (Enter)" aria-disabled={parsed.title === ""} onclick={submit}>추가<kbd>↵</kbd></button>

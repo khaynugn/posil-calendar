@@ -1,12 +1,12 @@
 <!--
-  업무를 마우스 오른쪽 단추로 눌렀을 때 뜨는 메뉴: 상태 바꾸기, 복제, 삭제.
+  업무를 마우스 오른쪽 단추로 눌렀을 때 뜨는 메뉴: 상태 바꾸기(일정으로 바꾸기 포함), 복제, 삭제.
   달력 막대와 오른쪽 칸의 목록 줄이 ui.openMenu 로 연다. 본 창은 열 때마다 이 부품을 새로 만든다 (MainWindow).
   바깥을 누르거나, Esc 를 누르거나, 휠을 굴리거나, 창이 바뀌면 닫힌다.
 -->
 <script lang="ts">
   import { Status, type Task } from "$lib/api";
-  import { STATUS_LABEL } from "$lib/core/tasks";
-  import { actions } from "$lib/state/actions";
+  import { isEvent, STATUS_LABEL } from "$lib/core/tasks";
+  import { actions, type StatusChoice } from "$lib/state/actions";
   import { data } from "$lib/state/data.svelte";
   import { ui, type TaskMenuAt } from "$lib/state/ui.svelte";
   import Icon from "$lib/ui/Icon.svelte";
@@ -38,9 +38,9 @@
     node.focus();
   }
 
-  function setStatus(target: Task, status: Status) {
+  function setStatus(target: Task, choice: StatusChoice) {
     ui.closeMenu();
-    if (target.status !== status) actions.update(target.id, { status });
+    actions.pickStatus(target, choice);
   }
 
   function duplicate(target: Task) {
@@ -84,13 +84,18 @@
   <!-- data-keep-selection: 메뉴를 누르는 것은 "달력 바깥을 눌러 날짜 선택 풀기"로 치지 않는다 (MainWindow) -->
   <div class="menu" role="menu" aria-label={task.title} tabindex="-1" data-keep-selection bind:this={root} use:place>
     {#each STATUSES as status (status)}
-      {@const current = task.status === status}
+      {@const current = !isEvent(task) && task.status === status}
       <button type="button" role="menuitemradio" aria-checked={current} onclick={() => setStatus(task, status)}>
         <StatusIcon {status} size={16} />
         <span>{STATUS_LABEL[status]}</span>
         {#if current}<Icon name="check" size={14} />{/if}
       </button>
     {/each}
+    <button type="button" role="menuitemradio" aria-checked={isEvent(task)} title="끝낼 필요가 없는 일정 (기한 지남에 뜨지 않음)" onclick={() => setStatus(task, "event")}>
+      <Icon name="event" size={16} />
+      <span>일정</span>
+      {#if isEvent(task)}<Icon name="check" size={14} />{/if}
+    </button>
     <hr />
     <button type="button" role="menuitem" onclick={() => duplicate(task)}>
       <Icon name="copy" size={16} />

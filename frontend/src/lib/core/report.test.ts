@@ -9,6 +9,7 @@ const isOff = offDayChecker({ "2026-12-25": "성탄절" });
 
 const task = (id: number, start: string, due: string, over: Partial<ReportTask> = {}): ReportTask => ({
   id,
+  kind: "task",
   title: `t${id}`,
   start,
   due,
@@ -35,6 +36,7 @@ const tasks = [
   task(3, "2026-11-25", "2026-11-27", { status: "hold", holdReason: "회신 대기" }),
   task(4, "2026-12-02", "2026-12-04"),
   task(5, "2026-11-27", "2026-11-27", { status: "done", doneAt: "2026-11-27" }),
+  task(6, "2026-12-02", "2026-12-02", { kind: "event" }), // 일정은 다음 할 일에 들어가지 않는다
 ];
 const options: ReportOptions = { range: "today", from: T, to: T, group: "status", markdown: false };
 const report = (o: Partial<ReportOptions> = {}, weekFirst: 0 | 1 = 0) => buildReport(tasks, () => "ACME", { ...options, ...o }, T, weekFirst, isOff);

@@ -110,6 +110,16 @@ func TestApplyPatch(t *testing.T) {
 		t.Fatalf("칩 = %v", chips.ChipIDs)
 	}
 
+	// 일정으로 바꾸면 끝낸 표시 · 멈춘 사유가 지워지고, 다시 업무로 돌려도 대기에서 시작한다.
+	doneTask, _, _ := base.Apply(TaskPatch{Status: ptr(StatusDone)}, today)
+	event, _, err := doneTask.Apply(TaskPatch{Kind: ptr(KindEvent)}, today)
+	if err != nil || event.Kind != KindEvent || event.Status != StatusTodo || event.DoneAt != "" {
+		t.Fatalf("일정으로 바꿈 = %+v, %v", event, err)
+	}
+	if back, _, err := event.Apply(TaskPatch{Kind: ptr(KindTask), Status: ptr(StatusDoing)}, today); err != nil || back.Status != StatusDoing {
+		t.Fatalf("업무로 되돌리며 상태 바꿈 = %+v, %v", back, err)
+	}
+
 	bad := []struct {
 		name string
 		task Task
@@ -120,6 +130,8 @@ func TestApplyPatch(t *testing.T) {
 		{"한쪽 날짜만 비움", base, TaskPatch{Start: ptr("")}},
 		{"범위 밖 우선순위", base, TaskPatch{Priority: ptr(Priority(9))}},
 		{"알 수 없는 상태", base, TaskPatch{Status: ptr(Status("later"))}},
+		{"알 수 없는 종류", base, TaskPatch{Kind: ptr(Kind("memo"))}},
+		{"일정의 상태", event, TaskPatch{Status: ptr(StatusDone)}},
 	}
 	for _, c := range bad {
 		if _, _, err := c.task.Apply(c.p, today); err == nil {

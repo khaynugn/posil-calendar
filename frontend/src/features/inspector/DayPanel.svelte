@@ -1,4 +1,4 @@
-<!-- 고른 날짜의 정리: 기한 지남(오늘만), 할 일, 완료, 반복 예정 -->
+<!-- 고른 날짜의 정리: 일정, 기한 지남(오늘만), 할 일, 완료, 반복 예정 -->
 <script lang="ts">
   import { addDays, toDate, weekdayName, weekStart, type ISODate } from "$lib/core/dates";
   import { isActiveOn, laneOrder } from "$lib/core/layout";
@@ -34,6 +34,7 @@
   });
   const groups = $derived(
     [
+      { name: "일정", tone: "", tasks: [...summary.events].sort(order) },
       { name: "기한 지남", tone: "late", tasks: summary.overdue },
       { name: "할 일", tone: "", tasks: [...summary.todo].sort(order) },
       { name: "완료", tone: "finished", tasks: [...summary.done].sort(order) },

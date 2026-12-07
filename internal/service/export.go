@@ -112,8 +112,12 @@ func tasksCSV(tasks []domain.Task, chips []domain.Chip) ([]byte, error) {
 				notes = append(notes, l.Date+" "+l.Text)
 			}
 		}
+		status := t.Status.Label()
+		if t.Kind == domain.KindEvent {
+			status = "일정"
+		}
 		rows = append(rows, []string{
-			t.Title, t.Start, t.Time, t.Due, t.DueTime, t.Status.Label(), priorityLabel[t.Priority],
+			t.Title, t.Start, t.Time, t.Due, t.DueTime, status, priorityLabel[t.Priority],
 			strings.Join(names, ", "), t.HoldReason, repeatLabel[t.Repeat], t.DoneAt, checks, strings.Join(notes, "\n"),
 		})
 	}

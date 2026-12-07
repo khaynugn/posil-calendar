@@ -8,8 +8,8 @@
   import { onMount } from "svelte";
   import { Repeat, Status, type Task, type TaskPatch } from "$lib/api";
   import { md, toDate, weekdayName, type ISODate } from "$lib/core/dates";
-  import { checkProgress, editedRange, shiftedEndTime, STATUS_LABEL } from "$lib/core/tasks";
-  import { actions } from "$lib/state/actions";
+  import { checkProgress, editedRange, isEvent, shiftedEndTime, STATUS_LABEL } from "$lib/core/tasks";
+  import { actions, type StatusChoice } from "$lib/state/actions";
   import { clock } from "$lib/state/clock.svelte";
   import { data } from "$lib/state/data.svelte";
   import { prefs } from "$lib/state/prefs.svelte";
@@ -31,10 +31,11 @@
   }
   let { task }: Props = $props();
 
-  const STATUS_OPTIONS = [Status.StatusTodo, Status.StatusDoing, Status.StatusHold, Status.StatusDone].map((value) => ({
-    value,
-    label: STATUS_LABEL[value] ?? "",
-  }));
+  // 상태 넷 뒤에 「일정」: 반차 · 회의처럼 끝낼 필요가 없는 것. 기한 지남에 뜨지 않는다.
+  const STATUS_OPTIONS: { value: StatusChoice; label: string }[] = [
+    ...[Status.StatusTodo, Status.StatusDoing, Status.StatusHold, Status.StatusDone].map((value) => ({ value, label: STATUS_LABEL[value] ?? "" })),
+    { value: "event", label: "일정" },
+  ];
 
   // 반복이 켜진 건을 끝내거나 그 기한이 지나면 다음 건이 생기고, 반복 표시는 그 건으로 넘어간다 (internal/domain/repeat.go).
   const REPEAT_OPTIONS = [
@@ -52,6 +53,7 @@
   let open = $state<Open | null>(null);
 
   const multiDay = $derived(task.start !== "" && task.start !== task.due);
+  const statusChoice = $derived<StatusChoice>(isEvent(task) ? "event" : task.status);
   const attached = $derived(data.chips.filter((chip) => task.chipIds.includes(chip.id)));
   const progress = $derived(checkProgress(task));
   // 메모는 최근 것이 위로 온다. 상태 변경처럼 프로그램이 남긴 기록은 여기에 보여 주지 않는다.
@@ -153,6 +155,10 @@
   </button>
 {/snippet}
 
+{#snippet statusLabel(choice: StatusChoice)}
+  {#if choice === "event"}<Icon name="event" size={16} />일정{:else}<StatusIcon status={choice} size={15} />{STATUS_LABEL[choice]}{/if}
+{/snippet}
+
 <!-- 시각 단추: 누르면 바로 아래에 시간 목록(30분 단위 + 직접 입력)이 떠서 다른 줄을 덮는다 -->
 {#snippet timeButton(which: "startTime" | "dueTime")}
   {@const value = which === "startTime" ? task.time : task.dueTime}
@@ -209,11 +215,18 @@
     <span class="name">상태</span>
     <span class="anchor" data-popover-anchor>
       <button type="button" class="value" class:open={open === "status"} aria-expanded={open === "status"} onclick={() => toggle("status")}>
-        <StatusIcon status={task.status} size={15} />{STATUS_LABEL[task.status]}
+        {@render statusLabel(statusChoice)}
       </button>
       {#if open === "status"}
-        <ListMenu items={STATUS_OPTIONS} isSelected={(o) => o.value === task.status} onpick={(o) => pick({ status: o.value }, o.value !== task.status)}>
-          {#snippet children(o)}<StatusIcon status={o.value} size={15} />{o.label}{/snippet}
+        <ListMenu
+          items={STATUS_OPTIONS}
+          isSelected={(o) => o.value === statusChoice}
+          onpick={(o) => {
+            open = null;
+            actions.pickStatus(task, o.value);
+          }}
+        >
+          {#snippet children(o)}{@render statusLabel(o.value)}{/snippet}
         </ListMenu>
       {/if}
     </span>

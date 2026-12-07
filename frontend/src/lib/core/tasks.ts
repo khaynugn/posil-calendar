@@ -2,7 +2,8 @@
 import { addDays, diffDays, md, weekdayName, type ISODate } from "./dates";
 import { calendarOrder, isActiveOn } from "./layout";
 
-// 상태 값. Go 쪽 internal/domain/task.go 와 같아야 한다 (DB 의 CHECK 제약으로도 고정되어 있다).
+// 종류 · 상태 값. Go 쪽 internal/domain/task.go 와 같아야 한다 (DB 의 CHECK 제약으로도 고정되어 있다).
+const EVENT = "event";
 export const STATUS = { todo: "todo", doing: "doing", hold: "hold", done: "done" } as const;
 
 export const STATUS_LABEL: Record<string, string> = { todo: "대기", doing: "진행중", hold: "멈춤", done: "완료" };
@@ -10,6 +11,8 @@ export const STATUS_LABEL: Record<string, string> = { todo: "대기", doing: "�
 /** 이 파일의 계산에 필요한 업무의 모양. 화면의 Task 가 그대로 들어온다. */
 export interface TaskLike {
   id: number;
+  /** "task" 또는 "event"(일정: 끝낼 필요가 없어 상태가 늘 대기다) */
+  kind: string;
   title: string;
   /** 날짜 미정이면 start · due 가 빈 글자 */
   start: ISODate | "";
@@ -28,6 +31,9 @@ export interface DateRange {
 
 const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
+/** 일정인지: 상태가 없고 기한 지남 · 업무 보고 · 칩 건수에 잡히지 않는다 */
+export const isEvent = (t: TaskLike): boolean => t.kind === EVENT;
+
 /** 끝낸 업무인지 */
 export const isDone = (t: TaskLike): boolean => t.status === STATUS.done;
 
@@ -44,18 +50,21 @@ export const calendarItems = <T extends TaskLike>(tasks: T[], hideDone: boolean)
   tasks.filter((t) => t.start !== "" && !(hideDone && isDone(t)));
 
 export interface DaySummary<T> {
+  events: T[];
   /** 기한이 지난 업무. 오늘을 볼 때만 채운다 */
   overdue: T[];
   todo: T[];
   done: T[];
 }
 
-/** 고른 날짜의 정리: 기한 지남, 할 일, 완료. 각 묶음은 달력과 같은 순서(calendarOrder)다 */
+/** 고른 날짜의 정리: 일정, 기한 지남, 할 일, 완료. 각 묶음은 달력과 같은 순서(calendarOrder)다 */
 export function summarizeDay<T extends TaskLike>(tasks: T[], day: ISODate, today: ISODate, isOff: (d: ISODate) => boolean): DaySummary<T> {
   const on = (t: T) => isActiveOn(t, day, isOff);
+  const work = tasks.filter((t) => !isEvent(t));
   return {
-    overdue: day === today ? tasks.filter((t) => !isDone(t) && t.due !== "" && t.due < day).sort(calendarOrder) : [],
-    todo: tasks.filter((t) => !isDone(t) && on(t)).sort(calendarOrder),
+    events: tasks.filter((t) => isEvent(t) && on(t)).sort(calendarOrder),
+    overdue: day === today ? work.filter((t) => !isDone(t) && t.due !== "" && t.due < day).sort(calendarOrder) : [],
+    todo: work.filter((t) => !isDone(t) && on(t)).sort(calendarOrder),
     // 날짜가 있는 업무는 일찍 끝내도 제 날짜에만 나온다. 날짜 미정이던 업무는 걸칠 날이 없으므로 끝낸 날에 보여 준다.
     done: tasks.filter((t) => isDone(t) && (t.start === "" ? t.doneAt === day : on(t))).sort(calendarOrder),
   };
@@ -81,7 +90,7 @@ export function checkProgress(t: TaskLike): { done: number; total: number; perce
 /** 목록 한 줄의 오른쪽에 적는 짧은 글. late 는 기한이 지났다는 뜻이다. */
 export function rowNote(t: TaskLike, today: ISODate): { text: string; late: boolean } {
   if (isDone(t)) return { text: "", late: false };
-  if (t.due !== "" && t.due < today) return { text: `${diffDays(t.due, today)}일 지남`, late: true };
+  if (!isEvent(t) && t.due !== "" && t.due < today) return { text: `${diffDays(t.due, today)}일 지남`, late: true };
   if (t.start !== "" && t.start !== t.due) return { text: `~${md(t.due)}`, late: false };
   const { done, total } = checkProgress(t);
   return { text: total ? `${done}/${total}` : "", late: false };

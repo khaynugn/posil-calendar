@@ -1,12 +1,13 @@
 <!--
   오른쪽 칸 목록의 한 줄. 누르면 상세가 열리고, 달력으로 끌어다 놓으면 그 날짜로 옮겨진다. 오른쪽 단추로 누르면 메뉴가 뜬다.
   반복의 예정 건은 흐리게, 상태 단추 자리에 반복 아이콘을 두고, 누르면 그 반복의 지금 건을 연다 (끌기 · 메뉴 없음).
+  일정은 끝낼 것이 없어서 상태 단추 자리에 달력 아이콘을 둔다.
 -->
 <script lang="ts">
   import { Priority, Status, type Task } from "$lib/api";
   import { md } from "$lib/core/dates";
   import { isPlanned } from "$lib/core/repeat";
-  import { rowNote } from "$lib/core/tasks";
+  import { isEvent, rowNote } from "$lib/core/tasks";
   import { actions } from "$lib/state/actions";
   import { clock } from "$lib/state/clock.svelte";
   import { data } from "$lib/state/data.svelte";
@@ -67,6 +68,8 @@
 >
   {#if planned}
     <span class="lead"><Icon name="repeat" size={15} /></span>
+  {:else if isEvent(task)}
+    <span class="lead"><Icon name="event" size={16} /></span>
   {:else}
     <StatusButton status={task.status} onclick={() => actions.cycleStatus(task)} />
   {/if}

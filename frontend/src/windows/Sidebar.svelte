@@ -1,6 +1,6 @@
 <!-- 왼쪽 메뉴: 화면 고르기, 칩 목록(만들기 · 걸러 보기 · 색 바꾸기 · 지우기), 마지막 백업 시각 -->
 <script lang="ts">
-  import { Status, type Chip } from "$lib/api";
+  import { Kind, Status, type Chip } from "$lib/api";
   import { dayAndTime } from "$lib/core/dates";
   import { CHIP_HUES } from "$lib/core/palette";
   import { actions } from "$lib/state/actions";
@@ -25,11 +25,11 @@
   /** 색 줄을 펼친 칩. 칩 앞의 색 점을 누르면 펼쳐지고, 색을 고르거나 점을 다시 누르면 닫힌다. */
   let recoloring = $state<number | null>(null);
 
-  // 칩마다 아직 끝나지 않은 업무 수
+  // 칩마다 아직 끝나지 않은 업무 수 (일정은 끝내는 것이 아니라서 세지 않는다)
   const openCount = $derived.by(() => {
     const counts = new Map<number, number>();
     for (const task of data.tasks) {
-      if (task.status === Status.StatusDone) continue;
+      if (task.status === Status.StatusDone || task.kind === Kind.KindEvent) continue;
       for (const id of task.chipIds) counts.set(id, (counts.get(id) ?? 0) + 1);
     }
     return counts;

@@ -40,6 +40,7 @@ func (t Task) NextOccurrence(today string, isOff func(date string) bool) (next T
 		checks[i] = Check{Text: c.Text} // 단계는 그대로 가져가되 모두 안 끝낸 상태로
 	}
 	return Task{
+		Kind:     t.Kind,
 		Title:    t.Title,
 		Start:    nextStart.Format(DateLayout),
 		Due:      nextStart.Add(due.Sub(start)).Format(DateLayout), // 기간의 길이는 그대로
