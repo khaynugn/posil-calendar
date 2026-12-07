@@ -21,7 +21,6 @@
   import { data } from "$lib/state/data.svelte";
   import { prefs } from "$lib/state/prefs.svelte";
   import { toast } from "$lib/state/toast.svelte";
-  import ChipPill from "$lib/ui/ChipPill.svelte";
   import DatePicker from "$lib/ui/DatePicker.svelte";
   import Icon from "$lib/ui/Icon.svelte";
   import type { IconName } from "$lib/ui/icons";
@@ -392,13 +391,12 @@
           {#if popover === "priority" && !docked}{@render popup("priority")}{/if}
         </span>
 
-        <button type="button" class="ghost" class:set={asEvent} title="일정으로 넣기 (끝낼 필요 없음)" aria-label="일정으로 넣기" aria-pressed={asEvent} onclick={() => (asEvent = !asEvent)}>
-          {#if asEvent}
-            <ChipPill hue={285}><Icon name="event" size={15} />일정</ChipPill>
-          {:else}
-            <Icon name="event" size={15} /><span class="word">일정</span>
-          {/if}
-        </button>
+        <!-- 분류: 업무 · 일정. 일정은 끝낼 필요가 없어 기한 지남에 뜨지 않는다 -->
+        <span class="kinds" role="radiogroup" aria-label="분류">
+          {#each [{ on: !asEvent, label: "업무" }, { on: asEvent, label: "일정" }] as o (o.label)}
+            <button type="button" role="radio" aria-checked={o.on} class:on={o.on} onclick={() => (asEvent = o.label === "일정")}>{o.label}</button>
+          {/each}
+        </span>
 
         {#if docked}
           <button type="button" class="submit" class:ready={parsed.title !== ""} title="추가 (Enter)" aria-disabled={parsed.title === ""} onclick={submit}>추가<kbd>↵</kbd></button>
@@ -529,6 +527,39 @@
   .ghost:focus-visible,
   .zone:focus-visible,
   .submit:focus-visible {
+    outline: 2px solid var(--ac);
+    outline-offset: 1px;
+  }
+
+  /* 분류 두 단추: 옅은 칸 안에서 고른 쪽만 흰 바탕 · 보라 글자 (상세의 분류 단추와 같은 모양) */
+  .kinds {
+    display: inline-flex;
+    gap: 2px;
+    height: 27px;
+    padding: 2px;
+    border-radius: 9px;
+    background: var(--fill);
+  }
+  .kinds button {
+    padding: 0 9px;
+    border-radius: 7px;
+    font-size: 13px;
+    line-height: 17px;
+    color: var(--tx-3);
+    white-space: nowrap;
+  }
+  .kinds button:hover {
+    color: var(--ac);
+  }
+  .kinds button.on {
+    background: var(--surface);
+    color: var(--ac);
+    font-weight: 600;
+    box-shadow:
+      0 0 0 1px rgb(0 0 0 / 0.04),
+      0 1px 3px rgb(0 0 0 / 0.09);
+  }
+  .kinds button:focus-visible {
     outline: 2px solid var(--ac);
     outline-offset: 1px;
   }
@@ -678,7 +709,8 @@
     height: auto;
     margin-left: 0;
   }
-  .inline .ghost {
+  .inline .ghost,
+  .inline .kinds {
     height: 29px;
   }
   .inline .sched {
