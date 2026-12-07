@@ -22,7 +22,8 @@
   import { data } from "$lib/state/data.svelte";
   import { drag } from "$lib/state/drag.svelte";
   import { ui } from "$lib/state/ui.svelte";
-  import { isEvent, STATUS_LABEL } from "$lib/core/tasks";
+  import { isEvent, lateDays, STATUS_LABEL } from "$lib/core/tasks";
+  import { clock } from "$lib/state/clock.svelte";
   import Icon from "$lib/ui/Icon.svelte";
   import ImportantMark from "$lib/ui/ImportantMark.svelte";
   import StatusIcon from "$lib/ui/StatusIcon.svelte";
@@ -45,7 +46,9 @@
   const hue = $derived(data.hueOf(task));
   const showFlag = $derived(!isDone && task.important);
   // 여러 날 업무는 끝나는 막대의 오른쪽 끝에 마감 시각을 적는다 (하루짜리는 막대가 짧아 시작 시각만).
-  const showDueTime = $derived(piece.endsHere && task.dueTime !== "" && task.start !== task.due);
+  /** 기한이 지난 날 수. 마감일이 든 주의 막대 끝에 「N일 지남」으로 적고, 그때는 마감 시각 대신 적는다 */
+  const late = $derived(piece.endsHere ? lateDays(task, clock.today) : 0);
+  const showDueTime = $derived(!late && piece.endsHere && task.dueTime !== "" && task.start !== task.due);
 
   const open = () => actions.open(task);
 
@@ -116,6 +119,7 @@
   </span>
   {#if showFlag}<span class="flag" title="중요"><ImportantMark /></span>{/if}
   {#if showDueTime}<span class="due-time" title="마감 시각">~{task.dueTime}</span>{/if}
+  {#if late}<span class="late" title="기한 지남">{late}일 지남</span>{/if}
   {#if piece.endsHere && !planned}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <i class="grip right" onpointerdown={(e) => startResize(e, "due")}></i>
@@ -212,6 +216,15 @@
     font-size: 11.5px;
     font-variant-numeric: tabular-nums;
     opacity: 0.65;
+  }
+
+  .late {
+    flex: none;
+    margin-left: 4px;
+    font-size: 11.5px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--red);
   }
 
   /* 양 끝의 손잡이: 좌우로 끌어 기간을 조절한다 */
