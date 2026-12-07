@@ -1,6 +1,6 @@
 <!--
   달력 막대의 한 덩어리. 누르면 상세가 열리고, 끌면 날짜가 옮겨지고, 양 끝을 끌면 기간이 바뀐다.
-  업무 막대는 맨 앞에 상태 동그라미(목록 줄과 같은 StatusIcon)를 두고, 일정 막대는 아이콘이 없다. 아이콘이 없으면 일정이다.
+  업무 막대는 맨 앞에 상태 동그라미(목록 줄과 같은 StatusIcon)를, 일정 막대는 같은 크기의 일정 아이콘을 둔다. 그래서 제목이 같은 자리에서 시작한다.
   오른쪽 단추로 누르면 메뉴(상태 · 복제 · 삭제)가 뜬다.
   상태는 테두리로도 표시한다: 대기는 테두리 없음, 진행 중은 가는 실선, 보류는 점선, 완료는 색을 그대로 두고 취소선만.
   테두리 색은 따로 정하지 않고 막대 바탕(칩 색)과 같은 색상에서 더 진하게 뽑는다.
@@ -108,8 +108,14 @@
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <i class="grip left" onpointerdown={(e) => startResize(e, "start")}></i>
   {/if}
-  <!-- 업무는 맨 앞에 상태 동그라미를 둔다. 일정은 상태가 없어 아이콘이 없다. 제목을 적는 덩어리에만 -->
-  {#if piece.lead && !isEvent(task)}<span class="lead" title={STATUS_LABEL[shownStatus]}><StatusIcon status={shownStatus} size={14} /></span>{/if}
+  <!-- 맨 앞 아이콘: 업무는 상태 동그라미, 일정은 일정 아이콘. 제목을 적는 덩어리에만 -->
+  {#if piece.lead}
+    {#if isEvent(task)}
+      <span class="lead event" title="일정"><Icon name="event" size={16} /></span>
+    {:else}
+      <span class="lead" title={STATUS_LABEL[shownStatus]}><StatusIcon status={shownStatus} size={14} /></span>
+    {/if}
+  {/if}
   <span class="title">
     <!-- 제목은 주마다 첫 덩어리에 다시 적지만, 시작 시각은 시작일이 든 덩어리에만 적는다 -->
     {#if piece.lead}{#if piece.startsHere && task.time}<span class="time">{task.time}</span>{/if}{task.title}{/if}
@@ -184,6 +190,14 @@
     display: grid;
     flex: none;
     margin-left: 7px;
+  }
+  /*
+    일정 아이콘은 그림 안 여백 때문에 14px 로 그리면 꽉 찬 상태 동그라미(14px)보다 작아 보여서 16px 로 그린다 (16px 이면 가운데도 맞는다).
+    넓어진 2px 는 양옆 여백에서 1px 씩 빼서 제목이 업무 막대와 같은 자리에서 시작하게 한다.
+  */
+  .lead.event {
+    margin: 0 -1px 0 6px;
+    opacity: 0.7;
   }
   .lead + .title {
     padding-left: 2px;
