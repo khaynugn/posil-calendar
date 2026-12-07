@@ -5,10 +5,9 @@
   상태는 테두리로도 표시한다: 대기는 테두리 없음, 진행 중은 가는 실선, 보류는 점선, 완료는 색을 그대로 두고 취소선만.
   테두리 색은 따로 정하지 않고 막대 바탕(칩 색)과 같은 색상에서 더 진하게 뽑는다.
   상태를 바꾸는 것은 오른쪽 단추 메뉴, 오른쪽 칸, 상세에서 한다.
-  반복의 예정 건(아직 저장되지 않은 앞으로 올 건)은 흐리게 그리고, 누르면 그 반복의 지금 건을 연다.
-  예정 건은 지금 건과 id 가 같아서, 어느 건을 골라도 같은 반복의 모든 건에 선택 표시가 함께 보인다.
-  예정 건은 옮기거나 기간을 바꾸거나 메뉴를 띄울 수 없다 (바꾸려면 지금 건을 바꾼다).
-  마우스를 올린 업무는 선택 표시처럼 같은 id 의 모든 막대가 함께 진해진다 (주를 넘긴 덩어리, 반복의 지금 건 · 예정 건).
+  반복 날짜(planned, 원본을 펼친 건)도 평범한 막대처럼 그린다. 열거나 끌거나 메뉴를 띄우면 그 날짜의 예외 건이 된다 (actions.realize).
+  반복 날짜는 끝을 끌어 기간을 바꾸지 못한다 (바꾸려면 열어서 그 날의 날짜를 고친다).
+  반복 날짜는 원본과 id 가 같아서, 마우스를 올리면 같은 반복의 펼친 막대가 함께 진해진다 (주를 넘긴 덩어리도 같다).
 -->
 <script lang="ts" module>
   // 마우스가 올라가 있는 업무의 id. 모든 막대가 함께 본다.
@@ -19,6 +18,7 @@
   import { Status, type Task } from "$lib/api";
   import { addDays, diffDays, type ISODate } from "$lib/core/dates";
   import { isPlanned } from "$lib/core/repeat";
+  import { actions } from "$lib/state/actions";
   import { data } from "$lib/state/data.svelte";
   import { drag } from "$lib/state/drag.svelte";
   import { ui } from "$lib/state/ui.svelte";
@@ -38,29 +38,25 @@
   const task = $derived(piece.item);
   // 예정 건은 지금 건을 복사한 것이라 상태도 따라오지만, 실제로 생길 때는 대기로 시작하므로 상태를 그리지 않는다.
   const planned = $derived(isPlanned(task));
-  // 예정 건은 실제로 생길 때 대기로 시작하므로 대기 동그라미를 그린다.
-  const shownStatus = $derived(planned ? Status.StatusTodo : task.status);
-  const isDone = $derived(!planned && task.status === Status.StatusDone);
-  const isDoing = $derived(!planned && task.status === Status.StatusDoing);
-  const isHold = $derived(!planned && task.status === Status.StatusHold);
+  const shownStatus = $derived(task.status);
+  const isDone = $derived(task.status === Status.StatusDone);
+  const isDoing = $derived(task.status === Status.StatusDoing);
+  const isHold = $derived(task.status === Status.StatusHold);
   const hue = $derived(data.hueOf(task));
-  const showFlag = $derived(piece.lead && !planned && !isDone && task.important);
+  const showFlag = $derived(piece.lead && !isDone && task.important);
   // 여러 날 업무는 끝나는 막대의 오른쪽 끝에 마감 시각을 적는다 (하루짜리는 막대가 짧아 시작 시각만).
   const showDueTime = $derived(piece.endsHere && task.dueTime !== "" && task.start !== task.due);
 
-  function open() {
-    ui.openTask(task.id);
-  }
+  const open = () => actions.open(task);
 
   function openMenu(e: MouseEvent) {
     e.preventDefault();
-    if (planned) return;
-    ui.openMenu(task.id, e.clientX, e.clientY);
+    actions.openMenu(task, e.clientX, e.clientY);
   }
 
   function ondragstart(e: DragEvent) {
     // 끝을 잡고 기간을 조절하는 중이면 옮기기는 시작하지 않는다.
-    if (planned || drag.resizing || !e.dataTransfer || !(e.currentTarget instanceof HTMLElement)) return e.preventDefault();
+    if (drag.resizing || !e.dataTransfer || !(e.currentTarget instanceof HTMLElement)) return e.preventDefault();
     // 막대의 어느 칸을 잡았는지 기억해 두었다가, 놓은 날짜에 그 칸이 오도록 옮긴다.
     const box = e.currentTarget.getBoundingClientRect();
     const cell = Math.max(0, Math.min(piece.len - 1, Math.floor((e.clientX - box.left) / (box.width / piece.len))));
@@ -84,7 +80,6 @@
   class:task-done={isDone}
   class:doing={isDoing}
   class:hold={isHold}
-  class:planned
   class:selected={ui.taskId === task.id}
   class:hovered={hover.id === task.id}
   class:flat-left={piece.flatLeft}
@@ -92,10 +87,10 @@
   style:grid-column="{piece.col + 1} / span {piece.len}"
   style:grid-row={piece.lane + 1}
   style:--h={hue}
-  title={planned ? `반복 예정: ${task.title}` : task.title}
+  title={task.title}
   role="button"
   tabindex="0"
-  draggable={!planned}
+  draggable="true"
   onclick={open}
   oncontextmenu={openMenu}
   onkeydown={(e) => e.key === "Enter" && e.target === e.currentTarget && open()}
@@ -254,15 +249,5 @@
 
   .task-done .title {
     text-decoration: line-through;
-  }
-
-  /* 반복의 예정 건: 상태 테두리 없이 흐리게. 끌 수 없으므로 손 모양 대신 누르는 모양 */
-  .planned {
-    opacity: 0.45;
-    cursor: pointer;
-  }
-  /* 고른 반복의 예정 건은 선택 테두리가 흐려지지 않게 덜 흐리게 한다 (지금 건보다는 흐리게) */
-  .planned.selected {
-    opacity: 0.75;
   }
 </style>

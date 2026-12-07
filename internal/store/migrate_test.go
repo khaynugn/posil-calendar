@@ -53,20 +53,23 @@ func TestMigrateFromV1KeepsData(t *testing.T) {
 	if err := s.db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil || version != latest {
 		t.Fatalf("스키마 판 = %d (최신 %d), %v", version, latest, err)
 	}
+	// 반복하던 건(1)은 상태 · 칩 · 체크리스트 · 메모를 지닌 채 첫 날짜의 예외 건이 되고, 같은 내용의 원본(3)이 새로 생긴다 (0004).
 	tasks, err := s.ListTasks(ctx)
-	if err != nil || len(tasks) != 2 {
+	if err != nil || len(tasks) != 3 {
 		t.Fatalf("목록 = %+v, %v", tasks, err)
 	}
-	report := tasks[0]
-	if report.ID != 1 {
-		report = tasks[1]
-	}
-	if report.ID != 1 {
-		t.Fatalf("업무 번호가 바뀌었다: %+v", tasks)
-	}
-	if report.Title != "주간보고" || report.Status != "doing" || report.Repeat != "weekly" || report.Start != "2026-12-04" || report.DueTime != "" ||
+	report, series := tasks[0], tasks[2]
+	if report.ID != 1 || report.Title != "주간보고" || report.Status != "doing" || report.Repeat != "" || report.Start != "2026-12-04" || report.DueTime != "" ||
+		report.SeriesID != series.ID || report.SeriesDate != "2026-12-04" ||
 		len(report.ChipIDs) != 1 || report.ChipIDs[0] != 5 || len(report.Checks) != 2 || !report.Checks[0].Done || len(report.Logs) != 1 {
 		t.Fatalf("옮긴 뒤 업무 = %+v", report)
+	}
+	if !series.IsSeries() || series.Repeat != "weekly" || series.Status != "todo" || series.SeriesDate != "" || series.Start != "2026-12-04" ||
+		len(series.ChipIDs) != 1 || len(series.Checks) != 2 || series.Checks[0].Done || len(series.Logs) != 0 {
+		t.Fatalf("새 원본 = %+v", series)
+	}
+	if plain := tasks[1]; plain.SeriesID != 0 || plain.Repeat != "" {
+		t.Fatalf("반복 없던 건 = %+v", plain)
 	}
 
 	// 새 값은 받고, 모르는 값은 여전히 거절한다.
@@ -81,7 +84,7 @@ func TestMigrateFromV1KeepsData(t *testing.T) {
 		t.Fatal(err)
 	}
 	var left int
-	if err := s.db.QueryRowContext(ctx, "SELECT (SELECT count(*) FROM checks) + (SELECT count(*) FROM logs) + (SELECT count(*) FROM task_chips)").Scan(&left); err != nil || left != 0 {
+	if err := s.db.QueryRowContext(ctx, "SELECT (SELECT count(*) FROM checks WHERE task_id = 1) + (SELECT count(*) FROM logs WHERE task_id = 1) + (SELECT count(*) FROM task_chips WHERE task_id = 1)").Scan(&left); err != nil || left != 0 {
 		t.Fatalf("딸린 줄이 %d개 남았다 (%v)", left, err)
 	}
 }

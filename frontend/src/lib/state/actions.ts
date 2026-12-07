@@ -1,9 +1,10 @@
 // 사용자가 데이터를 바꾸는 동작 모음. 화면 조각은 api 를 직접 부르지 않고 여기를 거친다.
 // 실패하면 알림을 띄우고 false(또는 undefined)를 돌려주므로, 화면 조각은 try/catch 를 쓰지 않는다.
 // 저장이 끝나면 Go 가 변경 이벤트를 보내고 목록은 그때 다시 읽힌다 (data.svelte.ts).
-import { api, Kind, Status, type Chip, type ExportFormat, type Task, type TaskPatch } from "$lib/api";
-import { mdw, type ISODate } from "$lib/core/dates";
+import { api, Kind, Status, type Chip, type DeleteScope, type ExportFormat, type Task, type TaskPatch } from "$lib/api";
+import type { ISODate } from "$lib/core/dates";
 import { nextChipHue } from "$lib/core/palette";
+import { isPlanned } from "$lib/core/repeat";
 import type { DateRange } from "$lib/core/tasks";
 import { data } from "./data.svelte";
 import { toast } from "./toast.svelte";
@@ -85,25 +86,58 @@ export const actions = {
     ui.openTask(task.id, true);
   },
 
-  /** 업무의 일부를 고친다. 반복 업무를 끝내서 다음 건이 생겼으면 언제 것인지 알려 준다. */
-  async update(id: number, patch: TaskPatch): Promise<boolean> {
-    try {
-      const nextStart = await api.tasks.update(id, patch);
-      if (nextStart) toast.show(`다음 건을 ${mdw(nextStart)}에 만들었습니다`);
-      return true;
-    } catch (e) {
-      toast.error(e);
-      return false;
-    }
-  },
+  /**
+   * 업무의 일부를 고친다. 반복 날짜의 예외 건이면 Go 가 값에 따라 반복 전체 또는 그 날에만 적용한다
+   * (제목 · 분류 · 중요 · 칩 · 시각 · 반복 주기는 전체, 날짜 · 상태 · 멈춘 사유는 그 날).
+   */
+  update: (id: number, patch: TaskPatch) => ok(api.tasks.update(id, patch)),
 
   /** 기간을 바꾼다. 둘 다 빈 글자면 날짜 미정으로 보낸다. */
   setRange: (id: number, range: DateRange) => actions.update(id, { start: range.start, due: range.due }),
 
+  /**
+   * 화면의 건을 실제 업무로 돌려준다. 반복 날짜(planned)면 그 날짜의 예외 건을 만들어(이미 있으면 그것을) 돌려준다.
+   * 반복 날짜를 열거나 고치는 동작은 모두 이것을 먼저 거친다. 실패하면 undefined
+   */
+  async realize(task: Task): Promise<Task | undefined> {
+    if (!isPlanned(task)) return task;
+    try {
+      const real = await api.tasks.occurrence(task.id, task.seriesDate);
+      // 상세 · 메뉴는 목록에 그 업무가 있어야 열리므로, 변경 이벤트를 기다리지 않고 바로 다시 읽는다.
+      await data.reloadTasks();
+      return real;
+    } catch (e) {
+      toast.error(e);
+      return undefined;
+    }
+  },
+
+  /** 상세를 연다 (반복 날짜면 예외 건으로 바꿔서) */
+  async open(task: Task) {
+    const real = await actions.realize(task);
+    if (real) ui.openTask(real.id);
+  },
+
+  /** 업무 메뉴를 화면의 (x, y) 에 띄운다 (반복 날짜면 예외 건으로 바꿔서) */
+  async openMenu(task: Task, x: number, y: number) {
+    const real = await actions.realize(task);
+    if (real) ui.openMenu(real.id, x, y);
+  },
+
+  /** 끌어 놓은 기간으로 옮긴다 (반복 날짜면 그 날만 옮긴다) */
+  async moveTo(task: Task, range: DateRange) {
+    if (range.start === task.start && range.due === task.due) return;
+    const real = await actions.realize(task);
+    if (real) await actions.setRange(real.id, range);
+  },
+
   /** 분류(업무 · 일정)를 바꾼다. 일정이 되면 상태가 대기로 돌아간다 (Go 의 Task.Apply). */
   setKind: (task: Task, kind: Kind) => (kind === task.kind ? Promise.resolve(true) : actions.update(task.id, { kind })),
 
-  cycleStatus: (task: Task) => actions.update(task.id, { status: NEXT_STATUS[task.status] ?? Status.StatusTodo }),
+  async cycleStatus(task: Task) {
+    const real = await actions.realize(task);
+    if (real) await actions.update(real.id, { status: NEXT_STATUS[real.status] ?? Status.StatusTodo });
+  },
 
   /** 사본을 만들고 그 상세를 연다 (제목 · 날짜를 바로 고칠 수 있게). */
   async duplicate(task: Task) {
@@ -118,8 +152,9 @@ export const actions = {
     }
   },
 
-  async remove(task: Task) {
-    if (!(await ok(api.tasks.delete(task.id)))) return;
+  /** 지운다. 반복 날짜면 scope(이 날만 · 이 날부터 · 모든 반복)만큼 지운다 */
+  async remove(task: Task, scope: DeleteScope = "one") {
+    if (!(await ok(task.seriesId ? api.tasks.deleteOccurrence(task.id, scope) : api.tasks.delete(task.id)))) return;
     if (ui.taskId === task.id) ui.closeTask();
     toast.show("삭제했습니다");
   },

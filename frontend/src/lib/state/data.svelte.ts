@@ -3,6 +3,7 @@ import { EVENTS, onEvent } from "$lib/api/events";
 import { chipKey } from "$lib/core/chips";
 import { toDate, type ISODate } from "$lib/core/dates";
 import { offDayChecker, type Holidays } from "$lib/core/holidays";
+import { isSeries } from "$lib/core/repeat";
 import { clock } from "./clock.svelte";
 import { prefs } from "./prefs.svelte";
 import { toast } from "./toast.svelte";
@@ -16,7 +17,10 @@ const HOLIDAY_YEARS_AHEAD = 10;
  * 어느 창에서 바꾸든 Go 가 변경 이벤트를 모든 창에 보내고, 각 창은 그때 목록을 다시 읽는다.
  */
 class DataState {
+  /** 화면에 한 건씩 보이는 업무 · 일정 (반복 날짜의 예외 건 포함, 반복 원본 제외) */
   tasks = $state<Task[]>([]);
+  /** 반복의 원본들. 달력 · 오른쪽 칸이 반복 날짜로 펼쳐 그린다 (repeat.ts expandSeries) */
+  series = $state<Task[]>([]);
   chips = $state<Chip[]>([]);
   holidays = $state<Holidays>({});
   ready = $state(false);
@@ -58,7 +62,9 @@ class DataState {
     const request = ++this.#taskRequest;
     try {
       const tasks = await api.tasks.list();
-      if (request === this.#taskRequest) this.tasks = tasks;
+      if (request !== this.#taskRequest) return;
+      this.tasks = tasks.filter((t) => !isSeries(t));
+      this.series = tasks.filter(isSeries);
     } catch (e) {
       toast.error(e);
     }

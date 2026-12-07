@@ -176,3 +176,11 @@ func nullable(s string) any {
 	}
 	return s
 }
+
+// nullableID 는 0 을 NULL 로 바꾼다 (원본 연결이 없는 줄).
+func nullableID(id int64) any {
+	if id == 0 {
+		return nil
+	}
+	return id
+}

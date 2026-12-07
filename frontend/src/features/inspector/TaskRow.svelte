@@ -1,18 +1,15 @@
 <!--
   오른쪽 칸 목록의 한 줄. 누르면 상세가 열리고, 달력으로 끌어다 놓으면 그 날짜로 옮겨진다. 오른쪽 단추로 누르면 메뉴가 뜬다.
-  반복의 예정 건은 흐리게, 상태 단추 자리에 반복 아이콘을 두고, 누르면 그 반복의 지금 건을 연다 (끌기 · 메뉴 없음).
+  반복 날짜도 평범한 줄과 같다. 열거나 끌거나 메뉴를 띄우면 그 날짜의 예외 건이 된다 (actions.realize).
   일정은 끝낼 것이 없어서 상태 단추 자리에 달력 아이콘을 둔다.
 -->
 <script lang="ts">
   import { Status, type Task } from "$lib/api";
-  import { md } from "$lib/core/dates";
-  import { isPlanned } from "$lib/core/repeat";
   import { isEvent, rowNote } from "$lib/core/tasks";
   import { actions } from "$lib/state/actions";
   import { clock } from "$lib/state/clock.svelte";
   import { data } from "$lib/state/data.svelte";
   import { drag } from "$lib/state/drag.svelte";
-  import { ui } from "$lib/state/ui.svelte";
   import Icon from "$lib/ui/Icon.svelte";
   import ImportantMark from "$lib/ui/ImportantMark.svelte";
   import StatusButton from "$lib/ui/StatusButton.svelte";
@@ -22,26 +19,22 @@
   }
   let { task }: Props = $props();
 
-  const planned = $derived(isPlanned(task));
-  const isDone = $derived(!planned && task.status === Status.StatusDone);
+  const isDone = $derived(task.status === Status.StatusDone);
   // 달력 막대와 같은 바탕색: 칩 색, 칩이 없으면 plain, 완료는 흐리게
   const hue = $derived(data.hueOf(task));
-  // 예정 건의 체크리스트 진행은 지금 건의 것이라 적지 않는다. 여러 날 업무는 끝나는 날만 적는다.
-  const note = $derived(planned ? { text: task.start !== task.due ? `~${md(task.due)}` : "", late: false } : rowNote(task, clock.today));
-  const showFlag = $derived(!planned && !isDone && task.important);
+  const note = $derived(rowNote(task, clock.today));
+  const showFlag = $derived(!isDone && task.important);
 
-  function open() {
-    ui.openTask(task.id);
-  }
+  // 반복 날짜(planned)는 열거나 메뉴를 띄울 때 그 날짜의 예외 건으로 바뀐다 (actions.realize).
+  const open = () => actions.open(task);
 
   function openMenu(e: MouseEvent) {
     e.preventDefault();
-    if (planned) return;
-    ui.openMenu(task.id, e.clientX, e.clientY);
+    actions.openMenu(task, e.clientX, e.clientY);
   }
 
   function ondragstart(e: DragEvent) {
-    if (planned || !e.dataTransfer) return e.preventDefault();
+    if (!e.dataTransfer) return e.preventDefault();
     e.dataTransfer.effectAllowed = "move";
     e.dataTransfer.setData("text/plain", String(task.id));
     // 목록의 줄은 시작일을 잡은 것으로 본다: 놓은 날짜가 새 시작일이 된다.
@@ -55,20 +48,17 @@
   class:task-plain={hue === undefined}
   class:task-done={isDone}
   style:--h={hue}
-  class:planned
-  title={planned ? `반복 예정: ${task.title}` : task.title}
+  title={task.title}
   role="button"
   tabindex="0"
-  draggable={!planned}
+  draggable="true"
   onclick={open}
   oncontextmenu={openMenu}
   onkeydown={(e) => e.key === "Enter" && e.target === e.currentTarget && open()}
   {ondragstart}
   ondragend={() => drag.endMove()}
 >
-  {#if planned}
-    <span class="lead"><Icon name="repeat" size={15} /></span>
-  {:else if isEvent(task)}
+  {#if isEvent(task)}
     <span class="lead"><Icon name="event" size={16} /></span>
   {:else}
     <StatusButton status={task.status} onclick={() => actions.cycleStatus(task)} />
@@ -123,12 +113,6 @@
   }
   .task-done .title {
     text-decoration: line-through;
-  }
-  .planned {
-    opacity: 0.55;
-  }
-  .planned .lead {
-    color: var(--tx-3);
   }
   .flag {
     flex: none;

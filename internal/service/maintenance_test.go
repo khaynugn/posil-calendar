@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -57,56 +58,107 @@ func TestSettingsService(t *testing.T) {
 func TestRepeatFlow(t *testing.T) {
 	w := newWorld(t, at(1, 10, 0)) // 12/1 화요일
 	ctx := context.Background()
-	weekly, daily := domain.RepeatWeekly, domain.RepeatDaily
-
-	report, _ := w.tasks.Create(ctx, domain.TaskInput{Title: "주간보고 작성", Due: "2026-12-04"})
-	meeting, _ := w.tasks.Create(ctx, domain.TaskInput{Title: "아침 회의", Start: "2026-12-01"})
-	// 반복을 켠 것만으로는 다음 건이 생기지 않는다 (기한이 아직 안 지났다).
-	if next, err := w.tasks.Update(ctx, report.ID, domain.TaskPatch{Repeat: &weekly}); err != nil || next != "" {
-		t.Fatalf("반복 켜기 = %q, %v", next, err)
+	weekly, daily, none := domain.RepeatWeekly, domain.RepeatDaily, domain.RepeatNone
+	done := domain.StatusDone
+	byID := func(id int64) domain.Task {
+		task, err := w.store.GetTask(ctx, id)
+		if err != nil {
+			t.Fatalf("업무 %d: %v", id, err)
+		}
+		return task
 	}
-	if _, err := w.tasks.Update(ctx, meeting.ID, domain.TaskPatch{Repeat: &daily}); err != nil {
+
+	// 반복을 켜면 사본이 생기지 않는다: 이 건은 첫 날짜의 예외 건이 되고 원본(규칙)이 하나 생긴다.
+	report, _ := w.tasks.Create(ctx, domain.TaskInput{Title: "주간보고 작성", Due: "2026-12-04"})
+	if err := w.tasks.Update(ctx, report.ID, domain.TaskPatch{Repeat: &weekly}); err != nil {
 		t.Fatal(err)
 	}
+	report = byID(report.ID)
+	series := byID(report.SeriesID)
+	if !series.IsSeries() || report.SeriesDate != "2026-12-04" {
+		t.Fatalf("반복 켜기 = %+v / %+v", report, series)
+	}
+	// 날이 지나도 새 줄은 생기지 않는다.
+	w.clock = at(8, 9, 0)
 	w.keeper.Tick(ctx)
 	if list, _ := w.tasks.List(ctx); len(list) != 2 {
-		t.Fatalf("아직 다음 건이 생기면 안 된다: %d건", len(list))
+		t.Fatalf("업무 %d건", len(list))
 	}
 
-	// 끝내면 다음 주 것이 바로 생기고, 그 시작일을 돌려준다.
-	done := domain.StatusDone
-	next, err := w.tasks.Update(ctx, report.ID, domain.TaskPatch{Status: &done})
-	if err != nil || next != "2026-12-11" {
-		t.Fatalf("끝낸 뒤 다음 건 = %q, %v", next, err)
+	// 반복 날짜는 열 때 예외 건이 된다. 같은 날짜는 같은 건, 반복 날짜가 아니면 거절한다.
+	next, err := w.tasks.Occurrence(ctx, series.ID, "2026-12-11")
+	if err != nil || next.SeriesID != series.ID || next.Start != "2026-12-11" {
+		t.Fatalf("12/11 = %+v, %v", next, err)
+	}
+	if again, err := w.tasks.Occurrence(ctx, series.ID, "2026-12-11"); err != nil || again.ID != next.ID {
+		t.Fatalf("다시 열기 = %d, %v", again.ID, err)
+	}
+	if _, err := w.tasks.Occurrence(ctx, series.ID, "2026-12-12"); err == nil {
+		t.Fatal("반복 날짜가 아닌 날은 거절해야 한다")
 	}
 
-	// 날이 바뀌면 기한이 지난 반복의 다음 건이 생긴다. 같은 날 여러 번 살펴도 한 번만 만든다.
-	w.clock = at(2, 8, 0)
-	w.keeper.Tick(ctx)
-	w.keeper.Tick(ctx)
+	// 제목은 반복 전체(원본 · 오늘 이후의 예외 건)에, 상태는 그 날에만 적용한다. 지난 12/4 건은 그때 제목으로 남는다.
+	title := "주간보고"
+	if err := w.tasks.Update(ctx, next.ID, domain.TaskPatch{Title: &title, Status: &done}); err != nil {
+		t.Fatal(err)
+	}
+	if got := byID(series.ID); got.Title != title || got.Status != domain.StatusTodo {
+		t.Fatalf("원본 = %+v", got)
+	}
+	if got := byID(next.ID); got.Title != title || got.Status != domain.StatusDone {
+		t.Fatalf("12/11 = %+v", got)
+	}
+	if got := byID(report.ID); got.Title != "주간보고 작성" || got.Status != domain.StatusTodo {
+		t.Fatalf("지난 12/4 = %+v", got)
+	}
+
+	// 반복 주기는 원본에서 바뀐다.
+	if err := w.tasks.Update(ctx, next.ID, domain.TaskPatch{Repeat: &daily}); err != nil || byID(series.ID).Repeat != daily {
+		t.Fatalf("주기 바꾸기 = %v", err)
+	}
+
+	// 반복 끄기: 그 날 앞날까지만 반복하고, 이 건은 평범한 업무로 남는다.
+	later, _ := w.tasks.Occurrence(ctx, series.ID, "2026-12-15")
+	if err := w.tasks.Update(ctx, later.ID, domain.TaskPatch{Repeat: &none}); err != nil {
+		t.Fatal(err)
+	}
+	if got := byID(series.ID); got.RepeatUntil != "2026-12-14" {
+		t.Fatalf("끈 뒤 원본 = %+v", got)
+	}
+	if got := byID(later.ID); got.SeriesID != 0 || got.Repeat != none {
+		t.Fatalf("끈 건 = %+v", got)
+	}
+
+	// 지우기: 이 날만 → 지운 날짜로 남음, 이 날부터 → 그 앞날까지, 모두 → 원본과 예외 건 모두.
+	monday, _ := w.tasks.Occurrence(ctx, series.ID, "2026-12-14")
+	if err := w.tasks.DeleteOccurrence(ctx, monday.ID, DeleteOne); err != nil || !slices.Contains(byID(series.ID).Skips, "2026-12-14") {
+		t.Fatalf("이 날만 = %v", err)
+	}
+	friday, _ := w.tasks.Occurrence(ctx, series.ID, "2026-12-11")
+	if err := w.tasks.DeleteOccurrence(ctx, friday.ID, DeleteFollowing); err != nil || byID(series.ID).RepeatUntil != "2026-12-10" {
+		t.Fatalf("이 날부터 = %v", err)
+	}
+	first, _ := w.tasks.Occurrence(ctx, series.ID, "2026-12-07")
+	if err := w.tasks.DeleteOccurrence(ctx, first.ID, DeleteAll); err != nil {
+		t.Fatal(err)
+	}
 	list, _ := w.tasks.List(ctx)
-	var repeating []string
-	for _, task := range list {
-		if task.Repeat != domain.RepeatNone {
-			repeating = append(repeating, task.Title+" "+task.Start)
-		}
-	}
-	if len(list) != 4 || strings.Join(repeating, ", ") != "주간보고 작성 2026-12-11, 아침 회의 2026-12-02" {
-		t.Fatalf("업무 %d건, 반복이 켜진 건 = %v", len(list), repeating)
+	if len(list) != 1 || list[0].ID != later.ID {
+		t.Fatalf("모두 지운 뒤 = %+v", list)
 	}
 
-	// 매일 반복은 설정의 쉬는 요일을 따른다: 토요일에 일하면 금요일 다음 건이 토요일에 생긴다.
+	// 매일 반복은 설정의 쉬는 요일을 따른다: 토요일에 일하면 토요일도 반복 날짜다.
 	settings, _ := w.settings.Get(ctx)
 	settings.OffWeekdays = []int{0}
 	if err := w.settings.Set(ctx, settings); err != nil {
 		t.Fatal(err)
 	}
-	friday, _ := w.tasks.Create(ctx, domain.TaskInput{Title: "일일 점검", Start: "2026-12-04"})
-	if _, err := w.tasks.Update(ctx, friday.ID, domain.TaskPatch{Repeat: &daily}); err != nil {
+	check, _ := w.tasks.Create(ctx, domain.TaskInput{Title: "일일 점검", Start: "2026-12-04"})
+	if err := w.tasks.Update(ctx, check.ID, domain.TaskPatch{Repeat: &daily}); err != nil {
 		t.Fatal(err)
 	}
-	if next, err := w.tasks.Update(ctx, friday.ID, domain.TaskPatch{Status: &done}); err != nil || next != "2026-12-05" {
-		t.Fatalf("토요일에 일하는 매일 반복의 다음 건 = %q, %v", next, err)
+	if _, err := w.tasks.Occurrence(ctx, byID(check.ID).SeriesID, "2026-12-05"); err != nil {
+		t.Fatalf("토요일 = %v", err)
 	}
 }
 
@@ -127,7 +179,7 @@ func TestDueReminder(t *testing.T) {
 	}
 	finished, _ := w.tasks.Create(ctx, domain.TaskInput{Title: "이미 끝낸 업무", Due: "2026-12-04"})
 	done := domain.StatusDone
-	if _, err := w.tasks.Update(ctx, finished.ID, domain.TaskPatch{Status: &done}); err != nil {
+	if err := w.tasks.Update(ctx, finished.ID, domain.TaskPatch{Status: &done}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -158,8 +210,22 @@ func TestDueReminder(t *testing.T) {
 
 func TestDueSummaryShortensLongTitles(t *testing.T) {
 	long := strings.Repeat("가", 200)
-	title, body := dueSummary([]domain.Task{{Title: long, Due: "2026-12-04", Status: domain.StatusTodo}}, "2026-12-04")
+	title, body := dueSummary([]domain.Task{{Title: long, Due: "2026-12-04", Status: domain.StatusTodo}}, "2026-12-04", domain.DefaultSettings().IsOffDay)
 	if title != "오늘 기한 1건" || len([]rune(body)) != reminderTitleRunes+1 || !strings.HasSuffix(body, "…") {
 		t.Fatalf("알림 = %q | %d글자", title, len([]rune(body)))
+	}
+}
+
+func TestDueSummaryCountsRepeatDates(t *testing.T) {
+	isOff := domain.DefaultSettings().IsOffDay
+	tasks := []domain.Task{
+		// 11/20 부터 매주 금요일: 11/20 은 끝낸 예외 건, 11/27 은 놓침, 12/4 는 오늘
+		{ID: 1, Title: "주간보고", Start: "2026-11-20", Due: "2026-11-20", Repeat: domain.RepeatWeekly, Status: domain.StatusTodo},
+		{ID: 2, Title: "주간보고", Start: "2026-11-20", Due: "2026-11-20", SeriesID: 1, SeriesDate: "2026-11-20", Status: domain.StatusDone},
+		// 일정의 반복은 알리지 않는다
+		{ID: 3, Kind: domain.KindEvent, Title: "팀 회의", Start: "2026-11-30", Due: "2026-11-30", Repeat: domain.RepeatDaily, Status: domain.StatusTodo},
+	}
+	if title, body := dueSummary(tasks, "2026-12-04", isOff); title != "오늘 기한 1건 · 기한 지남 1건" || body != "주간보고\n주간보고" {
+		t.Fatalf("알림 = %q / %q", title, body)
 	}
 }

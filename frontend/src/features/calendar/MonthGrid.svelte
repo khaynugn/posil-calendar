@@ -10,8 +10,8 @@
   import { tick, untrack } from "svelte";
   import type { Task } from "$lib/api";
   import { addDays, addMonths, diffDays, monthStart, weekdayOrder, weekStart, WEEKDAYS, type ISODate } from "$lib/core/dates";
-  import { plannedBetween } from "$lib/core/repeat";
-  import { movedRange, resizedRange } from "$lib/core/tasks";
+  import { expandSeries } from "$lib/core/repeat";
+  import { filterTasks, movedRange, resizedRange } from "$lib/core/tasks";
   import { actions } from "$lib/state/actions";
   import { clock } from "$lib/state/clock.svelte";
   import { data } from "$lib/state/data.svelte";
@@ -78,15 +78,14 @@
   const weekStarts = $derived(Array.from({ length: count }, (_, i) => addDays(first, i * 7)));
   // 주 높이에 따라 한 주에 그릴 수 있는 줄 수가 달라진다. 넘치는 것은 칸 맨 아래 "+N개" 로 표시된다 (fitWeek).
   // 기간을 조절하는 동안에는 저장 전이라도 끌고 있는 기간으로 그려 보여 준다.
-  // 반복 업무의 앞으로 올 건은 그려 둔 범위 안에서만 계산해 흐리게 더한다 (저장된 것은 지금 건 하나).
+  // 반복은 원본을 그려 둔 범위 안의 반복 날짜로 펼쳐 더한다 (저장된 것은 원본과 고친 날짜의 예외 건뿐).
   // 매일 반복은 건이 많아 계산이 무거우므로, 기간을 끄는 동안 다시 계산하지 않게 따로 둔다.
-  const planned = $derived(plannedBetween(tasks, clock.today, first, addDays(first, count * 7 - 1), data.isOffDay));
+  const planned = $derived(expandSeries(filterTasks(data.series, ui), data.tasks, first, addDays(first, count * 7 - 1), data.isOffDay));
   const shown = $derived.by(() => {
     const r = drag.resizing;
     if (!r) return [...tasks, ...planned];
-    // 끄는 동안은 그 업무의 예정 건을 감춘다. 저장 전 기간과 겹쳐 보이지 않게 (놓으면 새 기간으로 다시 계산된다).
     const real = tasks.map((t) => (t.id === r.id ? { ...t, start: r.start, due: r.due } : t));
-    return [...real, ...planned.filter((t) => t.id !== r.id)];
+    return [...real, ...planned];
   });
   const weeks = $derived(weekStarts.map((ws) => fitWeek(shown, ws, weekHeight, isOff)));
 
@@ -316,7 +315,7 @@
     if (!moving) return;
     e.preventDefault();
     drag.endMove();
-    if (target && (target.start !== moving.task.start || target.due !== moving.task.due)) actions.setRange(moving.task.id, target);
+    if (target) actions.moveTo(moving.task, target);
   }
 
   /* 기간 조절: 막대 끝을 누른 채 움직인다 (누르는 것은 TaskBar, 움직임과 놓기는 창 전체에서 받는다) */

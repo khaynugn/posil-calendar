@@ -1,10 +1,11 @@
 <!--
   업무를 마우스 오른쪽 단추로 눌렀을 때 뜨는 메뉴: 상태 바꾸기(업무만), 분류 바꾸기(업무 ↔ 일정), 복제, 삭제.
+  반복 날짜의 삭제는 누르면 그 자리에 「이 날만 · 이 날부터 · 모든 반복」이 펼쳐지고, 고르면 바로 지운다.
   달력 막대와 오른쪽 칸의 목록 줄이 ui.openMenu 로 연다. 본 창은 열 때마다 이 부품을 새로 만든다 (MainWindow).
   바깥을 누르거나, Esc 를 누르거나, 휠을 굴리거나, 창이 바뀌면 닫힌다.
 -->
 <script lang="ts">
-  import { Kind, Status, type Task } from "$lib/api";
+  import { Kind, Status, type DeleteScope, type Task } from "$lib/api";
   import { isEvent, STATUS_LABEL } from "$lib/core/tasks";
   import { actions } from "$lib/state/actions";
   import { data } from "$lib/state/data.svelte";
@@ -29,6 +30,13 @@
   let root: HTMLDivElement | undefined = $state();
   /** 삭제를 한 번 누른 시각. 0 이면 아직 누르지 않았다 */
   let armedAt = $state(0);
+  /** 반복 날짜의 삭제 범위를 펼쳤는지 */
+  let scoping = $state(false);
+  const SCOPES: { scope: DeleteScope; label: string }[] = [
+    { scope: "one", label: "이 날만 삭제" },
+    { scope: "following", label: "이 날부터 삭제" },
+    { scope: "all", label: "모든 반복 삭제" },
+  ];
 
   /** 누른 자리에 놓되 창 밖으로 나가지 않게 당기고, 키보드가 메뉴에서 시작되게 커서를 둔다. */
   function place(node: HTMLElement) {
@@ -54,7 +62,16 @@
   }
 
   /** 삭제는 되돌릴 수 없으므로 한 번 더 눌러야 지운다. */
-  function remove(target: Task) {
+  function remove(target: Task, scope?: DeleteScope) {
+    if (scope) {
+      ui.closeMenu();
+      actions.remove(target, scope);
+      return;
+    }
+    if (target.seriesId) {
+      scoping = true;
+      return;
+    }
     if (!armedAt) {
       armedAt = performance.now();
       return;
@@ -113,10 +130,19 @@
       <Icon name="copy" size={16} />
       <span>복제</span>
     </button>
-    <button type="button" role="menuitem" class="danger" onclick={() => remove(task)}>
-      <Icon name="trash" size={16} />
-      <span>{armedAt ? "한 번 더 눌러 삭제" : "삭제"}</span>
-    </button>
+    {#if scoping}
+      {#each SCOPES as s (s.scope)}
+        <button type="button" role="menuitem" class="danger" onclick={() => remove(task, s.scope)}>
+          <Icon name="trash" size={16} />
+          <span>{s.label}</span>
+        </button>
+      {/each}
+    {:else}
+      <button type="button" role="menuitem" class="danger" onclick={() => remove(task)}>
+        <Icon name="trash" size={16} />
+        <span>{armedAt ? "한 번 더 눌러 삭제" : "삭제"}</span>
+      </button>
+    {/if}
   </div>
 {/if}
 

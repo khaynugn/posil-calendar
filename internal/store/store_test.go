@@ -332,50 +332,106 @@ func TestChecksAndLogs(t *testing.T) {
 	}
 }
 
-func TestSpawnNext(t *testing.T) {
+func TestSeries(t *testing.T) {
 	s, _ := open(t)
 	ctx := context.Background()
 	now := time.Date(2026, 12, 4, 9, 0, 0, 0, time.Local)
 	doc, _, _ := s.EnsureChip(ctx, "문서", 150)
-	prev, err := s.CreateTask(ctx, domain.TaskInput{
-		Kind: domain.KindTask, Title: "주간보고 작성", Start: "2026-12-04", Due: "2026-12-04",
-		ChipIDs: []int64{doc.ID},
+	first, err := s.CreateTask(ctx, domain.TaskInput{
+		Kind: domain.KindTask, Title: "주간보고 작성", Start: "2026-12-04", Due: "2026-12-04", ChipIDs: []int64{doc.ID},
 	}, now)
 	if err != nil {
 		t.Fatal(err)
 	}
-	prev.Repeat = domain.RepeatWeekly
-	if err := s.UpdateTask(ctx, prev, "", now); err != nil {
+	if err := s.AddCheck(ctx, first.ID, "초안"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.AddCheck(ctx, prev.ID, "초안"); err != nil {
+	first, _ = s.GetTask(ctx, first.ID)
+	first.Repeat, first.Status = domain.RepeatWeekly, domain.StatusDoing
+	if err := s.UpdateTask(ctx, first, "", now); err != nil {
 		t.Fatal(err)
 	}
-	prev, _ = s.GetTask(ctx, prev.ID)
-	next, ok := prev.NextOccurrence("2026-12-05", domain.DefaultSettings().IsOffDay)
-	if !ok {
-		t.Fatal("다음 건이 있어야 한다")
-	}
 
-	created, err := s.SpawnNext(ctx, prev.ID, next, now)
-	if err != nil || !created {
-		t.Fatalf("SpawnNext = %v, %v", created, err)
+	// 반복을 켠 줄은 첫 날짜의 예외 건이 되고(진행 상태 그대로), 같은 내용의 원본이 새로 생긴다.
+	if err := s.StartSeries(ctx, first.ID, now); err != nil {
+		t.Fatal(err)
 	}
-	// 같은 요청이 한 번 더 와도 두 번 만들지 않는다.
-	if again, err := s.SpawnNext(ctx, prev.ID, next, now); err != nil || again {
-		t.Fatalf("두 번째 SpawnNext = %v, %v", again, err)
-	}
-
 	tasks, _ := s.ListTasks(ctx)
 	if len(tasks) != 2 {
 		t.Fatalf("업무 %d건", len(tasks))
 	}
-	old, fresh := tasks[0], tasks[1]
-	if old.Repeat != domain.RepeatNone || fresh.Repeat != domain.RepeatWeekly {
-		t.Fatalf("반복 표시는 다음 건으로 넘어가야 한다: %q / %q", old.Repeat, fresh.Repeat)
+	exception, series := tasks[0], tasks[1]
+	if exception.SeriesID != series.ID || exception.SeriesDate != "2026-12-04" || exception.Repeat != domain.RepeatNone || exception.Status != domain.StatusDoing {
+		t.Fatalf("첫 날짜 = %+v", exception)
 	}
-	if fresh.Start != "2026-12-11" || len(fresh.ChipIDs) != 1 || len(fresh.Checks) != 1 || fresh.Checks[0].Done || fresh.Status != domain.StatusTodo {
-		t.Fatalf("다음 건 = %+v", fresh)
+	if !series.IsSeries() || series.Status != domain.StatusTodo || len(series.ChipIDs) != 1 || len(series.Checks) != 1 || series.Checks[0].Done {
+		t.Fatalf("원본 = %+v", series)
+	}
+
+	// 반복 날짜의 예외 건은 한 날짜에 하나뿐이다.
+	id, err := s.CreateException(ctx, series.ID, "2026-12-11", "2026-12-11", now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again, err := s.CreateException(ctx, series.ID, "2026-12-11", "2026-12-11", now); err != nil || again != id {
+		t.Fatalf("두 번째 = %d, %v (처음 %d)", again, err, id)
+	}
+	second, _ := s.GetTask(ctx, id)
+	if second.Start != "2026-12-11" || second.SeriesID != series.ID || len(second.ChipIDs) != 1 || len(second.Checks) != 1 {
+		t.Fatalf("예외 건 = %+v", second)
+	}
+
+	// 이 날만 지우기: 지운 날짜로 남고 예외 건은 사라진다.
+	if err := s.SkipOccurrence(ctx, series.ID, "2026-12-11", id); err != nil {
+		t.Fatal(err)
+	}
+	if series, _ = s.GetTask(ctx, series.ID); len(series.Skips) != 1 || series.Skips[0] != "2026-12-11" {
+		t.Fatalf("지운 날짜 = %v", series.Skips)
+	}
+	if _, err := s.GetTask(ctx, id); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("지운 예외 건 = %v", err)
+	}
+
+	// 반복 끄기(keep): 그 날 앞날까지로 줄이고 뒤쪽 예외 건은 평범한 업무로 남긴다.
+	later, _ := s.CreateException(ctx, series.ID, "2026-12-25", "2026-12-25", now)
+	if err := s.CutSeries(ctx, series.ID, "2026-12-18", true, now); err != nil {
+		t.Fatal(err)
+	}
+	series, _ = s.GetTask(ctx, series.ID)
+	if kept, _ := s.GetTask(ctx, later); series.RepeatUntil != "2026-12-17" || kept.SeriesID != 0 || kept.SeriesDate != "" {
+		t.Fatalf("끊은 원본 = %q, 남긴 건 = %+v", series.RepeatUntil, kept)
+	}
+	// 이 날부터 지우기를 첫 날짜에 하면 원본이 지워지고, 앞쪽 예외 건이 없으니 모두 사라진다.
+	if err := s.CutSeries(ctx, series.ID, "2026-12-04", false, now); err != nil {
+		t.Fatal(err)
+	}
+	if tasks, _ = s.ListTasks(ctx); len(tasks) != 1 || tasks[0].ID != later {
+		t.Fatalf("남은 업무 = %+v", tasks)
+	}
+}
+
+func TestDeleteSeries(t *testing.T) {
+	s, _ := open(t)
+	ctx := context.Background()
+	now := time.Date(2026, 12, 4, 9, 0, 0, 0, time.Local)
+	task, _ := s.CreateTask(ctx, domain.TaskInput{Kind: domain.KindEvent, Title: "팀 회의", Start: "2026-12-07", Due: "2026-12-07"}, now)
+	task.Repeat = domain.RepeatWeekly
+	if err := s.UpdateTask(ctx, task, "", now); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.StartSeries(ctx, task.ID, now); err != nil {
+		t.Fatal(err)
+	}
+	task, _ = s.GetTask(ctx, task.ID)
+	if _, err := s.CreateException(ctx, task.SeriesID, "2026-12-14", "2026-12-14", now); err != nil {
+		t.Fatal(err)
+	}
+	other, _ := s.CreateTask(ctx, domain.TaskInput{Kind: domain.KindTask, Title: "다른 업무"}, now)
+	if err := s.DeleteSeries(ctx, task.SeriesID); err != nil {
+		t.Fatal(err)
+	}
+	if tasks, _ := s.ListTasks(ctx); len(tasks) != 1 || tasks[0].ID != other.ID {
+		t.Fatalf("남은 업무 = %+v", tasks)
 	}
 }
 

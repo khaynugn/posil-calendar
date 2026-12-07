@@ -64,21 +64,26 @@ type Log struct {
 // 하루짜리에서 DueTime 이 Time 보다 이르면 거절하지 않고 DueTime 을 지운다 (sameDayTimes):
 // 기간을 하루로 줄이는 것(막대 끝 끌기, 마감 지우기)이 시각 때문에 거절되지 않게.
 type Task struct {
-	ID         int64   `json:"id"`
-	Kind       Kind    `json:"kind"`
-	Title      string  `json:"title"`
-	Start      string  `json:"start"`
-	Due        string  `json:"due"`
-	Time       string  `json:"time"`
-	DueTime    string  `json:"dueTime"`
-	Status     Status  `json:"status"`
-	Important  bool    `json:"important"` // 중요 표시 (별)
-	HoldReason string  `json:"holdReason"`
-	Repeat     Repeat  `json:"repeat"`
-	DoneAt     string  `json:"doneAt"` // 완료한 날짜, 완료가 아니면 빈 글자
-	ChipIDs    []int64 `json:"chipIds"`
-	Checks     []Check `json:"checks"`
-	Logs       []Log   `json:"logs"`
+	ID         int64  `json:"id"`
+	Kind       Kind   `json:"kind"`
+	Title      string `json:"title"`
+	Start      string `json:"start"`
+	Due        string `json:"due"`
+	Time       string `json:"time"`
+	DueTime    string `json:"dueTime"`
+	Status     Status `json:"status"`
+	Important  bool   `json:"important"` // 중요 표시 (별)
+	HoldReason string `json:"holdReason"`
+	Repeat     Repeat `json:"repeat"`
+	DoneAt     string `json:"doneAt"` // 완료한 날짜, 완료가 아니면 빈 글자
+	// 반복 (repeat.go). 원본은 RepeatUntil · Skips 를, 예외 건은 SeriesID · SeriesDate 를 쓴다.
+	SeriesID    int64    `json:"seriesId"`    // 예외 건이면 원본 번호, 아니면 0
+	SeriesDate  string   `json:"seriesDate"`  // 예외 건이 원래 있던 반복 날짜
+	RepeatUntil string   `json:"repeatUntil"` // 원본의 마지막 반복 날짜. 빈 글자면 끝없음
+	Skips       []string `json:"skips"`       // 원본에서 지운 반복 날짜들
+	ChipIDs     []int64  `json:"chipIds"`
+	Checks      []Check  `json:"checks"`
+	Logs        []Log    `json:"logs"`
 }
 
 // TaskInput 은 새 업무를 만들 때 화면이 보내는 값이다.
@@ -249,7 +254,7 @@ func (t Task) Apply(p TaskPatch, today string) (next Task, statusLog string, err
 		}
 		t.Repeat = *p.Repeat
 	}
-	// 다음 건의 날짜는 이 건의 날짜에서 계산하므로, 반복하는 건에는 날짜가 있어야 한다.
+	// 반복 날짜는 첫 날짜에서 계산하므로, 반복하는 건에는 날짜가 있어야 한다.
 	if t.Repeat != RepeatNone && t.Start == "" {
 		return Task{}, "", errors.New("반복하는 업무에는 날짜가 필요합니다")
 	}
@@ -299,4 +304,17 @@ func uniqueIDs(ids []int64) []int64 {
 		}
 	}
 	return out
+}
+
+// SplitForSeries 는 반복 날짜 하나를 고치는 patch 를 둘로 나눈다.
+//   - series: 반복 전체에 적용하는 값 (종류 · 제목 · 시각 · 중요 · 칩). 반복 주기(Repeat)는 따로 다룬다
+//   - one: 그 날에만 적용하는 값 (날짜 · 상태 · 멈춘 사유)
+//
+// 비어 있으면(고칠 값이 없으면) 각각 ok 가 false 다.
+func (p TaskPatch) SplitForSeries() (series TaskPatch, seriesOK bool, one TaskPatch, oneOK bool) {
+	series = TaskPatch{Kind: p.Kind, Title: p.Title, Time: p.Time, DueTime: p.DueTime, Important: p.Important, ChipIDs: p.ChipIDs}
+	one = TaskPatch{Start: p.Start, Due: p.Due, Status: p.Status, HoldReason: p.HoldReason}
+	seriesOK = p.Kind != nil || p.Title != nil || p.Time != nil || p.DueTime != nil || p.Important != nil || p.ChipIDs != nil
+	oneOK = p.Start != nil || p.Due != nil || p.Status != nil || p.HoldReason != nil
+	return series, seriesOK, one, oneOK
 }

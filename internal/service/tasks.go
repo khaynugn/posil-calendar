@@ -3,6 +3,8 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -45,78 +47,143 @@ func (s *TaskService) Create(ctx context.Context, in domain.TaskInput) (domain.T
 	return task, nil
 }
 
-// Update 는 업무의 일부(제목 · 기간 · 상태 · 우선순위 · 칩 등)를 고친다. patch 에서 비운 항목은 그대로 둔다.
-// 반복 업무를 끝내서 다음 건이 생겼으면 그 건의 시작일(YYYY-MM-DD)을 돌려준다. 화면이 알려 주는 데 쓴다. 안 생겼으면 빈 글자다.
-func (s *TaskService) Update(ctx context.Context, id int64, patch domain.TaskPatch) (nextStart string, err error) {
+// Update 는 업무의 일부(제목 · 기간 · 상태 · 중요 · 칩 등)를 고친다. patch 에서 비운 항목은 그대로 둔다.
+// 반복 날짜의 예외 건이면 고친 값에 따라 반복 전체 또는 그 날에만 적용한다 (updateOccurrence).
+// 평범한 업무에 반복을 켜면 원본과 첫 날짜의 예외 건으로 나눈다 (store.StartSeries).
+func (s *TaskService) Update(ctx context.Context, id int64, patch domain.TaskPatch) error {
 	s.updating.Lock()
 	defer s.updating.Unlock()
 
 	current, err := s.store.GetTask(ctx, id)
 	if err != nil {
-		return "", err
+		return err
 	}
 	now := s.now()
-	today := now.Format(domain.DateLayout)
-	next, statusLog, err := current.Apply(patch, today)
-	if err != nil {
-		return "", err
-	}
-	if err := s.store.UpdateTask(ctx, next, statusLog, now); err != nil {
-		return "", err
-	}
-	// 고친 내용은 이미 저장됐으므로, 다음 건 만들기가 실패해도 화면은 다시 읽게 알린다.
-	settings, err := loadSettings(ctx, s.store)
-	if err == nil {
-		nextStart, err = s.spawnNext(ctx, next, today, now, settings.IsOffDay)
-	}
-	s.notify.Emit(EventTasksChanged)
-	return nextStart, err
-}
-
-// spawnNext 는 task 가 반복 업무이고 다음 건을 만들 때가 됐으면 만든다. 만들었으면 그 건의 시작일을, 아니면 빈 글자를 돌려준다.
-func (s *TaskService) spawnNext(ctx context.Context, task domain.Task, today string, now time.Time, isOff func(string) bool) (string, error) {
-	next, ok := task.NextOccurrence(today, isOff)
-	if !ok {
-		return "", nil
-	}
-	created, err := s.store.SpawnNext(ctx, task.ID, next, now)
-	if err != nil || !created {
-		return "", err
-	}
-	return next.Start, nil
-}
-
-// spawnDue 는 모든 반복 업무를 살펴, 기한이 지난 건의 다음 건을 만든다 (하루에 한 번, Maintenance 가 부른다).
-func (s *TaskService) spawnDue(ctx context.Context) error {
-	// Update 와 겹치면 고치기 전의 제목 · 날짜로 다음 건을 만들 수 있다. 같은 잠금을 쓴다.
-	s.updating.Lock()
-	defer s.updating.Unlock()
-
-	now := s.now()
-	today := now.Format(domain.DateLayout)
-	created := false
-	defer func() {
-		if created {
-			s.notify.Emit(EventTasksChanged)
+	if current.SeriesID != 0 {
+		err = s.updateOccurrence(ctx, current, patch, now)
+	} else {
+		err = s.apply(ctx, current, patch, now)
+		if err == nil && current.Repeat == domain.RepeatNone && patch.Repeat != nil && *patch.Repeat != domain.RepeatNone {
+			err = s.store.StartSeries(ctx, id, now)
 		}
-	}()
-	settings, err := loadSettings(ctx, s.store)
+	}
+	return s.changed(err)
+}
+
+// apply 는 한 줄에 patch 를 적용해 저장한다.
+func (s *TaskService) apply(ctx context.Context, task domain.Task, patch domain.TaskPatch, now time.Time) error {
+	next, statusLog, err := task.Apply(patch, now.Format(domain.DateLayout))
 	if err != nil {
 		return err
 	}
-	// 새로 생긴 건은 시작일이 오늘 이후라서 다시 살필 필요가 없다. 한 바퀴면 된다.
-	tasks, err := s.store.ListTasks(ctx)
+	return s.store.UpdateTask(ctx, next, statusLog, now)
+}
+
+// updateOccurrence 는 반복 날짜의 예외 건(current)을 고친다.
+//   - 반복 끄기: 이 날짜부터 반복을 끊고 이 건과 뒤쪽 예외 건은 평범한 업무로 남긴다. 나머지 값은 이 건에만 적용한다
+//   - 반복 주기 바꾸기: 원본의 주기를 바꾼다
+//   - 종류 · 제목 · 시각 · 중요 · 칩: 원본과, 이 건 · 오늘 이후의 예외 건에 적용한다 (지난 건은 그때의 기록으로 둔다)
+//   - 날짜 · 상태 · 멈춘 사유: 이 건에만 적용한다
+func (s *TaskService) updateOccurrence(ctx context.Context, current domain.Task, patch domain.TaskPatch, now time.Time) error {
+	if patch.Repeat != nil && *patch.Repeat == domain.RepeatNone {
+		if err := s.store.CutSeries(ctx, current.SeriesID, current.SeriesDate, true, now); err != nil {
+			return err
+		}
+		patch.Repeat = nil
+		current.SeriesID = 0
+		return s.apply(ctx, current, patch, now)
+	}
+	series, err := s.store.GetTask(ctx, current.SeriesID)
 	if err != nil {
 		return err
 	}
-	for _, task := range tasks {
-		nextStart, err := s.spawnNext(ctx, task, today, now, settings.IsOffDay)
+	seriesPatch, seriesOK, onePatch, oneOK := patch.SplitForSeries()
+	if patch.Repeat != nil || seriesOK {
+		seriesPatch.Repeat = patch.Repeat
+		if err := s.apply(ctx, series, seriesPatch, now); err != nil {
+			return err
+		}
+	}
+	if seriesOK {
+		tasks, err := s.store.ListTasks(ctx)
 		if err != nil {
 			return err
 		}
-		created = created || nextStart != ""
+		today := now.Format(domain.DateLayout)
+		for _, t := range tasks {
+			if t.SeriesID == series.ID && (t.ID == current.ID || t.SeriesDate >= today) {
+				if err := s.apply(ctx, t, seriesPatch, now); err != nil {
+					return err
+				}
+			}
+		}
 	}
-	return nil
+	if !oneOK {
+		return nil
+	}
+	if seriesOK { // 위에서 이 건도 고쳤으므로 다시 읽는다
+		if current, err = s.store.GetTask(ctx, current.ID); err != nil {
+			return err
+		}
+	}
+	return s.apply(ctx, current, onePatch, now)
+}
+
+// Occurrence 는 원본(seriesID)의 반복 날짜 date 를 예외 건으로 만들어 돌려준다. 이미 있으면 그 건을 돌려준다.
+// 화면은 반복 날짜를 열거나 고치기 전에 이것을 불러 실제 업무로 바꾼다.
+func (s *TaskService) Occurrence(ctx context.Context, seriesID int64, date string) (domain.Task, error) {
+	s.updating.Lock()
+	defer s.updating.Unlock()
+
+	series, err := s.store.GetTask(ctx, seriesID)
+	if err != nil {
+		return domain.Task{}, err
+	}
+	settings, err := loadSettings(ctx, s.store)
+	if err != nil {
+		return domain.Task{}, err
+	}
+	if !slices.Contains(series.OccurrenceStarts(date, date, nil, settings.IsOffDay), date) {
+		return domain.Task{}, fmt.Errorf("%s 은 이 반복의 날짜가 아닙니다", date)
+	}
+	id, err := s.store.CreateException(ctx, seriesID, date, series.OccurrenceDue(date), s.now())
+	if err != nil {
+		return domain.Task{}, err
+	}
+	s.notify.Emit(EventTasksChanged)
+	return s.store.GetTask(ctx, id)
+}
+
+// 반복 날짜를 지우는 범위
+const (
+	DeleteOne       = "one"       // 이 날만
+	DeleteFollowing = "following" // 이 날부터
+	DeleteAll       = "all"       // 모든 반복
+)
+
+// DeleteOccurrence 는 반복 날짜의 예외 건(id)을 scope 만큼 지운다. 반복 날짜가 아니면 그 업무만 지운다.
+func (s *TaskService) DeleteOccurrence(ctx context.Context, id int64, scope string) error {
+	s.updating.Lock()
+	defer s.updating.Unlock()
+
+	task, err := s.store.GetTask(ctx, id)
+	if err != nil {
+		return err
+	}
+	if task.SeriesID == 0 {
+		return s.changed(s.store.DeleteTask(ctx, id))
+	}
+	switch scope {
+	case DeleteOne:
+		err = s.store.SkipOccurrence(ctx, task.SeriesID, task.SeriesDate, id)
+	case DeleteFollowing:
+		err = s.store.CutSeries(ctx, task.SeriesID, task.SeriesDate, false, s.now())
+	case DeleteAll:
+		err = s.store.DeleteSeries(ctx, task.SeriesID)
+	default:
+		err = fmt.Errorf("알 수 없는 지우기 범위: %q", scope)
+	}
+	return s.changed(err)
 }
 
 // Duplicate 는 업무의 사본을 만들어 돌려준다. 무엇을 옮기는지는 store.DuplicateTask 에 적혀 있다.

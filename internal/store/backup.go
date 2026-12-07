@@ -16,7 +16,7 @@ import (
 
 // dataTables 는 업무 데이터가 들어 있는 표다 (부모 → 자식 순서).
 // 복원은 이 표들만 바꾼다. 설정은 PC 마다 다를 수 있어서(백업 폴더, 단축키) 그대로 둔다.
-var dataTables = []string{"tasks", "chips", "task_chips", "checks", "logs"}
+var dataTables = []string{"tasks", "chips", "task_chips", "checks", "logs", "repeat_skips"}
 
 // BackupTo 는 지금 데이터의 온전한 사본을 file 로 만든다.
 // SQLite 의 VACUUM INTO 를 쓰므로 프로그램을 쓰는 중에 만들어도 깨진 파일이 나오지 않는다.

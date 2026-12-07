@@ -3,6 +3,7 @@ package domain
 import (
 	"encoding/json"
 	"os"
+	"slices"
 	"testing"
 )
 
@@ -45,73 +46,57 @@ func TestHolidays(t *testing.T) {
 	}
 }
 
-func TestNextOccurrence(t *testing.T) {
+func TestOccurrenceStarts(t *testing.T) {
 	isOff := DefaultSettings().IsOffDay
-	base := Task{
-		ID: 7, Title: "주간보고 작성", Start: "2026-12-04", Due: "2026-12-04",
-		Status: StatusTodo, Important: true, Repeat: RepeatWeekly, HoldReason: "대기",
-		ChipIDs: []int64{5}, Checks: []Check{{ID: 1, Text: "초안", Done: true}}, Logs: []Log{{Text: "메모"}},
-	}
-
-	// 기한 당일까지는 만들지 않는다. 기한이 지나면 다음 주 것을 만든다.
-	if _, ok := base.NextOccurrence("2026-12-04", isOff); ok {
-		t.Fatal("기한이 지나기 전에는 다음 건을 만들지 않는다")
-	}
-	next, ok := base.NextOccurrence("2026-12-05", isOff)
-	if !ok || next.Start != "2026-12-11" || next.Due != "2026-12-11" || next.Repeat != RepeatWeekly {
-		t.Fatalf("다음 건 = %+v, %v", next, ok)
-	}
-	// 제목 · 우선순위 · 칩 · 단계는 가져가고, 상태 · 완료 표시 · 메모 · 멈춘 사유는 새로 시작한다.
-	if next.ID != 0 || next.Title != base.Title || !next.Important || len(next.ChipIDs) != 1 ||
-		next.Status != StatusTodo || next.HoldReason != "" || len(next.Logs) != 0 ||
-		len(next.Checks) != 1 || next.Checks[0].Done || next.Checks[0].ID != 0 {
-		t.Fatalf("다음 건의 내용 = %+v", next)
-	}
-
-	// 끝내면 기한 전이라도 바로 만든다.
-	early := base
-	early.Status = StatusDone
-	if next, ok := early.NextOccurrence("2026-12-01", isOff); !ok || next.Start != "2026-12-11" {
-		t.Fatalf("일찍 끝낸 경우 = %+v, %v", next, ok)
-	}
-	// 오래 꺼 두었다 켜면 밀린 건을 건너뛰고 오늘 이후의 첫 건만 만든다.
-	if next, _ := base.NextOccurrence("2026-12-27", isOff); next.Start != "2027-01-01" {
-		t.Fatalf("밀린 경우 = %s", next.Start)
-	}
-	// 여러 날짜리 업무를 일찍 끝내도 다음 건은 이 건의 마감 뒤에 시작한다 (겹치지 않는다).
-	sprint := Task{Title: "사흘짜리", Start: "2026-12-07", Due: "2026-12-09", Status: StatusDone, Repeat: RepeatDaily}
-	if next, ok := sprint.NextOccurrence("2026-12-07", isOff); !ok || next.Start != "2026-12-10" || next.Due != "2026-12-12" {
-		t.Fatalf("매일 반복인 사흘짜리 = %s~%s, %v", next.Start, next.Due, ok)
-	}
-	long := Task{Title: "열흘짜리", Start: "2026-12-01", Due: "2026-12-10", Status: StatusDone, Repeat: RepeatWeekly}
-	if next, _ := long.NextOccurrence("2026-12-02", isOff); next.Start != "2026-12-15" || next.Due != "2026-12-24" {
-		t.Fatalf("매주 반복인 열흘짜리 = %s~%s", next.Start, next.Due)
-	}
-	// 반복이 없거나 날짜가 없으면 만들지 않는다.
-	plain := base
-	plain.Repeat = RepeatNone
-	if _, ok := plain.NextOccurrence("2026-12-31", isOff); ok {
-		t.Fatal("반복이 없는 업무다")
-	}
-
-	// 다음 날짜 사례는 화면의 예정 미리보기 테스트(frontend/src/lib/core/repeat.test.ts)와 함께 쓴다.
+	// 반복 날짜 사례는 화면의 펼치기 테스트(frontend/src/lib/core/repeat.test.ts)와 함께 쓴다.
 	raw, err := os.ReadFile("testdata/repeat_cases.json")
 	if err != nil {
 		t.Fatal(err)
 	}
 	var cases []struct {
-		Name, Start, Due, Today, WantStart, WantDue string
-		Repeat                                      Repeat
+		Name, Start, Due, From, To, Until string
+		Repeat                            Repeat
+		Skips, Taken, Want                []string
 	}
 	if err := json.Unmarshal(raw, &cases); err != nil || len(cases) == 0 {
 		t.Fatalf("사례 파일 읽기: %v", err)
 	}
 	for _, c := range cases {
-		task := Task{Title: "x", Start: c.Start, Due: c.Due, Repeat: c.Repeat}
-		next, ok := task.NextOccurrence(c.Today, isOff)
-		if !ok || next.Start != c.WantStart || next.Due != c.WantDue {
-			t.Errorf("%s: %s~%s (%v), 기대 %s~%s", c.Name, next.Start, next.Due, ok, c.WantStart, c.WantDue)
+		series := Task{Title: "x", Start: c.Start, Due: c.Due, Repeat: c.Repeat, RepeatUntil: c.Until, Skips: c.Skips}
+		taken := map[string]bool{}
+		for _, d := range c.Taken {
+			taken[d] = true
 		}
+		got := series.OccurrenceStarts(c.From, c.To, taken, isOff)
+		if !slices.Equal(got, c.Want) && !(len(got) == 0 && len(c.Want) == 0) {
+			t.Errorf("%s: %v, 기대 %v", c.Name, got, c.Want)
+		}
+	}
+
+	// 기간 길이는 원본을 따른다. 예외 건 · 평범한 업무는 펼치지 않는다.
+	sprint := Task{Start: "2026-12-03", Due: "2026-12-08", Repeat: RepeatWeekly}
+	if due := sprint.OccurrenceDue("2026-12-10"); due != "2026-12-15" {
+		t.Fatalf("마감일 = %s", due)
+	}
+	exception := sprint
+	exception.SeriesID = 3
+	if exception.IsSeries() || len(exception.OccurrenceStarts("2026-12-01", "2026-12-31", nil, isOff)) != 0 {
+		t.Fatal("예외 건은 원본이 아니다")
+	}
+	taken := TakenDates([]Task{{SeriesID: 3, SeriesDate: "2026-12-10"}, {ID: 3}, {SeriesID: 3, SeriesDate: "2026-12-17"}})
+	if len(taken) != 1 || !taken[3]["2026-12-10"] || !taken[3]["2026-12-17"] {
+		t.Fatalf("TakenDates = %v", taken)
+	}
+}
+
+func TestSplitForSeries(t *testing.T) {
+	title, status, start := "새 제목", StatusDone, "2026-12-09"
+	series, seriesOK, one, oneOK := TaskPatch{Title: &title, Status: &status, Start: &start, Due: &start}.SplitForSeries()
+	if !seriesOK || !oneOK || series.Title != &title || series.Status != nil || one.Status != &status || one.Start != &start || one.Title != nil {
+		t.Fatalf("나누기 = %+v / %+v", series, one)
+	}
+	if _, seriesOK, _, oneOK := (TaskPatch{}).SplitForSeries(); seriesOK || oneOK {
+		t.Fatal("빈 patch 는 고칠 것이 없다")
 	}
 }
 

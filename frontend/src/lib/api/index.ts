@@ -17,10 +17,11 @@ export { Kind, Repeat, Status } from "../../../bindings/work-planner/internal/do
 export type { BackupInfo, Check, Chip, Log, Settings, TaskInput };
 
 /** 업무 한 건. Go 가 보내는 모양에서 딸린 목록의 null 을 빈 배열로 바꾼 것이다. */
-export type Task = Omit<RawTask, "chipIds" | "checks" | "logs"> & {
+export type Task = Omit<RawTask, "chipIds" | "checks" | "logs" | "skips"> & {
   chipIds: number[];
   checks: Check[];
   logs: Log[];
+  skips: string[];
 };
 
 /** 업무에서 고칠 항목만 담는다. 담지 않은 항목은 그대로 남는다. */
@@ -28,6 +29,9 @@ export type TaskPatch = Partial<{ [K in keyof RawPatch]: NonNullable<RawPatch[K]
 
 /** 내보내기 파일 형식 */
 export type ExportFormat = "csv" | "json";
+
+/** 반복 날짜 지우기의 범위: 이 날만 · 이 날부터 · 모든 반복 */
+export type DeleteScope = "one" | "following" | "all";
 
 const NO_CHANGE: RawPatch = {
   kind: null,
@@ -43,14 +47,17 @@ const NO_CHANGE: RawPatch = {
   chipIds: null,
 };
 
-const clean = (t: RawTask): Task => ({ ...t, chipIds: t.chipIds ?? [], checks: t.checks ?? [], logs: t.logs ?? [] });
+const clean = (t: RawTask): Task => ({ ...t, chipIds: t.chipIds ?? [], checks: t.checks ?? [], logs: t.logs ?? [], skips: t.skips ?? [] });
 
 export const api = {
   tasks: {
     list: async (): Promise<Task[]> => ((await TaskService.List()) ?? []).map(clean),
     create: async (input: TaskInput): Promise<Task> => clean(await TaskService.Create(input)),
-    /** 반복 업무를 끝내서 다음 건이 생겼으면 그 건의 시작일(YYYY-MM-DD)을, 아니면 빈 글자를 돌려준다. */
-    update: (id: number, patch: TaskPatch): Promise<string> => TaskService.Update(id, { ...NO_CHANGE, ...patch }),
+    update: (id: number, patch: TaskPatch): Promise<void> => TaskService.Update(id, { ...NO_CHANGE, ...patch }),
+    /** 반복 원본(seriesId)의 반복 날짜 date 를 예외 건(실제 업무)으로 만들어 돌려준다. 이미 있으면 그 건 */
+    occurrence: async (seriesId: number, date: string): Promise<Task> => clean(await TaskService.Occurrence(seriesId, date)),
+    /** 반복 날짜의 예외 건을 scope("one" 이 날만 · "following" 이 날부터 · "all" 모두)만큼 지운다 */
+    deleteOccurrence: (id: number, scope: DeleteScope): Promise<void> => TaskService.DeleteOccurrence(id, scope),
     /** 사본을 만들어 돌려준다. 상태는 대기로 돌아가고 반복은 꺼진다. */
     duplicate: async (id: number): Promise<Task> => clean(await TaskService.Duplicate(id)),
     delete: (id: number): Promise<void> => TaskService.Delete(id),

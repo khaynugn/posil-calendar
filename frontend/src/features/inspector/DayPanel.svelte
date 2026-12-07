@@ -1,8 +1,8 @@
-<!-- 고른 날짜의 정리: 일정, 기한 지남(오늘만), 할 일, 완료, 반복 예정 -->
+<!-- 고른 날짜의 정리: 일정, 기한 지남(오늘만), 할 일, 완료. 반복은 원본을 그 날짜로 펼쳐 함께 넣는다 -->
 <script lang="ts">
   import { addDays, toDate, weekdayName, weekStart, type ISODate } from "$lib/core/dates";
-  import { isActiveOn, laneOrder } from "$lib/core/layout";
-  import { itemKey, plannedBetween } from "$lib/core/repeat";
+  import { laneOrder } from "$lib/core/layout";
+  import { expandSeries, itemKey } from "$lib/core/repeat";
   import { calendarItems, summarizeDay, filterTasks } from "$lib/core/tasks";
   import { actions } from "$lib/state/actions";
   import { clock } from "$lib/state/clock.svelte";
@@ -23,14 +23,15 @@
   const date = $derived(toDate(day));
   const isOff = $derived(prefs.skipOffDays ? data.isOffDay : () => false);
   const tasks = $derived(filterTasks(data.tasks, ui));
-  const summary = $derived(summarizeDay(tasks, day, clock.today, isOff));
-  // 반복 업무의 앞으로 올 건 중 이날에 걸치는 것 (저장된 것은 지금 건 하나라 위 묶음에는 없다)
-  const planned = $derived(plannedBetween(tasks, clock.today, day, day, data.isOffDay).filter((t) => isActiveOn(t, day, isOff)));
+  const series = $derived(filterTasks(data.series, ui));
+  // 반복 날짜: 이날에 걸치는 것. 오늘을 볼 때는 기한 지남을 셀 수 있게 첫 반복 날짜부터 펼친다 (끝내지 않은 지난 날짜는 모두 기한 지남).
+  const from = $derived(day === clock.today ? series.reduce((min, s) => (s.start < min ? s.start : min), day) : day);
+  const all = $derived([...tasks, ...expandSeries(series, data.tasks, from, day, data.isOffDay)]);
+  const summary = $derived(summarizeDay(all, day, clock.today, isOff));
   // 목록은 달력의 그 날짜 칸에 보이는 위에서 아래 순서를 따른다. 달력(MonthGrid)이 그 주에 그리는 것과 같은 목록으로 줄을 다시 배정해 쓴다.
   const ws = $derived(weekStart(day, prefs.weekFirst));
   const order = $derived.by(() => {
-    const shown = calendarItems(tasks, ui.hideDone);
-    return laneOrder([...shown, ...plannedBetween(shown, clock.today, ws, addDays(ws, 6), data.isOffDay)], ws, itemKey);
+    return laneOrder([...calendarItems(tasks, ui.hideDone), ...expandSeries(series, data.tasks, ws, addDays(ws, 6), data.isOffDay)], ws, itemKey);
   });
   const groups = $derived(
     [
@@ -38,7 +39,6 @@
       { name: "기한 지남", tone: "late", tasks: summary.overdue },
       { name: "할 일", tone: "", tasks: [...summary.todo].sort(order) },
       { name: "완료", tone: "finished", tasks: [...summary.done].sort(order) },
-      { name: "예정", tone: "", tasks: [...planned].sort(order) },
     ].filter((g) => g.tasks.length > 0),
   );
 </script>

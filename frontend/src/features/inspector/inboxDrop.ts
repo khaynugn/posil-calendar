@@ -22,7 +22,7 @@ export function inboxDrop(node: HTMLElement) {
     if (!task || !canDropToInbox()) return;
     e.preventDefault();
     drag.endMove();
-    actions.setRange(task.id, { start: "", due: "" });
+    actions.moveTo(task, { start: "", due: "" });
   };
   node.addEventListener("dragover", over);
   node.addEventListener("dragleave", leave);

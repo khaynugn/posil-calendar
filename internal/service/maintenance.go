@@ -25,7 +25,7 @@ const (
 	keyBackupFailedSlot = "state.backup_failed_slot" // 자동 백업 실패를 마지막으로 알린 차례의 날짜
 )
 
-// Maintenance 는 프로그램이 떠 있는 동안 때가 되면 하는 일을 맡는다: 반복 업무의 다음 건 만들기, 기한 알림, 자동 백업.
+// Maintenance 는 프로그램이 떠 있는 동안 때가 되면 하는 일을 맡는다: 기한 알림, 자동 백업.
 // 화면이 부르는 API 가 아니다. main 이 1분마다 Tick 을 부른다.
 type Maintenance struct {
 	store    *store.Store
@@ -34,9 +34,6 @@ type Maintenance struct {
 	settings *SettingsService
 	system   System
 	now      func() time.Time
-
-	// 반복 업무를 마지막으로 살핀 날짜. 살피는 일은 여러 번 해도 결과가 같아서 저장하지 않는다 (켤 때마다 한 번 살핀다).
-	spawnedOn string
 }
 
 func NewMaintenance(st *store.Store, tasks *TaskService, backup *BackupService, settings *SettingsService, system System) *Maintenance {
@@ -49,21 +46,13 @@ func (m *Maintenance) Tick(ctx context.Context) {
 	now := m.now()
 	today := now.Format(domain.DateLayout)
 
-	if m.spawnedOn != today {
-		if err := m.tasks.spawnDue(ctx); err != nil {
-			slog.Error("반복 업무의 다음 건을 만들지 못했습니다", "error", err)
-		} else {
-			m.spawnedOn = today
-		}
-	}
-
 	settings, err := m.settings.Get(ctx)
 	if err != nil {
 		slog.Error("설정을 읽지 못해 알림 · 자동 백업을 건너뜁니다", "error", err)
 		return
 	}
 	if settings.DueReminder && now.Hour() >= reminderHour && m.oncePer(ctx, keyRemindedOn, today) {
-		if err := m.remind(ctx, today); err != nil {
+		if err := m.remind(ctx, today, settings.IsOffDay); err != nil {
 			slog.Error("기한 알림을 띄우지 못했습니다", "error", err)
 		}
 	}
@@ -88,12 +77,12 @@ func (m *Maintenance) oncePer(ctx context.Context, key, mark string) bool {
 }
 
 // remind 는 오늘이 기한인 업무와 기한이 지난 업무를 Windows 알림으로 알린다. 해당하는 업무가 없으면 띄우지 않는다.
-func (m *Maintenance) remind(ctx context.Context, today string) error {
+func (m *Maintenance) remind(ctx context.Context, today string, isOff func(string) bool) error {
 	tasks, err := m.tasks.List(ctx)
 	if err != nil {
 		return err
 	}
-	title, body := dueSummary(tasks, today)
+	title, body := dueSummary(tasks, today, isOff)
 	if title == "" {
 		return nil
 	}
@@ -101,17 +90,28 @@ func (m *Maintenance) remind(ctx context.Context, today string) error {
 }
 
 // dueSummary 는 기한 알림의 제목과 본문을 만든다. 알릴 것이 없으면 둘 다 빈 글자다.
-func dueSummary(tasks []domain.Task, today string) (title, body string) {
+// 반복 업무는 원본 대신 오늘까지의 반복 날짜(예외 건이 없는 날짜)를 하나씩 센다. 끝내지 않은 지난 날짜는 모두 기한 지남이다.
+func dueSummary(tasks []domain.Task, today string, isOff func(string) bool) (title, body string) {
 	var dueToday, overdue []string
+	add := func(t domain.Task, due string) {
+		switch {
+		case due == today:
+			dueToday = append(dueToday, shorten(t.Title, reminderTitleRunes))
+		case due < today:
+			overdue = append(overdue, shorten(t.Title, reminderTitleRunes))
+		}
+	}
+	taken := domain.TakenDates(tasks)
 	for _, t := range tasks {
 		if t.Status == domain.StatusDone || t.Kind == domain.KindEvent || t.Due == "" {
 			continue
 		}
-		switch {
-		case t.Due == today:
-			dueToday = append(dueToday, shorten(t.Title, reminderTitleRunes))
-		case t.Due < today:
-			overdue = append(overdue, shorten(t.Title, reminderTitleRunes))
+		if !t.IsSeries() {
+			add(t, t.Due)
+			continue
+		}
+		for _, start := range t.OccurrenceStarts(t.Start, today, taken[t.ID], isOff) {
+			add(t, t.OccurrenceDue(start))
 		}
 	}
 	var parts []string
