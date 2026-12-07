@@ -1,9 +1,9 @@
 <!--
   업무 한 건의 상세. 칸을 고치면 바로 저장된다 (글 칸은 Enter 를 누르거나 칸을 벗어날 때).
-  맨 위 「분류」는 업무 · 일정이다. 상태는 업무에만 있어서 일정이면 「상태」 줄을 감춘다.
+  맨 위의 두 단추로 분류(업무 · 일정)를 고른다. 상태는 업무에만 있어서 일정이면 「상태」 줄을 감춘다.
   속성은 「아이콘 · 이름 · 값」 줄로 놓는다. 분류 · 상태 · 우선순위 · 시각 · 반복 · 칩은 값을 누르면 그 아래에 목록이 떠서 다른 줄을 덮고,
   날짜 달력은 오른쪽 칸 너비를 거의 다 써서 떠 있으면 칸 밖으로 잘리므로 그 줄 아래에 펼친다.
-  하루짜리는 「일정」 한 줄(날짜, 시작 ~ 종료 시각, + 마감), 기간이면 「시작」 · 「마감」 두 줄(각각 날짜와 시각)이다.
+  하루짜리는 「날짜」 한 줄(날짜, 시작 ~ 종료 시각, + 마감), 기간이면 「시작」 · 「마감」 두 줄(각각 날짜와 시각)이다.
 -->
 <script lang="ts">
   import { onMount } from "svelte";
@@ -55,11 +55,10 @@
   let titleInput: HTMLInputElement | undefined = $state();
   let newChip = $state("");
   /** 펼친 목록 · 달력. 한 번에 하나만 연다 */
-  type Open = "kind" | "status" | "priority" | "repeat" | "chips" | "start" | "due" | "startTime" | "dueTime";
+  type Open = "status" | "priority" | "repeat" | "chips" | "start" | "due" | "startTime" | "dueTime";
   let open = $state<Open | null>(null);
 
   const multiDay = $derived(task.start !== "" && task.start !== task.due);
-  const kindOption = $derived(KIND_OPTIONS.find((o) => o.value === task.kind) ?? KIND_OPTIONS[0]);
   const attached = $derived(data.chips.filter((chip) => task.chipIds.includes(chip.id)));
   const progress = $derived(checkProgress(task));
   // 메모는 최근 것이 위로 온다. 상태 변경처럼 프로그램이 남긴 기록은 여기에 보여 주지 않는다.
@@ -200,6 +199,15 @@
 </header>
 
 <div class="body">
+  <div class="kinds" role="radiogroup" aria-label="분류">
+    {#each KIND_OPTIONS as o (o.value)}
+      {@const on = o.value === task.kind}
+      <button type="button" role="radio" aria-checked={on} class:on onclick={() => actions.setKind(task, o.value)}>
+        <Icon name={o.icon} size={16} />{o.label}
+      </button>
+    {/each}
+  </div>
+
   <input
     class="title"
     bind:this={titleInput}
@@ -213,26 +221,6 @@
 
   <!-- 속성 목록: 아이콘 · 이름 · 값. 값을 누르면 목록이 뜨거나(상태 · 우선순위 · 반복 · 칩) 이 칸 안에 달력 · 시간 목록이 펼쳐진다 -->
   <div class="props">
-    <Icon name="kind" />
-    <span class="name">분류</span>
-    <span class="anchor" data-popover-anchor>
-      <button type="button" class="value" class:open={open === "kind"} aria-expanded={open === "kind"} onclick={() => toggle("kind")}>
-        <Icon name={kindOption.icon} size={16} />{kindOption.label}
-      </button>
-      {#if open === "kind"}
-        <ListMenu
-          items={KIND_OPTIONS}
-          isSelected={(o) => o.value === task.kind}
-          onpick={(o) => {
-            open = null;
-            actions.setKind(task, o.value);
-          }}
-        >
-          {#snippet children(o)}<Icon name={o.icon} size={16} />{o.label}{/snippet}
-        </ListMenu>
-      {/if}
-    </span>
-
     <!-- 상태는 업무에만 있다 -->
     {#if !isEvent(task)}
       <Icon name="status" />
@@ -275,8 +263,8 @@
     </span>
 
     <!--
-      날짜 미정: 「일정」 한 줄뿐이다.
-      하루짜리: 「일정」(날짜) · 「시간」(시작 ~ 종료) · 「마감 추가」 세 줄. 마감 추가에서 다른 날을 고르면 바로 기간 모양이 된다.
+      날짜 미정: 「날짜」 한 줄뿐이다.
+      하루짜리: 「날짜」 · 「시간」(시작 ~ 종료) · 「마감 추가」 세 줄. 마감 추가에서 다른 날을 고르면 바로 기간 모양이 된다.
       기간: 「시작」 · 「마감」 두 줄에 각각 날짜와 시각. 종료 시각과 마감 시각은 같은 값(dueTime)이다.
     -->
     {#if multiDay}
@@ -297,7 +285,7 @@
       {#if open === "due"}{@render datePicker("due")}{/if}
     {:else}
       <Icon name="calendar" />
-      <span class="name">일정</span>
+      <span class="name">날짜</span>
       <span class="line">{@render dateButton("start")}</span>
       {#if open === "start"}{@render datePicker("start")}{/if}
       {#if task.start}
@@ -392,6 +380,45 @@
     overflow: auto;
     padding: 0 20px 26px;
     scrollbar-width: none;
+  }
+  /* 분류: 칸 너비를 반씩 나눈 두 단추. 고른 쪽은 흰 바탕을 띄우고 보라 글자 */
+  .kinds {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    margin: 4px 0 14px;
+    padding: 4px;
+    border-radius: 12px;
+    background: var(--fill);
+  }
+  .kinds button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    height: 36px;
+    border-radius: 9px;
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--tx-3);
+    transition:
+      background 0.15s,
+      color 0.15s;
+  }
+  .kinds button:hover:not(.on) {
+    color: var(--tx-2);
+  }
+  .kinds .on {
+    background: var(--surface);
+    color: var(--ac);
+    font-weight: 600;
+    box-shadow:
+      0 0 0 1px rgb(0 0 0 / 0.04),
+      0 1px 3px rgb(0 0 0 / 0.09);
+  }
+  .kinds button:focus-visible {
+    outline: 2px solid var(--ac);
+    outline-offset: 1px;
   }
   .title {
     width: 100%;
