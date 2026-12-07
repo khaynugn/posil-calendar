@@ -163,7 +163,7 @@
     title={!lastBackup ? "아직 백업하지 않았습니다" : backupStale ? `백업한 지 ${backupAge}일 지났습니다` : "마지막 백업"}
     onclick={() => (ui.screen = "settings")}
   >
-    <Icon name={backupStale ? "bang" : "checkCircle"} size={15} />{lastBackup ? `백업 ${lastBackup}` : "백업 없음"}
+    <Icon name={backupStale ? "important" : "checkCircle"} size={15} />{lastBackup ? `백업 ${lastBackup}` : "백업 없음"}
   </button>
 </nav>
 
