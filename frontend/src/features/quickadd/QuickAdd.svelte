@@ -8,7 +8,7 @@
   시간 · 우선순위 · 칩은 글에서 읽지 않는다 (「3시 방향 점검」 같은 제목을 잘못 읽지 않게). 칩은 추가한 뒤 업무 상세에서 붙인다.
   「일정」 단추를 켜고 넣으면 끝낼 필요가 없는 일정(반차 · 회의 등)이 된다. 기한이 지나도 기한 지남에 뜨지 않는다.
   종료 시각은 시작 시각이 있어야 고를 수 있다. 하루짜리면 그날 끝나는 시각, 기간이면 마감일의 시각이다 (업무 상세와 같은 규칙).
-  팝업(달력 · 시간 목록 · 우선순위)은 달력 머리 줄에서는 단추 아래에 떠 있고, 빠른 입력 창에서는 입력 카드(.sheet) 아래의 투명한 자리에 따로 뜬다
+  팝업(달력 · 시간 목록 · 우선순위)은 달력 머리 줄에서는 단추 아래에 떠 있고, 빠른 입력 창에서는 입력칸 아래의 투명한 자리에 따로 뜬다
   (창 밖으로는 띄울 수 없어서 흐름 안에 두고, QuickWindow 가 늘어난 높이에 창을 맞춘다).
 -->
 <script lang="ts">
@@ -28,7 +28,7 @@
   import TimePicker from "$lib/ui/TimePicker.svelte";
 
   interface Props {
-    /** inline: 달력 머리 줄에 놓이는 한 줄 모양, window: 빠른 입력 창 안의 두 줄 모양 */
+    /** inline: 달력 머리 줄, window: 빠른 입력 창. 둘 다 한 줄이고, 창에서는 팝업을 입력칸 아래에 펼치고 「추가」 단추를 둔다 */
     variant?: "inline" | "window";
     /** 저장을 마친 뒤 불린다 */
     onadded?: (task: Task) => void;
@@ -73,8 +73,8 @@
 
   /** 팝업을 카드 아래에 펼치는지 (빠른 입력 창) */
   const docked = $derived(variant === "window");
-  /** 달력 머리 줄은 한 줄이라, 일정 칩에 값이 둘 이상(기간이거나 시각이 있음)이면 두 줄로 쌓아 입력 칸이 좁아지지 않게 한다 */
-  const stacked = $derived(!docked && start !== "" && (!oneDay || time !== ""));
+  /** 한 줄이라, 일정 칩에 값이 둘 이상(기간이거나 시각이 있음)이면 칩 안을 두 줄로 쌓아 입력 칸이 좁아지지 않게 한다 */
+  const stacked = $derived(start !== "" && (!oneDay || time !== ""));
 
   /** 입력한 글을 날짜로 읽은 말(read)과 나머지로 나눈 조각. 입력 칸 뒤에 겹쳐서 읽은 말에만 옅은 바탕을 깐다 */
   const pieces = $derived.by(() => {
@@ -297,9 +297,7 @@
 {/snippet}
 
 <div class="quickadd {variant}" bind:this={root}>
-  <!-- 입력 카드: 빠른 입력 창에서는 입력 줄과 값 줄을 둥근 흰 카드로 감싼다 (팝업은 카드 밖) -->
-  <div class="sheet">
-    <div class="box">
+  <div class="box">
       <!-- 분류(업무 · 일정): 누를 때마다 바뀐다. 일정은 끝낼 필요가 없어 기한 지남에 뜨지 않는다 -->
       <button
         type="button"
@@ -381,7 +379,6 @@
           <button type="button" class="submit" class:ready={parsed.title !== ""} title="추가 (Enter)" aria-disabled={parsed.title === ""} onclick={submit}>추가<kbd>↵</kbd></button>
         {/if}
       </div>
-    </div>
   </div>
 
   {#if docked && popover}
@@ -396,37 +393,54 @@
     min-width: 0;
   }
   /*
-    빠른 입력 창은 두 줄: 위는 입력 칸, 아래는 값 줄(일정 칩 · 우선순위 · 추가). 값을 다 골라도 입력 칸이 좁아지지 않는다.
-    분류 단추(업무 · 일정)는 왼쪽 칸에서 두 줄의 세로 가운데에 둔다. 입력 칸과 값 줄은 오른쪽 칸에 같은 왼쪽 선으로 쌓는다.
-    달력 머리 줄(.inline)은 한 줄: 같은 칸 나누기에 값 줄을 오른쪽 셋째 칸으로 옮긴다.
+    한 줄: 분류 단추 · 입력 칸 · 값(일정 칩 · 중요, 창에서는 「추가」까지). 달력 머리 줄과 빠른 입력 창이 같은 모양이다.
+    평소엔 옅은 칸이고 커서가 들어오면 그라데이션 테두리. 빠른 입력 창은 뜨는 동안 늘 그 모양이다.
 
-    세로 가운데 맞추기: 값 줄의 단추 · 칩은 높이가 홀수(27px)이고 그 안의 아이콘도 홀수(15px)다.
+    세로 가운데 맞추기: 값 줄의 단추 · 칩은 높이가 홀수(27 · 29px)이고 그 안의 아이콘도 홀수(15px)다.
     12.5 · 13px 글자는 숫자가 9줄, 한글이 11줄로 그려져서 짝수 높이에서는 위가 1px 좁아진다 (ChipPill 의 설명 참고).
-    그래서 달력 머리 줄의 입력 상자도 안쪽 높이가 홀수(43px)가 되게 47px 로 둔다.
+    그래서 입력 상자도 안쪽 높이가 홀수(43px)가 되게 47px 로 둔다. 모서리는 높이의 절반(양 끝이 반원)이다.
   */
   .box {
     /* 너비를 재는 기준(container)이 되면 쌓임 맥락도 따로 생긴다. 떠 있는 팝업이 달력 위에 오도록 순서를 준다. */
     position: relative;
     z-index: 7;
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
-    gap: 5px 12px;
+    column-gap: 12px;
+    height: 47px;
+    padding: 0 7px 0 8px;
     border: 2px solid transparent;
+    border-radius: 24px;
+    background: var(--fill);
     container: quickadd / inline-size;
+  }
+  .box:focus-within,
+  .window .box {
+    background:
+      linear-gradient(#fff, #fff) padding-box,
+      var(--ring) border-box;
+    box-shadow:
+      0 0 0 5px oklch(0.93 0.045 285 / 0.75),
+      0 12px 30px oklch(0.6 0.16 285 / 0.18);
+  }
+  /* 빠른 입력 창은 투명한 창 안에 떠 있어서, 그림자가 창 둘레 여백(QuickWindow .card: 위 12 · 양옆 18 · 아래 24px) 안에 들어가게 줄인다 */
+  .window .box {
+    box-shadow:
+      0 0 0 5px oklch(0.93 0.045 285 / 0.75),
+      0 6px 18px rgb(16 24 40 / 0.16);
   }
   /* label 은 칸 나누기에 끼지 않는다 */
   .entry {
     display: contents;
   }
-  /* 분류 단추: 옅은 보라 바탕에 보라 글자. 높이는 홀수(31 · 27px)라 13px 한글과 15px 아이콘이 정가운데에 선다 */
+  /* 분류 단추: 옅은 보라 바탕에 보라 글자. 높이는 홀수(27px)라 13px 한글과 15px 아이콘이 정가운데에 선다 */
   .kind {
-    grid-row: 1 / span 2;
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    height: 31px;
-    padding: 0 11px 0 9px;
+    height: 27px;
+    padding: 0 9px 0 7px;
     border-radius: 999px;
     background: var(--ac-soft);
     color: var(--ac);
@@ -442,12 +456,16 @@
     outline: 2px solid var(--ac);
     outline-offset: 1px;
   }
-  /* 입력 칸과 그 뒤에 겹친 바탕(.mirror)은 글꼴 · 크기가 같아야 글자와 바탕이 어긋나지 않는다. 둘 다 이 칸의 것을 물려받는다 */
+  /*
+    입력 칸과 그 뒤에 겹친 바탕(.mirror)은 글꼴 · 크기가 같아야 글자와 바탕이 어긋나지 않는다. 둘 다 이 칸의 것을 물려받는다.
+    15px 글자는 줄 높이만으로는 0.5px 위에 놓여서 위 여백 1px 로 내린다. 뒤에 겹친 바탕도 같이 내린다
+  */
   .field {
-    grid-column: 2;
     position: relative;
     min-width: 0;
-    height: 30px;
+    height: 31px;
+    padding-top: 1px;
+    font-size: 15px;
     line-height: 30px;
   }
   input {
@@ -466,7 +484,7 @@
   /* 날짜로 읽은 말의 옅은 바탕. 글자는 위의 입력 칸이 그리므로 여기 글자는 보이지 않게 둔다 */
   .mirror {
     position: absolute;
-    inset: 0;
+    inset: 1px 0 0;
     overflow: hidden;
     white-space: pre;
     color: transparent;
@@ -481,18 +499,12 @@
     color: transparent;
   }
 
-  /*
-    값 줄. 첫 단추의 아이콘이 입력 글자와 같은 세로줄에 오게 단추 안 여백(8px)만큼 왼쪽으로 당긴다.
-    바탕이 있는 일정 칩은 당긴 만큼 다시 민다 (칩의 왼쪽 끝이 입력 글자와 맞는다).
-  */
+  /* 값 줄: 입력 칸 오른쪽 */
   .values {
-    grid-column: 2;
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 2px;
     min-width: 0;
-    height: 27px;
-    margin-left: -8px;
   }
   .anchor {
     position: relative;
@@ -503,7 +515,7 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    height: 27px;
+    height: 29px;
     padding: 0 8px;
     border-radius: 9px;
     font-size: 13px;
@@ -533,7 +545,6 @@
   .sched {
     display: inline-flex;
     height: 27px;
-    margin-left: 8px;
     border-radius: 14px;
     font-size: 12.5px;
     font-weight: 500;
@@ -580,7 +591,7 @@
     opacity: 0.55;
   }
   /*
-    두 줄로 쌓은 일정 칩 (달력 머리 줄에서 기간이나 시각을 고른 경우). 줄마다 조각이 가운데로 모인다.
+    두 줄로 쌓은 일정 칩 (기간이나 시각을 고른 경우). 줄마다 조각이 가운데로 모인다.
     12px 글자는 줄 높이만으로는 0.5px 위에 놓여서 위 여백 1px 로 내린다 (윗줄 숫자의 위와 아랫줄 숫자의 아래가 같은 여백이 된다).
   */
   .stacked {
@@ -631,7 +642,6 @@
     align-items: center;
     gap: 6px;
     height: 27px;
-    margin-left: auto;
     padding: 0 2px 0 10px;
     border-radius: 9px;
     font-size: 12.5px;
@@ -658,87 +668,6 @@
     background: var(--ac-soft);
   }
 
-  /* 달력 머리 줄: 평소엔 옅은 칸, 커서가 들어오면 그라데이션 테두리 */
-  /* 한 줄이라 모서리는 높이의 절반(양 끝이 반원) */
-  .inline .box {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    height: 47px;
-    padding: 0 7px 0 8px;
-    border-radius: 24px;
-    background: var(--fill);
-  }
-  .inline .values {
-    grid-column: 3;
-    grid-row: 1;
-    gap: 2px;
-    height: auto;
-    margin-left: 0;
-  }
-  .inline .ghost {
-    height: 29px;
-  }
-  .inline .sched {
-    margin-left: 0;
-  }
-  .inline .box:focus-within {
-    background:
-      linear-gradient(#fff, #fff) padding-box,
-      var(--ring) border-box;
-    box-shadow:
-      0 0 0 5px oklch(0.93 0.045 285 / 0.75),
-      0 12px 30px oklch(0.6 0.16 285 / 0.18);
-  }
-  .inline .kind {
-    grid-row: 1;
-    height: 27px;
-    padding: 0 9px 0 7px;
-  }
-  /* 15px 글자는 줄 높이만으로는 0.5px 위에 놓여서 위 여백 1px 로 내린다. 뒤에 겹친 바탕(.mirror)도 같이 내린다 */
-  .inline .field {
-    height: 31px;
-    padding-top: 1px;
-    font-size: 15px;
-  }
-  .inline .mirror {
-    top: 1px;
-  }
-
-  /*
-    빠른 입력 창의 입력 카드: 창은 투명하고 이 카드가 흰 바탕 · 그라데이션 테두리 · 그림자를 그린다.
-    팝업처럼 불투명하게 두어 뒤 화면의 글자가 비치지 않고, 그림자로 카드와 팝업이 둘 다 떠 있어 보이게 한다.
-    그림자가 들어갈 자리는 QuickWindow 의 .card 여백이 남긴다 (위 12 · 양옆 18 · 아래 24px).
-  */
-  .window .sheet {
-    position: relative;
-    padding: 4px 8px;
-    border-radius: 20px;
-    background: var(--surface);
-    box-shadow: 0 6px 18px rgb(16 24 40 / 0.16);
-  }
-  /* 그라데이션 테두리: 안쪽을 비워 테두리만 남긴다 */
-  .window .sheet::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    padding: 2px;
-    border-radius: inherit;
-    background: var(--ring);
-    mask:
-      linear-gradient(#000 0 0) content-box,
-      linear-gradient(#000 0 0);
-    mask-composite: exclude;
-    pointer-events: none;
-  }
-  .window .box {
-    padding: 4px;
-  }
-  .window .field {
-    font-size: 16px;
-    font-weight: 500;
-  }
-  .window input::placeholder {
-    font-weight: 400;
-  }
   /* 입력 카드 아래 투명한 자리에 뜬 팝업. 가로 자리는 dockUnder 가 정한다. 아래 여백은 QuickWindow 의 .card 아래 여백(24px)과 합쳐 팝업 그림자가 잘리지 않을 만큼 둔다 */
   .drawer {
     display: flex;
