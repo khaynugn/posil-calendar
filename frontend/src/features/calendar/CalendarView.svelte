@@ -63,7 +63,9 @@
     달력이 좁아지면 가운데 맞추기를 그만두고 양옆을 내용 너비로 줄여 한 줄을 지킨다.
   -->
   <header class="head">
+    <!-- 달 이름 양옆에 이전 달 · 다음 달 화살표 -->
     <div class="side left">
+      <IconButton icon="chevronLeft" title="이전 달" onclick={() => ui.shiftMonth(-1)} />
       <!-- data-keep-selection: 달 목록을 누르는 것은 "달력 바깥을 눌러 날짜 선택 풀기"로 치지 않는다 (MainWindow) -->
       <div class="anchor" bind:this={anchor} data-keep-selection>
         <h2>
@@ -79,7 +81,6 @@
           <MonthPicker value={ui.month} today={clock.today} onpick={pickMonth} />
         {/if}
       </div>
-      <IconButton icon="chevronLeft" title="이전 달" onclick={() => ui.shiftMonth(-1)} />
       <IconButton icon="chevronRight" title="다음 달" onclick={() => ui.shiftMonth(1)} />
     </div>
     <div class="add">
@@ -113,7 +114,7 @@
     flex: none;
     display: grid;
     /*
-      양옆 칸은 내용이 더 긴 왼쪽("12월 2026" + 화살표 둘)에 맞춘 같은 너비다.
+      양옆 칸은 내용이 더 긴 왼쪽(화살표 · "12월 2026" · 화살표)에 맞춘 같은 너비다.
       내용 너비에 맡기면 왼쪽이 오른쪽보다 넓어져 입력 칸이 그만큼 오른쪽으로 밀린다.
     */
     grid-template-columns: var(--side) minmax(0, 620px) var(--side);
@@ -127,7 +128,7 @@
   .side {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 2px;
   }
   .right {
     justify-content: flex-end;
@@ -136,7 +137,6 @@
   .anchor {
     position: relative;
     flex: none;
-    margin-right: 12px;
   }
   h2 {
     margin: 0;
@@ -146,13 +146,13 @@
     font-variant-numeric: tabular-nums;
   }
   .title {
-    /* 달이 바뀌어도 옆의 화살표가 움직이지 않게 너비를 고정한다. 가장 넓은 "12월 2026" 이 120px 이다 */
-    width: 121px;
+    /* 달이 바뀌어도 양옆 화살표가 움직이지 않게 너비를 고정하고 이름을 가운데에 둔다. 가장 넓은 "12월 2026" 이 120px 이다 */
+    width: 129px;
     /* 바뀌는 동안 나가는 이름과 들어오는 이름을 같은 자리에 겹쳐 두고, 위아래로 삐져나온 부분은 가린다 */
     display: grid;
     overflow: hidden;
     font-weight: inherit;
-    text-align: left;
+    text-align: center;
     border-radius: 8px;
   }
   .title:hover .year,
