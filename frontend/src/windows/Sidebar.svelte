@@ -114,10 +114,11 @@
       <span class="count">{kindCount[k.kind] || ""}</span>
     </button>
   {/each}
-  <!-- 끝낸 업무를 빼고 보기. 분류 · 칩 걸러 보기와 함께 걸린다. 수는 위 「업무」와 같아서 적지 않는다 -->
+  <!-- 끝낸 업무를 빼고 보기. 분류 · 칩 걸러 보기와 함께 걸린다. 수는 끝내지 않은 업무 수다 -->
   <button type="button" class="item" class:current={ui.hideDone} title="끝낸 업무 빼고 보기" aria-pressed={ui.hideDone} onclick={toggleHideDone}>
     <span class="kind-icon"><StatusIcon status={Status.StatusTodo} size={16} /></span>
     <span class="name">미완료</span>
+    <span class="count">{kindCount[Kind.KindTask] || ""}</span>
   </button>
 
   <div class="label">
