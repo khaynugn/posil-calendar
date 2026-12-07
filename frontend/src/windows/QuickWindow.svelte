@@ -14,8 +14,8 @@
   import Toast from "$lib/ui/Toast.svelte";
   import QuickAdd from "$features/quickadd/QuickAdd.svelte";
 
-  /** 추가 확인 알림을 보여 주는 시간(ms). 이 동안 입력 카드는 걷혀 있다 */
-  const CONFIRM_MS = 1100;
+  /** 추가 확인 알림을 보여 주는 시간(ms). 이 동안 입력칸은 걷혀 있다. 읽고 넘어갈 만큼 둔다 (1.1초는 너무 짧았다) */
+  const CONFIRM_MS = 1800;
 
   let quickAdd: ReturnType<typeof QuickAdd> | undefined = $state();
   /** 방금 추가해서 확인 알림만 보여 주는 중 */
