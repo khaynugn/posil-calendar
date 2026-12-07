@@ -23,6 +23,7 @@
   import { toast } from "$lib/state/toast.svelte";
   import DatePicker from "$lib/ui/DatePicker.svelte";
   import Icon from "$lib/ui/Icon.svelte";
+  import ImportantMark from "$lib/ui/ImportantMark.svelte";
   import type { IconName } from "$lib/ui/icons";
   import TimePicker from "$lib/ui/TimePicker.svelte";
 
@@ -369,9 +370,9 @@
           {#if !docked && popover}{@render popup(popover)}{/if}
         </span>
 
-        <!-- 중요 표시: 누를 때마다 켜고 끈다. 켜면 별을 칠한다 -->
-        <button type="button" class="ghost" class:starred={important} title="중요 표시" aria-pressed={important} onclick={() => (important = !important)}>
-          <span class="star"><Icon name="star" size={15} filled={important} /></span><span class="word">중요</span>
+        <!-- 중요 표시: 누를 때마다 켜고 끈다. 켜면 붉은 동그라미 -->
+        <button type="button" class="ghost" class:marked={important} title="중요 표시" aria-pressed={important} onclick={() => (important = !important)}>
+          <ImportantMark on={important} size={15} /><span class="word">중요</span>
         </button>
 
         {#if docked}
@@ -515,15 +516,9 @@
   .ghost.set {
     padding: 0 4px;
   }
-  /* 중요를 켜면 별만 노랗게 칠하고 글자는 진하게 */
-  .ghost.starred {
+  /* 중요를 켜면 글자를 진하게 (동그라미는 ImportantMark 가 붉게 칠한다) */
+  .ghost.marked {
     color: var(--tx);
-  }
-  .ghost.starred .star {
-    color: var(--amber);
-  }
-  .star {
-    display: grid;
   }
   .ghost:focus-visible,
   .zone:focus-visible,

@@ -22,6 +22,7 @@
   import Icon from "$lib/ui/Icon.svelte";
   import IconButton from "$lib/ui/IconButton.svelte";
   import ListMenu from "$lib/ui/ListMenu.svelte";
+  import ImportantMark from "$lib/ui/ImportantMark.svelte";
   import StatusIcon from "$lib/ui/StatusIcon.svelte";
   import TimePicker from "$lib/ui/TimePicker.svelte";
 
@@ -248,10 +249,10 @@
     {/if}
 
     <!-- 중요: 누를 때마다 켜고 끈다 -->
-    <Icon name="star" />
+    <Icon name="important" />
     <span class="name">중요</span>
     <button type="button" class="value" role="switch" aria-checked={task.important} onclick={() => actions.update(task.id, { important: !task.important })}>
-      <span class="star" class:on={task.important}><Icon name="star" size={16} filled={task.important} /></span>{task.important ? "중요" : "일반"}
+      <span class="mark"><ImportantMark on={task.important} size={16} /></span>{task.important ? "중요" : "일반"}
     </button>
 
     <!--
@@ -473,12 +474,10 @@
   .sizer {
     visibility: hidden;
   }
-  .star {
+  /* 꺼진 중요 표시(테두리 동그라미)는 흐린 글자색으로 */
+  .mark {
     display: grid;
     color: var(--tx-3);
-  }
-  .star.on {
-    color: var(--amber);
   }
   .drawer {
     grid-column: 1 / -1;

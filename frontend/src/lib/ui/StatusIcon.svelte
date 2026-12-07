@@ -16,7 +16,13 @@
 
 <span class="st {status}" style:width="{size}px" style:height="{size}px">
   {#if glyph}
-    <Icon name={glyph} size={Math.round(size * 0.58)} filled={glyph === "play"} strokeWidth={glyph === "play" ? 2 : 3.4} />
+    <!-- 재생 · 멈춤은 칠한 모양, 체크는 굵은 선. 멈춤 막대는 작으면 붙어 보여서 조금 크게 그린다 -->
+    <Icon
+      name={glyph}
+      size={Math.round(size * (glyph === "pause" ? 0.64 : 0.58))}
+      filled={glyph !== "check"}
+      strokeWidth={glyph === "play" ? 2 : glyph === "pause" ? 0 : 3.4}
+    />
   {/if}
 </span>
 

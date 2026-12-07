@@ -24,6 +24,7 @@
   import { ui } from "$lib/state/ui.svelte";
   import { isEvent, STATUS_LABEL } from "$lib/core/tasks";
   import Icon from "$lib/ui/Icon.svelte";
+  import ImportantMark from "$lib/ui/ImportantMark.svelte";
   import StatusIcon from "$lib/ui/StatusIcon.svelte";
   import type { Piece } from "./weekModel";
 
@@ -120,7 +121,7 @@
     <!-- 제목은 주마다 첫 덩어리에 다시 적지만, 시작 시각은 시작일이 든 덩어리에만 적는다 -->
     {#if piece.lead}{#if piece.startsHere && task.time}<span class="time">{task.time}</span>{/if}{task.title}{/if}
   </span>
-  {#if showFlag}<span class="flag" title="중요"><Icon name="star" size={14} filled /></span>{/if}
+  {#if showFlag}<span class="flag" title="중요"><ImportantMark /></span>{/if}
   {#if showDueTime}<span class="due-time" title="마감 시각">~{task.dueTime}</span>{/if}
   {#if piece.endsHere && !planned}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -210,7 +211,6 @@
   }
   .flag {
     display: grid;
-    color: var(--amber);
   }
   /* 시작 시각(.time)과 같은 흐린 글자 */
   .due-time {

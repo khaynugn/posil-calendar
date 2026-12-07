@@ -14,6 +14,7 @@
   import { drag } from "$lib/state/drag.svelte";
   import { ui } from "$lib/state/ui.svelte";
   import Icon from "$lib/ui/Icon.svelte";
+  import ImportantMark from "$lib/ui/ImportantMark.svelte";
   import StatusButton from "$lib/ui/StatusButton.svelte";
 
   interface Props {
@@ -73,7 +74,7 @@
     <StatusButton status={task.status} onclick={() => actions.cycleStatus(task)} />
   {/if}
   <span class="title">{#if task.time}<span class="time">{task.time}</span>{/if}{task.title}</span>
-  {#if showFlag}<span class="flag" title="중요"><Icon name="star" size={14} filled /></span>{/if}
+  {#if showFlag}<span class="flag" title="중요"><ImportantMark /></span>{/if}
   {#if note.text}<span class="note" class:late={note.late}>{note.text}</span>{/if}
 </div>
 
@@ -132,7 +133,6 @@
   .flag {
     flex: none;
     display: grid;
-    color: var(--amber);
   }
   .note {
     flex: none;
