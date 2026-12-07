@@ -30,11 +30,17 @@
     confirming = false;
   }
 
+  /**
+   * 알림을 보여 준 뒤 창을 닫는다. 알림을 먼저 걷어 빈 화면을 한 번 그린 다음 닫고, 입력칸은 창이 숨은 뒤에 되살린다.
+   * 입력칸을 먼저 되살리면 닫히기 직전에 입력칸과 알림이 겹쳐 번쩍이고, 다음에 열 때도 그 화면이 잠깐 보인다.
+   */
   function onadded() {
     confirming = true;
-    closeTimer = setTimeout(() => {
+    closeTimer = setTimeout(async () => {
+      toast.hide();
+      await new Promise(requestAnimationFrame);
+      await hide();
       showCard();
-      hide();
     }, CONFIRM_MS);
   }
 

@@ -45,10 +45,8 @@
     font-weight: 600;
     line-height: 22px;
     white-space: nowrap;
-    /* 창 높이가 입력칸 높이(83px)라 그림자가 창 끝에서 잘리지 않게 작게 둔다 */
-    box-shadow:
-      0 0 0 2px rgb(255 255 255 / 0.85),
-      0 4px 12px rgb(0 0 0 / 0.25);
+    /* 창이 투명해서 반투명한 테두리는 바탕화면 위에서 지저분하게 보인다. 테두리 없이, 창 끝에서 잘리지 않을 작은 그림자만 둔다 */
+    box-shadow: 0 4px 12px rgb(0 0 0 / 0.22);
   }
   .error {
     background: var(--red);
