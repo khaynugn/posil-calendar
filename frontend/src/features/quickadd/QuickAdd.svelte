@@ -310,9 +310,20 @@
   <!-- 입력 카드: 빠른 입력 창에서는 입력 줄과 값 줄을 둥근 흰 카드로 감싼다 (팝업은 카드 밖) -->
   <div class="sheet">
     <div class="box">
-      <!-- label 로 감싸서 + 를 눌러도 입력 칸에 커서가 간다 -->
+      <!-- 분류(업무 · 일정): 누를 때마다 바뀐다. 일정은 끝낼 필요가 없어 기한 지남에 뜨지 않는다 -->
+      <button
+        type="button"
+        class="kind"
+        title={asEvent ? "일정: 누르면 업무로 바꿉니다" : "업무: 누르면 일정으로 바꿉니다"}
+        aria-label={asEvent ? "분류 일정, 눌러서 업무로 바꾸기" : "분류 업무, 눌러서 일정으로 바꾸기"}
+        onclick={() => {
+          asEvent = !asEvent;
+          input?.focus();
+        }}
+      >
+        <Icon name={asEvent ? "event" : "task"} size={15} />{asEvent ? "일정" : "업무"}
+      </button>
       <label class="entry">
-        <span class="plus"><Icon name="plus" size={docked ? 16 : 15} /></span>
         <span class="field">
           <span class="mirror" bind:this={mirror} aria-hidden="true">{#each pieces as piece, i (i)}{#if piece.read}<mark>{piece.text}</mark>{:else}{piece.text}{/if}{/each}</span>
           <input
@@ -391,13 +402,6 @@
           {#if popover === "priority" && !docked}{@render popup("priority")}{/if}
         </span>
 
-        <!-- 분류: 업무 · 일정. 일정은 끝낼 필요가 없어 기한 지남에 뜨지 않는다 -->
-        <span class="kinds" role="radiogroup" aria-label="분류">
-          {#each [{ on: !asEvent, label: "업무" }, { on: asEvent, label: "일정" }] as o (o.label)}
-            <button type="button" role="radio" aria-checked={o.on} class:on={o.on} onclick={() => (asEvent = o.label === "일정")}>{o.label}</button>
-          {/each}
-        </span>
-
         {#if docked}
           <button type="button" class="submit" class:ready={parsed.title !== ""} title="추가 (Enter)" aria-disabled={parsed.title === ""} onclick={submit}>추가<kbd>↵</kbd></button>
         {/if}
@@ -418,7 +422,7 @@
   }
   /*
     빠른 입력 창은 두 줄: 위는 입력 칸, 아래는 값 줄(일정 칩 · 우선순위 · 추가). 값을 다 골라도 입력 칸이 좁아지지 않는다.
-    + 동그라미는 왼쪽 칸에서 두 줄의 세로 가운데에 둔다. 입력 칸과 값 줄은 오른쪽 칸에 같은 왼쪽 선으로 쌓는다.
+    분류 단추(업무 · 일정)는 왼쪽 칸에서 두 줄의 세로 가운데에 둔다. 입력 칸과 값 줄은 오른쪽 칸에 같은 왼쪽 선으로 쌓는다.
     달력 머리 줄(.inline)은 한 줄: 같은 칸 나누기에 값 줄을 오른쪽 셋째 칸으로 옮긴다.
 
     세로 가운데 맞추기: 값 줄의 단추 · 칩은 높이가 홀수(27px)이고 그 안의 아이콘도 홀수(15px)다.
@@ -440,13 +444,28 @@
   .entry {
     display: contents;
   }
-  .plus {
+  /* 분류 단추: 옅은 보라 바탕에 보라 글자. 높이는 홀수(31 · 27px)라 13px 한글과 15px 아이콘이 정가운데에 선다 */
+  .kind {
     grid-row: 1 / span 2;
-    display: grid;
-    place-items: center;
-    width: 32px;
-    height: 32px;
-    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 31px;
+    padding: 0 11px 0 9px;
+    border-radius: 999px;
+    background: var(--ac-soft);
+    color: var(--ac);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 17px;
+    white-space: nowrap;
+  }
+  .kind:hover {
+    background: var(--ac-drop);
+  }
+  .kind:focus-visible {
+    outline: 2px solid var(--ac);
+    outline-offset: 1px;
   }
   /* 입력 칸과 그 뒤에 겹친 바탕(.mirror)은 글꼴 · 크기가 같아야 글자와 바탕이 어긋나지 않는다. 둘 다 이 칸의 것을 물려받는다 */
   .field {
@@ -527,39 +546,6 @@
   .ghost:focus-visible,
   .zone:focus-visible,
   .submit:focus-visible {
-    outline: 2px solid var(--ac);
-    outline-offset: 1px;
-  }
-
-  /* 분류 두 단추: 옅은 칸 안에서 고른 쪽만 흰 바탕 · 보라 글자 (상세의 분류 단추와 같은 모양) */
-  .kinds {
-    display: inline-flex;
-    gap: 2px;
-    height: 27px;
-    padding: 2px;
-    border-radius: 9px;
-    background: var(--fill);
-  }
-  .kinds button {
-    padding: 0 9px;
-    border-radius: 7px;
-    font-size: 13px;
-    line-height: 17px;
-    color: var(--tx-3);
-    white-space: nowrap;
-  }
-  .kinds button:hover {
-    color: var(--ac);
-  }
-  .kinds button.on {
-    background: var(--surface);
-    color: var(--ac);
-    font-weight: 600;
-    box-shadow:
-      0 0 0 1px rgb(0 0 0 / 0.04),
-      0 1px 3px rgb(0 0 0 / 0.09);
-  }
-  .kinds button:focus-visible {
     outline: 2px solid var(--ac);
     outline-offset: 1px;
   }
@@ -709,8 +695,7 @@
     height: auto;
     margin-left: 0;
   }
-  .inline .ghost,
-  .inline .kinds {
+  .inline .ghost {
     height: 29px;
   }
   .inline .sched {
@@ -724,16 +709,10 @@
       0 0 0 5px oklch(0.93 0.045 285 / 0.75),
       0 12px 30px oklch(0.6 0.16 285 / 0.18);
   }
-  .inline .plus {
+  .inline .kind {
     grid-row: 1;
-    width: 27px;
     height: 27px;
-    background: var(--ac-soft);
-    color: var(--ac);
-  }
-  .inline .box:focus-within .plus {
-    background: var(--ring);
-    color: #fff;
+    padding: 0 9px 0 7px;
   }
   /* 15px 글자는 줄 높이만으로는 0.5px 위에 놓여서 위 여백 1px 로 내린다. 뒤에 겹친 바탕(.mirror)도 같이 내린다 */
   .inline .field {
@@ -773,10 +752,6 @@
   }
   .window .box {
     padding: 4px;
-  }
-  .window .plus {
-    background: var(--ring);
-    color: #fff;
   }
   .window .field {
     font-size: 16px;
