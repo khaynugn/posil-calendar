@@ -123,6 +123,14 @@
   .day:hover {
     background: var(--hover);
   }
+  /* 보고 있는 달 밖의 칸은 바탕을 아주 살짝 어둡게 해서 달을 구분한다 (막대는 그림자가 있어 그대로 보인다) */
+  .day.out {
+    background: oklch(0.978 0.003 285);
+  }
+  /* 고른 칸 · 놓을 칸 표시가 마우스 색에 가려지지 않게 뺀다 */
+  .day.out:hover:not(.selected, .drop) {
+    background: oklch(0.968 0.004 285);
+  }
   .day.selected {
     background: var(--ac-soft);
   }
