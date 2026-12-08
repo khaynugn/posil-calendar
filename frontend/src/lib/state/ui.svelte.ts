@@ -71,6 +71,8 @@ class UiState {
   sideCompact = $state(localStorage.getItem(SIDE_COMPACT_KEY) === "1");
   /** 달력 오른쪽 칸을 펴 두었는지 */
   panelOpen = $state(localStorage.getItem(PANEL_CLOSED_KEY) !== "1");
+  /** 끌어서 접은 칸을 다시 펼 때 쓸 너비. 끌어서 접을 때만 쓴다 */
+  private reopenWidth = 0;
   /** 경계를 최소보다 좁게 끄는 동안 보이는 칸 자리(px). 끌고 있지 않으면 null */
   panelPeek = $state<number | null>(null);
   /** 달력 오른쪽 칸의 너비(px) */
@@ -140,7 +142,7 @@ class UiState {
     this.menu = null;
   }
 
-  /** 왼쪽 메뉴를 아이콘 줄로 좁히거나 편다 (제목 줄 버튼 · Ctrl+B) */
+  /** 왼쪽 메뉴를 아이콘 줄로 좁히거나 편다 (메뉴 머리 버튼 · Ctrl+B) */
   toggleSide() {
     this.sideCompact = !this.sideCompact;
     localStorage.setItem(SIDE_COMPACT_KEY, this.sideCompact ? "1" : "0");
@@ -154,9 +156,6 @@ class UiState {
     if (this.panelOpen && this.reopenWidth) this.setPanelWidth(this.reopenWidth);
     this.reopenWidth = 0;
   }
-
-  /** 다시 펼 때 쓸 너비. 끌어서 접을 때만 쓴다 */
-  private reopenWidth = 0;
 
   /**
    * 칸 경계를 끌어서 접는다. 다시 펴면 끌기 전 너비(width)로 열린다.

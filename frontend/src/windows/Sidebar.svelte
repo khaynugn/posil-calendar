@@ -58,7 +58,17 @@
   const STALE_DAYS = 7;
   const backupAge = $derived(lastBackup ? diffDays(fmt(new Date(prefs.backup.lastAt)), clock.today) : Infinity);
   const backupStale = $derived(backupAge > STALE_DAYS);
-  const backupTitle = $derived(!lastBackup ? "아직 백업하지 않았습니다" : backupStale ? `백업한 지 ${backupAge}일 지났습니다` : "마지막 백업");
+  const backupLabel = $derived(lastBackup ? `백업 ${lastBackup}` : "백업 없음");
+  /** 펼쳤을 때는 글 옆에 붙는 설명, 좁혔을 때는 글 대신 보이는 내용 */
+  const backupTitle = $derived(
+    ui.sideCompact
+      ? `${backupLabel}${lastBackup && backupStale ? ` (${backupAge}일 지남)` : ""}`
+      : !lastBackup
+        ? "아직 백업하지 않았습니다"
+        : backupStale
+          ? `백업한 지 ${backupAge}일 지났습니다`
+          : "마지막 백업",
+  );
 
   /** 분류를 누르면 그 분류만 본다. 칩과 같이 걸면 둘 다 맞는 것만 남는다. */
   function filterByKind(kind: string) {
@@ -203,10 +213,10 @@
     type="button"
     class="backup"
     class:stale={backupStale}
-    title={ui.sideCompact ? `${lastBackup ? `백업 ${lastBackup}` : "백업 없음"}${lastBackup && backupStale ? ` (${backupAge}일 지남)` : ""}` : backupTitle}
+    title={backupTitle}
     onclick={() => (ui.screen = "settings")}
   >
-    <Icon name={backupStale ? "important" : "checkCircle"} size={15} /><span class="name">{lastBackup ? `백업 ${lastBackup}` : "백업 없음"}</span>
+    <Icon name={backupStale ? "important" : "checkCircle"} size={15} /><span class="name">{backupLabel}</span>
   </button>
 </nav>
 
@@ -218,7 +228,7 @@
     min-height: 0;
     padding: 6px 14px 0;
     overflow: hidden auto;
-    transition: padding 0.24s cubic-bezier(0.2, 0, 0, 1);
+    transition: padding var(--slide);
   }
 
   /* 좁히기 버튼은 펼쳤을 때와 좁혔을 때 같은 자리(창 왼쪽에서 13px)에 둔다. 좁힌 아이콘 줄의 가운데(28px)와 맞는 자리다 */
@@ -227,7 +237,7 @@
     display: flex;
     margin-left: -1px;
     padding: 0 0 4px;
-    transition: padding 0.24s cubic-bezier(0.2, 0, 0, 1);
+    transition: padding var(--slide);
   }
   .compact .side-head {
     padding-left: 7px;

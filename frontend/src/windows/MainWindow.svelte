@@ -148,13 +148,13 @@
     height: 100%;
     background: var(--canvas-gradient);
   }
-  /* 왼쪽 메뉴 208px. 좁히면 아이콘 줄 56px 로, 오른쪽 칸 접기와 같은 빠르기로 바뀐다 */
+  /* 왼쪽 메뉴 208px. 좁히면 아이콘 줄 56px 로 바뀐다 */
   .body {
     display: grid;
     grid-template-columns: 208px minmax(0, 1fr);
     min-height: 0;
     padding: 0 10px 10px 0;
-    transition: grid-template-columns 0.24s cubic-bezier(0.2, 0, 0, 1);
+    transition: grid-template-columns var(--slide);
   }
   .body.compact {
     grid-template-columns: 56px minmax(0, 1fr);
@@ -178,6 +178,6 @@
     grid-template-columns: minmax(0, 1fr) var(--panel-col);
   }
   .card.sliding {
-    transition: grid-template-columns 0.24s cubic-bezier(0.2, 0, 0, 1);
+    transition: grid-template-columns var(--slide);
   }
 </style>

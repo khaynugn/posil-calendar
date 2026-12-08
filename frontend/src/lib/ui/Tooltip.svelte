@@ -83,22 +83,17 @@
   });
 
   onMount(() => {
-    const opts = { capture: true, passive: true };
-    const out = (e: PointerEvent) => e.relatedTarget === null && hide(); // 창 밖으로 나감
+    const stop = new AbortController();
+    const opts = { capture: true, passive: true, signal: stop.signal };
     document.addEventListener("pointerover", onover, opts);
-    document.addEventListener("pointerout", out, opts);
+    document.addEventListener("pointerout", (e) => e.relatedTarget === null && hide(), opts); // 창 밖으로 나감
     document.addEventListener("pointerdown", onpress, opts);
     document.addEventListener("keydown", hide, opts);
     document.addEventListener("scroll", hide, opts);
-    window.addEventListener("blur", hide);
+    window.addEventListener("blur", hide, { signal: stop.signal });
     return () => {
       hide();
-      document.removeEventListener("pointerover", onover, opts);
-      document.removeEventListener("pointerout", out, opts);
-      document.removeEventListener("pointerdown", onpress, opts);
-      document.removeEventListener("keydown", hide, opts);
-      document.removeEventListener("scroll", hide, opts);
-      window.removeEventListener("blur", hide);
+      stop.abort();
     };
   });
 </script>
