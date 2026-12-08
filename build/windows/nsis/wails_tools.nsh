@@ -5,13 +5,13 @@
 !include "FileFunc.nsh"
 
 !ifndef INFO_PROJECTNAME
-    !define INFO_PROJECTNAME "haru"
+    !define INFO_PROJECTNAME "posil-calendar"
 !endif
 !ifndef INFO_COMPANYNAME
-    !define INFO_COMPANYNAME "haru"
+    !define INFO_COMPANYNAME "posil-calendar"
 !endif
 !ifndef INFO_PRODUCTNAME
-    !define INFO_PRODUCTNAME "Haru"
+    !define INFO_PRODUCTNAME "포실 캘린더"
 !endif
 !ifndef INFO_PRODUCTVERSION
     !define INFO_PRODUCTVERSION "0.1.0"

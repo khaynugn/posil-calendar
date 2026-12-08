@@ -9,8 +9,8 @@ import (
 	"sync"
 	"time"
 
-	"haru/internal/domain"
-	"haru/internal/store"
+	"posil-calendar/internal/domain"
+	"posil-calendar/internal/store"
 )
 
 // TaskService 는 업무를 다루는 API 다.

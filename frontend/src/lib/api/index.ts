@@ -9,11 +9,11 @@ import {
   SettingsService,
   TaskService,
   type BackupInfo,
-} from "../../../bindings/haru/internal/service";
-import { WindowService } from "../../../bindings/haru/internal/shell";
-import type { Check, Chip, Log, Settings, Task as RawTask, TaskInput, TaskPatch as RawPatch } from "../../../bindings/haru/internal/domain";
+} from "../../../bindings/posil-calendar/internal/service";
+import { WindowService } from "../../../bindings/posil-calendar/internal/shell";
+import type { Check, Chip, Log, Settings, Task as RawTask, TaskInput, TaskPatch as RawPatch } from "../../../bindings/posil-calendar/internal/domain";
 
-export { Kind, Repeat, Status } from "../../../bindings/haru/internal/domain";
+export { Kind, Repeat, Status } from "../../../bindings/posil-calendar/internal/domain";
 export type { BackupInfo, Check, Chip, Log, Settings, TaskInput };
 
 /** 업무 한 건. Go 가 보내는 모양에서 딸린 목록의 null 을 빈 배열로 바꾼 것이다. */

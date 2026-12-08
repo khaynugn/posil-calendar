@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"haru/internal/domain"
-	"haru/internal/store"
+	"posil-calendar/internal/domain"
+	"posil-calendar/internal/store"
 )
 
 // ExportService 는 데이터를 다른 프로그램에서 볼 수 있는 파일로 내보내는 API 다.

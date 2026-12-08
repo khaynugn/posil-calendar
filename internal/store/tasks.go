@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"time"
 
-	"haru/internal/domain"
+	"posil-calendar/internal/domain"
 )
 
 // ErrNotFound 는 찾는 대상이 없을 때 돌려준다.

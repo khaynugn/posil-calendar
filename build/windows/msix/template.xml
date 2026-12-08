@@ -8,15 +8,15 @@
         AllowPromptForPassword="false">
     </Settings>
     <Installer
-        Path="haru.exe"
+        Path="posil-calendar.exe"
         Arguments=""
-        InstallLocation="C:\Program Files\haru\Haru">
+        InstallLocation="C:\Program Files\posil-calendar\PosilCalendar">
     </Installer>
     <PackageInformation
-        PackageName="Haru"
-        PackageDisplayName="Haru"
-        PublisherName="CN=haru"
-        PublisherDisplayName="haru"
+        PackageName="PosilCalendar"
+        PackageDisplayName="포실 캘린더"
+        PublisherName="CN=posil-calendar"
+        PublisherDisplayName="posil-calendar"
         Version="0.1.0.0"
         PackageDescription="개인 업무 관리 도구">
         <Capabilities>
@@ -25,10 +25,10 @@
         </Capabilities>
         <Applications>
             <Application
-                Id="com.haru.app"
+                Id="com.posilcalendar.app"
                 Description="개인 업무 관리 도구"
-                DisplayName="Haru"
-                ExecutableName="haru.exe"
+                DisplayName="포실 캘린더"
+                ExecutableName="posil-calendar.exe"
                 EntryPoint="Windows.FullTrustApplication">
                 
             </Application>
@@ -41,13 +41,13 @@
         </Dependencies>
         <Properties>
             <Framework>false</Framework>
-            <DisplayName>Haru</DisplayName>
-            <PublisherDisplayName>haru</PublisherDisplayName>
+            <DisplayName>포실 캘린더</DisplayName>
+            <PublisherDisplayName>posil-calendar</PublisherDisplayName>
             <Description>개인 업무 관리 도구</Description>
             <Logo>Assets\AppIcon.png</Logo>
         </Properties>
     </PackageInformation>
-    <SaveLocation PackagePath="haru.msix" />
+    <SaveLocation PackagePath="posil-calendar.msix" />
     <PackageIntegrity>
         <CertificatePath></CertificatePath>
     </PackageIntegrity>

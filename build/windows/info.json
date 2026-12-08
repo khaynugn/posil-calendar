@@ -7,10 +7,10 @@
 		"0409": {
 			"FileVersion": "0.1.0",
 			"ProductVersion": "0.1.0",
-			"CompanyName": "haru",
+			"CompanyName": "posil-calendar",
 			"FileDescription": "개인 업무 관리 도구",
 			"LegalCopyright": "",
-			"ProductName": "Haru",
+			"ProductName": "포실 캘린더",
 			"Comments": ""
 		}
 	}

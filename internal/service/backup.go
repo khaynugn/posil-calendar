@@ -13,8 +13,8 @@ import (
 	"strings"
 	"time"
 
-	"haru/internal/domain"
-	"haru/internal/store"
+	"posil-calendar/internal/domain"
+	"posil-calendar/internal/store"
 )
 
 const (

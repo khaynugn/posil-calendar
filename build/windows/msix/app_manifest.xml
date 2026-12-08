@@ -8,14 +8,14 @@
   IgnorableNamespaces="uap3">
   
   <Identity 
-    Name="com.haru.app"
-    Publisher="CN=haru"
+    Name="com.posilcalendar.app"
+    Publisher="CN=posil-calendar"
     Version="0.1.0.0"
     ProcessorArchitecture="x64" />
   
   <Properties>
-    <DisplayName>Haru</DisplayName>
-    <PublisherDisplayName>haru</PublisherDisplayName>
+    <DisplayName>포실 캘린더</DisplayName>
+    <PublisherDisplayName>posil-calendar</PublisherDisplayName>
     <Description>개인 업무 관리 도구</Description>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
@@ -29,9 +29,9 @@
   </Resources>
   
   <Applications>
-    <Application Id="com.haru.app" Executable="haru.exe" EntryPoint="Windows.FullTrustApplication">
+    <Application Id="com.posilcalendar.app" Executable="posil-calendar.exe" EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements
-        DisplayName="Haru"
+        DisplayName="포실 캘린더"
         Description="개인 업무 관리 도구"
         BackgroundColor="transparent"
         Square150x150Logo="Assets\Square150x150Logo.png"
@@ -41,7 +41,7 @@
       </uap:VisualElements>
       
       <Extensions>
-        <desktop:Extension Category="windows.fullTrustProcess" Executable="haru.exe" />
+        <desktop:Extension Category="windows.fullTrustProcess" Executable="posil-calendar.exe" />
         
         
       </Extensions>

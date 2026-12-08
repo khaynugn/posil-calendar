@@ -19,9 +19,9 @@ Unicode true
 ####
 ## The following information is taken from the wails_tools.nsh file, but they can be overwritten here.
 ####
-## !define INFO_PROJECTNAME    "my-project" # Default "haru"
-## !define INFO_COMPANYNAME    "My Company" # Default "haru"
-## !define INFO_PRODUCTNAME    "My Product Name" # Default "Haru"
+## !define INFO_PROJECTNAME    "my-project" # Default "posil-calendar"
+## !define INFO_COMPANYNAME    "My Company" # Default "posil-calendar"
+## !define INFO_PRODUCTNAME    "My Product Name" # Default "포실 캘린더"
 ## !define INFO_PRODUCTVERSION "1.0.0"     # Default "0.1.0"
 ## !define INFO_COPYRIGHT      "(c) Now, My Company" # Default ""
 ###

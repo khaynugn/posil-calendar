@@ -1,4 +1,4 @@
-# Haru
+# 포실 캘린더
 
 개인용 업무 관리 도구. Windows 실행 파일 하나로 동작하고, 데이터는 실행 파일 옆 SQLite 파일 하나에 저장한다.
 
@@ -10,8 +10,8 @@ VS Code 에서 `Tasks: Run Task` 로 고른다. 터미널에서는 아래 명령
 
 | 하려는 일 | 명령 | 결과 |
 |---|---|---|
-| 실행 파일 만들기 | `wails3 task build` | `bin\haru.exe` |
-| 다른 이름으로 만들기 | `wails3 task build APP_NAME=haru.new` | 프로그램이 떠 있어 덮어쓸 수 없을 때 |
+| 실행 파일 만들기 | `wails3 task build` | `bin\posil-calendar.exe` |
+| 다른 이름으로 만들기 | `wails3 task build APP_NAME=posil-calendar.new` | 프로그램이 떠 있어 덮어쓸 수 없을 때 |
 | 개발 모드 | `wails3 task dev` | 고치면 바로 다시 뜸 |
 | 검사 · 테스트 | `wails3 task test` | Go 검사 · 테스트, 화면 타입 검사 · 테스트 |
 
@@ -85,7 +85,7 @@ frontend/src/
 
 ## 점검용 옵션
 
-환경 변수 `HARU_DEBUG_PORT` 에 포트 번호를 주고 실행하면 그 포트로 화면에 개발자 도구나 자동 점검 스크립트를 붙일 수 있다 (예: Edge 에서 `edge://inspect`). 평소 실행과 다른 점은 셋이다.
+환경 변수 `POSIL_DEBUG_PORT` 에 포트 번호를 주고 실행하면 그 포트로 화면에 개발자 도구나 자동 점검 스크립트를 붙일 수 있다 (예: Edge 에서 `edge://inspect`). 평소 실행과 다른 점은 셋이다.
 
 - 창이 다른 창에 가려져도 화면 갱신이 멈추지 않는다 (자동 점검이 멈추지 않게).
 - 평소 쓰는 프로그램이 떠 있어도 따로 뜬다 ("이미 떠 있는지"를 가리는 이름과 화면 엔진의 저장 폴더 `data\webview-debug` 를 따로 쓴다).

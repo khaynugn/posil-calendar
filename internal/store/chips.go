@@ -6,7 +6,7 @@ import (
 	"errors"
 	"fmt"
 
-	"haru/internal/domain"
+	"posil-calendar/internal/domain"
 )
 
 // ListChips 는 칩을 만든 순서대로 돌려준다.

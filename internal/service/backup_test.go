@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"haru/internal/domain"
+	"posil-calendar/internal/domain"
 )
 
 func TestAutoBackup(t *testing.T) {

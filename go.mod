@@ -1,4 +1,4 @@
-module haru
+module posil-calendar
 
 go 1.26.0
 

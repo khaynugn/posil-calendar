@@ -1,6 +1,6 @@
 package service
 
-import "haru/internal/domain"
+import "posil-calendar/internal/domain"
 
 // CalendarService 는 달력을 그리는 데 필요한 정보를 주는 API 다.
 type CalendarService struct{}

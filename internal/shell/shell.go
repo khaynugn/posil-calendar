@@ -21,7 +21,7 @@ const (
 )
 
 const (
-	appTitle = "Haru"
+	appTitle = "포실 캘린더"
 
 	// 사용자가 맞춰 놓고 쓰던 창 크기다 (왼쪽 메뉴 208px, 오른쪽 칸 처음 너비 300px 를 뺀 나머지가 달력).
 	mainWidth, mainHeight = 1300, 855

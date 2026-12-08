@@ -4,8 +4,8 @@ import (
 	"context"
 	"strings"
 
-	"haru/internal/domain"
-	"haru/internal/store"
+	"posil-calendar/internal/domain"
+	"posil-calendar/internal/store"
 )
 
 // ChipService 는 칩을 다루는 API 다.

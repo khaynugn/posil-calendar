@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"sync"
 
-	"haru/internal/domain"
-	"haru/internal/store"
+	"posil-calendar/internal/domain"
+	"posil-calendar/internal/store"
 )
 
 // settingsKey 는 설정 전체를 JSON 한 덩어리로 넣어 두는 자리다.

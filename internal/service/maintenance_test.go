@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"haru/internal/domain"
+	"posil-calendar/internal/domain"
 )
 
 func TestSettingsService(t *testing.T) {

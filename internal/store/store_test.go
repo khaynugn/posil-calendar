@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"haru/internal/domain"
+	"posil-calendar/internal/domain"
 )
 
 // 실제 SQLite 파일에 대해 테스트한다 (임시 폴더).
