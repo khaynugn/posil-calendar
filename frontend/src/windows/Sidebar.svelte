@@ -106,7 +106,7 @@
 </script>
 
 <nav class="side" class:compact={ui.sideCompact}>
-  <!-- 메뉴 머리: 좁히기 · 펴기 버튼. 펼쳤을 때는 오른쪽 끝, 좁혔을 때는 아이콘 줄 가운데에 온다 -->
+  <!-- 메뉴 머리: 좁히기 · 펴기 버튼. 한 자리에서 눌러 좁히고 펼 수 있게 두 상태에서 같은 자리에 둔다 -->
   <div class="side-head">
     <IconButton icon="panelLeft" title={ui.sideCompact ? "왼쪽 메뉴 펴기 (Ctrl+B)" : "왼쪽 메뉴 좁히기 (Ctrl+B)"} size={30} iconSize={16} onCanvas onclick={() => ui.toggleSide()} />
   </div>
@@ -220,15 +220,16 @@
     transition: padding 0.24s cubic-bezier(0.2, 0, 0, 1);
   }
 
+  /* 좁히기 버튼은 펼쳤을 때와 좁혔을 때 같은 자리(창 왼쪽에서 13px)에 둔다. 좁힌 아이콘 줄의 가운데(28px)와 맞는 자리다 */
   .side-head {
     flex: none;
     display: flex;
-    justify-content: flex-end;
-    padding: 0 2px 4px;
+    margin-left: -1px;
+    padding: 0 0 4px;
+    transition: padding 0.24s cubic-bezier(0.2, 0, 0, 1);
   }
   .compact .side-head {
-    justify-content: center;
-    padding: 0 0 4px;
+    padding-left: 7px;
   }
 
   /* 좁힌 아이콘 줄(56px): 버튼은 42px 정사각형이 되고 아이콘(26px)이 가운데 온다 */
