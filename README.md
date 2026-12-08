@@ -100,3 +100,8 @@ frontend/src/
 | 1 | 뼈대: 저장, 업무 추가 · 달력 표시, 본 창 · 트레이 · 단일 실행, 전역 단축키와 빠른 입력 창 | 완료 |
 | 2 | 달력 조작(끌기 · 기간 조절), 오른쪽 칸(그날 정리 · 날짜 미정 · 상세), 칩 관리, 검색, 입력 칸 팝업, 시안의 모양 전체 | 완료 |
 | 3 | 업무 보고, 백업 · 복원 · 내보내기, 설정, 반복 업무, 공휴일 목록, 기한 알림, 자동 백업, Windows 시작 시 실행 | 완료 |
+
+## 라이선스
+
+- 이 프로그램: MIT (`LICENSE`)
+- 넣어 둔 글꼴 Pretendard: SIL Open Font License 1.1 (`frontend/src/lib/styles/Pretendard-LICENSE.txt`)
