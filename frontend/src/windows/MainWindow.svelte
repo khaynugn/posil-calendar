@@ -1,6 +1,6 @@
 <!-- 본 창: 제목 줄, 왼쪽 메뉴, 그리고 고른 화면(달력 · 업무 보고 · 백업과 설정) -->
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { api } from "$lib/api";
   import { EVENTS, onEvent } from "$lib/api/events";
   import { data } from "$lib/state/data.svelte";
@@ -24,17 +24,23 @@
   /*
     오른쪽 칸을 접고 펴는 애니메이션. 칸 자리(격자의 둘째 칸) 너비만 0 과 칸 너비 사이로 바꾸고,
     칸 자체는 늘 제 너비로 그려서 글이 다시 줄 맞춰지지 않고 오른쪽으로 밀려 나가고 들어온다 (본 카드가 넘친 부분을 가린다).
-    너비를 끌어 바꾸는 동안에는 바로 따라가야 하므로, 접고 펴는 동안에만 transition 을 건다.
+    너비를 끌어 바꾸는 동안에는 바로 따라가야 하므로, 접고 펴는 동안과 밀어 내던 경계를 놓았을 때만 transition 을 건다.
   */
   let cardWidth = $state(0);
   let sliding = $state(false);
-  let lastOpen = ui.panelOpen;
-  $effect.pre(() => {
-    if (ui.panelOpen !== lastOpen) sliding = true;
-    lastOpen = ui.panelOpen;
-  });
   // 달력 자리(CALENDAR_MIN_PX)는 남긴다
   const panelPx = $derived(Math.max(0, Math.min(ui.panelWidth, cardWidth - CALENDAR_MIN_PX)));
+  const panelCol = $derived(ui.panelOpen ? (ui.panelPeek ?? panelPx) : 0);
+  // 칸 자리가 끌기 없이 바뀌면(접고 펴기, 밀어 내다 놓기) 애니메이션한다. 자리가 그대로면 transitionend 가 오지 않으므로 걸지 않는다
+  let lastCol = untrack(() => panelCol);
+  let lastPeek = ui.panelPeek;
+  let lastOpen = ui.panelOpen;
+  $effect.pre(() => {
+    if (panelCol !== lastCol && ui.panelPeek === null && (lastPeek !== null || ui.panelOpen !== lastOpen)) sliding = true;
+    lastCol = panelCol;
+    lastPeek = ui.panelPeek;
+    lastOpen = ui.panelOpen;
+  });
   const showPanel = $derived(ui.screen === "calendar" && (ui.panelOpen || sliding));
 
   function endSlide(e: TransitionEvent) {
@@ -101,7 +107,7 @@
       class:sliding
       bind:clientWidth={cardWidth}
       style:--panel-px="{panelPx}px"
-      style:--panel-col="{ui.panelOpen ? panelPx : 0}px"
+      style:--panel-col="{panelCol}px"
       ontransitionend={endSlide}
       ontransitioncancel={endSlide}
     >

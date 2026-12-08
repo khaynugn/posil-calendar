@@ -2,7 +2,7 @@
   달력 오른쪽 칸. 보여 주는 것은 세 가지 중 하나다.
   업무를 열었으면 그 상세, 날짜를 골랐으면 그날 정리, 아무것도 고르지 않았으면 날짜 미정 목록.
   왼쪽 경계를 끌면 너비가 바뀐다 (두 번 누르면 처음 너비로). 달력 자리만 남기고 넓힐 수 있고,
-  오른쪽 끝으로 밀어 최소 너비의 절반보다 좁히면 칸이 접힌다. 다시 펴는 버튼은 달력 머리 줄에 있다.
+  최소 너비보다 좁게 끌면 칸이 마우스를 따라 밀려 나가고, 절반 넘게 밀어 낸 채 놓으면 접힌다. 다시 펴는 버튼은 달력 머리 줄에 있다.
 -->
 <script lang="ts">
   import { CALENDAR_MIN_PX, PANEL_WIDTH, ui } from "$lib/state/ui.svelte";
@@ -26,11 +26,21 @@
   const maxWidth = () => (aside?.parentElement?.clientWidth ?? 0) - CALENDAR_MIN_PX;
 
   function resize(e: PointerEvent) {
-    // 접히는 중에도 포인터는 따라오므로, 접힌 뒤에는 너비를 건드리지 않는다
     if (!aside || !ui.panelOpen || !(e.currentTarget instanceof HTMLElement) || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
-    const width = aside.getBoundingClientRect().right - e.clientX;
-    if (width < PANEL_WIDTH.collapseAt) ui.collapsePanel(widthAtStart);
-    else ui.setPanelWidth(Math.min(width, maxWidth()));
+    // 칸 오른쪽 끝은 본 카드의 오른쪽 끝이다 (칸이 밀려 나가는 동안 aside 의 오른쪽은 카드 밖으로 나간다)
+    const right = aside.parentElement?.getBoundingClientRect().right ?? 0;
+    const width = right - e.clientX;
+    // 최소보다 좁게 끌면 칸은 최소 너비 그대로 마우스를 따라 오른쪽으로 밀려 나간다
+    ui.panelPeek = width < PANEL_WIDTH.min ? Math.max(0, width) : null;
+    ui.setPanelWidth(Math.min(width, maxWidth()));
+  }
+
+  /** 손을 떼면: 반쯤 밀어 냈으면 접고, 아니면 최소 너비로 돌아온다 */
+  function endResize() {
+    if (ui.panelPeek === null) return;
+    const collapse = ui.panelPeek < PANEL_WIDTH.collapseAt;
+    ui.panelPeek = null;
+    if (collapse) ui.collapsePanel(widthAtStart);
   }
 
   function resizeByKey(e: KeyboardEvent) {
@@ -54,6 +64,7 @@
     tabindex="0"
     onpointerdown={startResize}
     onpointermove={resize}
+    onlostpointercapture={endResize}
     ondblclick={() => ui.setPanelWidth(PANEL_WIDTH.initial)}
     onkeydown={resizeByKey}
   ></div>

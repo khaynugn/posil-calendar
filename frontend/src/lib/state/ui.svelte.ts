@@ -7,7 +7,7 @@ import { data } from "./data.svelte";
  * 달력 오른쪽 칸의 너비(px). 화면이 좁으면 달력 자리를 남기려고 이보다 좁게 그려질 수 있다 (MainWindow).
  * 최소 280 은 상세의 「12월 10일 (목) 20:00」(날짜 · 시각 단추 한 줄)이 줄바꿈되지 않는 너비(274)에 6px 여유를 둔 값이다.
  * 최대는 따로 막지 않고 달력 자리(CALENDAR_MIN_PX)만 남긴다. max 는 저장값이 잘못됐을 때의 한도다.
- * 끌어서 최소의 절반(collapseAt)보다 좁히면 칸을 접는다.
+ * 최소보다 좁게 끌면 칸이 마우스를 따라 밀려 나가고(panelPeek), 놓을 때 collapseAt 보다 좁으면 접고 아니면 최소로 돌아온다.
  */
 export const PANEL_WIDTH = { min: 280, max: 2000, initial: 300, step: 16, collapseAt: 140 } as const;
 
@@ -68,6 +68,8 @@ class UiState {
   menu = $state<TaskMenuAt | null>(null);
   /** 달력 오른쪽 칸을 펴 두었는지 */
   panelOpen = $state(localStorage.getItem(PANEL_CLOSED_KEY) !== "1");
+  /** 경계를 최소보다 좁게 끄는 동안 보이는 칸 자리(px). 끌고 있지 않으면 null */
+  panelPeek = $state<number | null>(null);
   /** 달력 오른쪽 칸의 너비(px) */
   panelWidth = $state(clampPanelWidth(Number(localStorage.getItem(PANEL_WIDTH_KEY)) || PANEL_WIDTH.initial));
 
