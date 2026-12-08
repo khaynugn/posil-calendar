@@ -1,6 +1,6 @@
 <!--
   왼쪽 메뉴: 화면 고르기, 칩 목록(만들기 · 걸러 보기 · 색 바꾸기 · 지우기), 마지막 백업 시각.
-  좁히면(ui.sideCompact) 아이콘 줄이 된다. 이름 · 개수는 말풍선(title)으로 보이고, 칩은 색 점만 남아 걸러 보기만 된다.
+  좁히면(ui.sideCompact) 아이콘 줄이 된다. 이름 · 개수는 말풍선(data-tip)으로 보이고, 칩은 색 점만 남아 걸러 보기만 된다.
   칩 만들기 · 색 바꾸기 · 지우기는 펼쳤을 때만 한다.
 -->
 <script lang="ts">
@@ -58,6 +58,7 @@
   const STALE_DAYS = 7;
   const backupAge = $derived(lastBackup ? diffDays(fmt(new Date(prefs.backup.lastAt)), clock.today) : Infinity);
   const backupStale = $derived(backupAge > STALE_DAYS);
+  const backupTitle = $derived(!lastBackup ? "아직 백업하지 않았습니다" : backupStale ? `백업한 지 ${backupAge}일 지났습니다` : "마지막 백업");
 
   /** 분류를 누르면 그 분류만 본다. 칩과 같이 걸면 둘 다 맞는 것만 남는다. */
   function filterByKind(kind: string) {
@@ -78,7 +79,22 @@
   }
 
   /** 좁혔을 때 말풍선에 이름과 개수를 함께 적는다 */
-  const tip = (label: string, count: number | undefined) => (count ? `${label} ${count}` : label);
+  const withCount = (label: string, count: number | undefined) => (count ? `${label} ${count}` : label);
+
+  /**
+   * 좁혔을 때의 말풍선. 브라우저 기본 말풍선(title)은 1초 가까이 기다렸다 떠서, data-tip 이 붙은 항목에 직접 그린다.
+   * 처음 뜰 때만 잠깐(CSS animation-delay) 기다리고, 떠 있는 동안 다른 항목으로 옮기면 바로 따라간다.
+   */
+  let tip = $state<{ text: string; x: number; y: number } | null>(null);
+  /** 말풍선 높이(px, 아래 .tip). 항목 가운데에 놓되 0.5px 에 걸리면 글자가 흐려져서 위치를 정수로 맞춘다 */
+  const TIP_H = 27;
+
+  function showTip(e: PointerEvent) {
+    const el = e.target instanceof Element ? e.target.closest<HTMLElement>("[data-tip]") : null;
+    if (!el?.dataset.tip) return void (tip = null);
+    const r = el.getBoundingClientRect();
+    tip = { text: el.dataset.tip, x: Math.round(r.right + 8), y: Math.round(r.top + (r.height - TIP_H) / 2) };
+  }
 
   function toggleForm() {
     formOpen = !formOpen;
@@ -105,7 +121,7 @@
   }
 </script>
 
-<nav class="side" class:compact={ui.sideCompact}>
+<nav class="side" class:compact={ui.sideCompact} onpointerover={showTip} onpointerleave={() => (tip = null)} onscroll={() => (tip = null)}>
   <!-- 메뉴 머리: 좁히기 · 펴기 버튼. 한 자리에서 눌러 좁히고 펼 수 있게 두 상태에서 같은 자리에 둔다 -->
   <div class="side-head">
     <IconButton icon="panelLeft" title={ui.sideCompact ? "왼쪽 메뉴 펴기 (Ctrl+B)" : "왼쪽 메뉴 좁히기 (Ctrl+B)"} size={30} iconSize={16} onCanvas onclick={() => ui.toggleSide()} />
@@ -116,7 +132,7 @@
       class="item"
       class:current={ui.screen === item.screen}
       aria-current={ui.screen === item.screen}
-      title={ui.sideCompact ? item.label : undefined}
+      data-tip={ui.sideCompact ? item.label : undefined}
       aria-label={item.label}
       onclick={() => (ui.screen = item.screen)}
     >
@@ -126,14 +142,14 @@
 
   <div class="label">분류</div>
   {#each KINDS as k (k.kind)}
-    <button type="button" class="item" class:current={ui.kind === k.kind} title={ui.sideCompact ? tip(k.label, kindCount[k.kind]) : "이 분류만 보기"} aria-label={k.label} aria-pressed={ui.kind === k.kind} onclick={() => filterByKind(k.kind)}>
+    <button type="button" class="item" class:current={ui.kind === k.kind} title={ui.sideCompact ? undefined : "이 분류만 보기"} data-tip={ui.sideCompact ? withCount(k.label, kindCount[k.kind]) : undefined} aria-label={k.label} aria-pressed={ui.kind === k.kind} onclick={() => filterByKind(k.kind)}>
       <span class="kind-icon"><Icon name={k.icon} size={16} /></span>
       <span class="name">{k.label}</span>
       <span class="count">{kindCount[k.kind] || ""}</span>
     </button>
   {/each}
   <!-- 끝낸 업무를 빼고 보기. 분류 · 칩 걸러 보기와 함께 걸린다. 수는 끝내지 않은 업무 수다 -->
-  <button type="button" class="item" class:current={ui.hideDone} title={ui.sideCompact ? tip("미완료", kindCount[Kind.KindTask]) : "끝낸 업무 빼고 보기"} aria-label="미완료" aria-pressed={ui.hideDone} onclick={toggleHideDone}>
+  <button type="button" class="item" class:current={ui.hideDone} title={ui.sideCompact ? undefined : "끝낸 업무 빼고 보기"} data-tip={ui.sideCompact ? withCount("미완료", kindCount[Kind.KindTask]) : undefined} aria-label="미완료" aria-pressed={ui.hideDone} onclick={toggleHideDone}>
     <span class="kind-icon"><Icon name="circleDashed" size={16} /></span>
     <span class="name">미완료</span>
     <span class="count">{kindCount[Kind.KindTask] || ""}</span>
@@ -160,7 +176,8 @@
       <button
         type="button"
         class="item"
-        title={ui.sideCompact ? tip(chip.name, openCount.get(chip.id)) : on ? "이 칩 빼기" : "이 칩도 보기 (여러 개 고를 수 있음)"}
+        title={ui.sideCompact ? undefined : on ? "이 칩 빼기" : "이 칩도 보기 (여러 개 고를 수 있음)"}
+        data-tip={ui.sideCompact ? withCount(chip.name, openCount.get(chip.id)) : undefined}
         aria-label={chip.name}
         aria-pressed={on}
         onclick={() => filterBy(chip.id)}
@@ -202,12 +219,16 @@
     type="button"
     class="backup"
     class:stale={backupStale}
-    title={!lastBackup ? "아직 백업하지 않았습니다" : backupStale ? `백업한 지 ${backupAge}일 지났습니다` : "마지막 백업"}
+    title={ui.sideCompact ? undefined : backupTitle}
+    data-tip={ui.sideCompact ? `${lastBackup ? `백업 ${lastBackup}` : "백업 없음"}${lastBackup && backupStale ? ` (${backupAge}일 지남)` : ""}` : undefined}
     onclick={() => (ui.screen = "settings")}
   >
     <Icon name={backupStale ? "important" : "checkCircle"} size={15} /><span class="name">{lastBackup ? `백업 ${lastBackup}` : "백업 없음"}</span>
   </button>
 </nav>
+{#if tip && ui.sideCompact}
+  <div class="tip" aria-hidden="true" style:left="{tip.x}px" style:top="{tip.y}px">{tip.text}</div>
+{/if}
 
 <style>
   .side {
@@ -416,6 +437,27 @@
   .swatches .picked {
     outline: 2px solid oklch(0.76 0.13 var(--h));
     outline-offset: 2px;
+  }
+
+  /* 좁힌 메뉴의 말풍선. 메뉴는 넘친 것을 자르므로(overflow) 메뉴 밖에 화면 기준으로 띄운다 */
+  .tip {
+    position: fixed;
+    z-index: 50;
+    /* 아래를 1px 덜 띄워 높이를 27px(홀수)로 둔다. 글자 잉크(11px) 위아래가 8px 씩 같아진다 */
+    padding: 5px 9px 4px;
+    border-radius: 6px;
+    background: var(--tx);
+    color: #fff;
+    font-size: 12.5px;
+    line-height: 18px;
+    white-space: nowrap;
+    pointer-events: none;
+    animation: tip-in 0.1s 0.15s both;
+  }
+  @keyframes tip-in {
+    from {
+      opacity: 0;
+    }
   }
 
   .backup {
