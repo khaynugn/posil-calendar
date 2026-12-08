@@ -3,7 +3,9 @@
   빠른 입력 창은 창 높이가 입력 칸만 해서 말풍선이 창 밖으로 잘리므로 두지 않는다 (그 창은 창 밖에도 뜨는 기본 말풍선을 쓴다).
   브라우저 기본 말풍선(title)은 1초 가까이 기다렸다 뜨고 그 시간을 바꿀 수 없어서, title 이 붙은 요소에 마우스를 올리면 이것이 대신 그린다.
   그래서 말풍선이 필요한 곳은 평소처럼 title 만 적으면 된다.
-  - 뜨기까지 기다리는 시간은 tokens.css 의 --tip-delay 하나로 정한다. 떠 있던 말풍선을 바로 옆으로 옮길 때는 기다리지 않는다.
+  - 뜨기까지 기다리는 시간은 tokens.css 의 --tip-delay 하나로 정하고, 어디서나 매번 같다.
+    한 번 내려간 뒤에는 바로 다음 항목이라도 다시 기다린다 (옮기는 빠르기에 따라 뜨는 속도가 달라 보이지 않게).
+    떠 있는 채로 틈 없이 붙은 다른 요소로 옮길 때(막대의 아이콘에서 글자로 등)만 내리지 않고 바로 바꾼다.
   - 기본은 요소 아래에 뜬다. 조상에 data-tip-side="right" 가 있으면 오른쪽에 뜬다 (좁힌 왼쪽 메뉴).
   - 떠 있는 동안에는 기본 말풍선이 겹쳐 뜨지 않게 title 을 잠시 data-tip-title 로 옮겨 두고, 내려가면 되돌린다.
   - 누르면 내려가고, 그 요소에서 마우스가 나갈 때까지 다시 뜨지 않는다 (기본 말풍선과 같다).
@@ -14,13 +16,10 @@
   /** 요소와 말풍선 사이 · 창 가장자리와의 여백(px) */
   const GAP = 6;
   const EDGE = 4;
-  /** 말풍선이 내려간 뒤 이 시간(ms) 안에 다른 요소에 올리면 기다리지 않고 바로 띄운다 (항목 사이 틈을 지날 때) */
-  const WARM_MS = 300;
 
   let text = $state("");
   let anchor = $state<DOMRect | null>(null);
   let right = $state(false);
-  let warm = $state(false);
   let box: HTMLDivElement | undefined = $state();
   let pos = $state({ x: 0, y: 0 });
 
@@ -28,7 +27,6 @@
   let target: HTMLElement | null = null;
   /** 눌러서 내린 요소. 마우스가 나갈 때까지 다시 띄우지 않는다 */
   let pressed: HTMLElement | null = null;
-  let hiddenAt = 0;
 
   function restoreTitle() {
     if (!target) return;
@@ -43,11 +41,9 @@
     if (!anchor) return;
     restoreTitle();
     anchor = null;
-    hiddenAt = performance.now();
   }
 
   function show(el: HTMLElement, title: string) {
-    warm = anchor !== null || performance.now() - hiddenAt < WARM_MS;
     restoreTitle();
     target = el;
     el.dataset.tipTitle = title;
@@ -108,7 +104,7 @@
 </script>
 
 {#if anchor}
-  <div class="tip" class:warm aria-hidden="true" bind:this={box} style:left="{pos.x}px" style:top="{pos.y}px">{text}</div>
+  <div class="tip" aria-hidden="true" bind:this={box} style:left="{pos.x}px" style:top="{pos.y}px">{text}</div>
 {/if}
 
 <style>
@@ -128,9 +124,6 @@
     overflow-wrap: anywhere;
     pointer-events: none;
     animation: tip-in 0.1s var(--tip-delay) both;
-  }
-  .warm {
-    animation: none;
   }
   @keyframes tip-in {
     from {
