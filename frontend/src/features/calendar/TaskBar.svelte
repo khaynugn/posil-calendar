@@ -2,8 +2,7 @@
   달력의 한 주 안에 그리는 막대 하나. 누르면 상세가 열리고, 끌면 날짜가 옮겨지고, 양 끝을 끌면 기간이 바뀐다.
   업무 막대는 맨 앞에 상태 동그라미(목록 줄과 같은 StatusIcon)를, 일정 막대는 같은 크기의 일정 아이콘을 둔다. 그래서 제목이 같은 자리에서 시작한다.
   오른쪽 단추로 누르면 메뉴(상태 · 복제 · 삭제)가 뜬다.
-  상태는 테두리로도 표시한다: 대기는 테두리 없음, 진행 중은 가는 실선, 보류는 점선, 완료는 색을 그대로 두고 취소선만.
-  테두리 색은 따로 정하지 않고 막대 바탕(칩 색)과 같은 색상에서 더 진하게 뽑는다.
+  상태는 맨 앞 동그라미로만 보인다 (완료는 취소선도 긋는다). 테두리는 고른 막대에만 그린다.
   상태를 바꾸는 것은 오른쪽 단추 메뉴, 오른쪽 칸, 상세에서 한다.
   반복 날짜(planned, 원본을 펼친 건)도 평범한 막대처럼 그린다. 열거나 끌거나 메뉴를 띄우면 그 날짜의 예외 건이 된다 (actions.realize).
   반복 날짜는 끝을 끌어 기간을 바꾸지 못한다 (바꾸려면 열어서 그 날의 날짜를 고친다).
@@ -41,8 +40,6 @@
   const planned = $derived(isPlanned(task));
   const shownStatus = $derived(task.status);
   const isDone = $derived(task.status === Status.StatusDone);
-  const isDoing = $derived(task.status === Status.StatusDoing);
-  const isHold = $derived(task.status === Status.StatusHold);
   const hue = $derived(data.hueOf(task));
   const showFlag = $derived(!isDone && task.important);
   // 여러 날 업무는 끝나는 막대의 오른쪽 끝에 마감 시각을 적는다 (하루짜리는 막대가 짧아 시작 시각만).
@@ -81,8 +78,6 @@
   class:hue-soft={hue !== undefined}
   class:task-plain={hue === undefined}
   class:task-done={isDone}
-  class:doing={isDoing}
-  class:hold={isHold}
   class:selected={ui.taskId === task.id}
   class:hovered={hover.id === task.id}
   class:flat-left={piece.flatLeft}
@@ -142,15 +137,8 @@
     white-space: nowrap;
     overflow: hidden;
     cursor: grab;
-    /* 상태 테두리 색: 바탕(밝기 0.93 · 채도 0.05)과 같은 색상으로 밝기 0.72 · 채도 0.13 */
-    --state-color: oklch(0.72 0.13 var(--h, 285));
-    /*
-      테두리는 하나만 그린다: 고른 막대는 선택 표시, 아니면 상태 테두리 (둘을 같이 그리면 테두리가 두 줄로 보인다).
-      그림자(--task-shadow)는 칩 · 상태와 상관없이 모든 막대에 함께 그린다. 테두리가 없을 때 자리는 투명한 0 그림자가 채운다.
-    */
-    box-shadow:
-      var(--pick-ring, var(--state-ring, 0 0 transparent)),
-      var(--task-shadow);
+    /* 그림자(--task-shadow)는 모든 막대에 같게 그리고, 고른 막대에만 선택 테두리를 더한다 */
+    box-shadow: var(--task-shadow);
   }
   .bar:hover,
   .bar.hovered {
@@ -160,20 +148,10 @@
     outline: 2px solid var(--ac);
     outline-offset: 1px;
   }
-  .task-plain {
-    --state-color: var(--plain-state);
-  }
-  /* 진행 중: 실선. 선택 표시(바깥 2px)와 헷갈리지 않게 안쪽으로 더 얇게 그린다 */
-  .doing {
-    --state-ring: inset 0 0 0 1.5px var(--state-color);
-  }
-  /* 보류: 점선 테두리. box-shadow 로는 점선을 못 그려서 안쪽으로 당긴 outline 을 쓴다 */
-  .hold:not(.selected) {
-    outline: 1.5px dashed var(--state-color);
-    outline-offset: -1.5px;
-  }
   .selected {
-    --pick-ring: 0 0 0 2px var(--ac);
+    box-shadow:
+      0 0 0 2px var(--ac),
+      var(--task-shadow);
   }
   /* 글자가 막대 가장자리에 붙지 않게 띄운다 */
   .title {
