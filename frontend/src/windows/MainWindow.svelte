@@ -6,7 +6,7 @@
   import { data } from "$lib/state/data.svelte";
   import { prefs } from "$lib/state/prefs.svelte";
   import { toast } from "$lib/state/toast.svelte";
-  import { ui } from "$lib/state/ui.svelte";
+  import { CALENDAR_MIN_PX, ui } from "$lib/state/ui.svelte";
   import Toast from "$lib/ui/Toast.svelte";
   import CalendarView from "$features/calendar/CalendarView.svelte";
   import Inspector from "$features/inspector/Inspector.svelte";
@@ -33,8 +33,8 @@
     if (ui.panelOpen !== lastOpen) sliding = true;
     lastOpen = ui.panelOpen;
   });
-  // 달력에 770px 는 남긴다 (아래 .card.split 설명)
-  const panelPx = $derived(Math.max(0, Math.min(ui.panelWidth, cardWidth - 770)));
+  // 달력 자리(CALENDAR_MIN_PX)는 남긴다
+  const panelPx = $derived(Math.max(0, Math.min(ui.panelWidth, cardWidth - CALENDAR_MIN_PX)));
   const showPanel = $derived(ui.screen === "calendar" && (ui.panelOpen || sliding));
 
   function endSlide(e: TransitionEvent) {
@@ -151,10 +151,7 @@
     overflow: hidden;
   }
   /*
-    달력 화면: 달력 | 오른쪽 칸. 오른쪽 칸은 사용자가 정한 너비로 두되 달력에 770px 는 남긴다.
-    770px 는 가장 긴 공휴일 이름 "24 부처님오신날" 이 잘리지 않는 너비(768px)에 2px 여유를 둔 값이다
-    (WeekRow 의 칸 여백과 맞물린 값. 공휴일 표에 더 긴 이름이 생기면 다시 잰다).
-    창의 최소 너비(internal/shell 의 mainMinWidth)도 이 값으로 계산했다.
+    달력 화면: 달력 | 오른쪽 칸. 오른쪽 칸은 사용자가 정한 너비로 두되 달력 자리(CALENDAR_MIN_PX)는 남긴다.
     칸 너비(--panel-px)는 위 스크립트의 panelPx 가 계산하고, 접을 때 칸 자리(--panel-col)만 0 이 된다.
     접혀 있어도 칸 자리를 두 칸으로 둔다: 칸 수가 같아야 너비가 애니메이션된다.
   */

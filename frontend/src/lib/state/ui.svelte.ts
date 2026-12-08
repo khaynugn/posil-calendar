@@ -6,8 +6,17 @@ import { data } from "./data.svelte";
 /**
  * 달력 오른쪽 칸의 너비(px). 화면이 좁으면 달력 자리를 남기려고 이보다 좁게 그려질 수 있다 (MainWindow).
  * 최소 280 은 상세의 「12월 10일 (목) 20:00」(날짜 · 시각 단추 한 줄)이 줄바꿈되지 않는 너비(274)에 6px 여유를 둔 값이다.
+ * 최대는 따로 막지 않고 달력 자리(CALENDAR_MIN_PX)만 남긴다. max 는 저장값이 잘못됐을 때의 한도다.
+ * 끌어서 최소의 절반(collapseAt)보다 좁히면 칸을 접는다.
  */
-export const PANEL_WIDTH = { min: 280, max: 640, initial: 300, step: 16 } as const;
+export const PANEL_WIDTH = { min: 280, max: 2000, initial: 300, step: 16, collapseAt: 140 } as const;
+
+/**
+ * 오른쪽 칸을 넓혀도 달력에 남기는 너비(px).
+ * 가장 긴 공휴일 이름 "24 부처님오신날" 이 잘리지 않는 너비(768px)에 2px 여유를 둔 값이다
+ * (WeekRow 의 칸 여백과 맞물린 값. 공휴일 표에 더 긴 이름이 생기면 다시 잰다). 창의 최소 너비(internal/shell 의 mainMinWidth)도 이 값으로 계산했다.
+ */
+export const CALENDAR_MIN_PX = 770;
 
 // 오른쪽 칸의 너비 · 접힘은 업무 자료가 아니라 이 PC 의 화면 모양이라서 Go 의 설정이 아니라 브라우저 저장소에 둔다.
 const PANEL_WIDTH_KEY = "panel.width";
@@ -131,6 +140,21 @@ class UiState {
     this.panelOpen = !this.panelOpen;
     if (!this.panelOpen) this.taskId = null;
     localStorage.setItem(PANEL_CLOSED_KEY, this.panelOpen ? "0" : "1");
+    if (this.panelOpen && this.reopenWidth) this.setPanelWidth(this.reopenWidth);
+    this.reopenWidth = 0;
+  }
+
+  /** 다시 펼 때 쓸 너비. 끌어서 접을 때만 쓴다 */
+  private reopenWidth = 0;
+
+  /**
+   * 칸 경계를 끌어서 접는다. 다시 펴면 끌기 전 너비(width)로 열린다.
+   * 지금 너비는 접히는 동안 그대로 두어야 칸이 넓어졌다가 접히는 일이 없으므로, 너비는 펼 때 바꾼다 (껐다 켜도 남게 저장은 지금).
+   */
+  collapsePanel(width: number) {
+    this.togglePanel();
+    this.reopenWidth = clampPanelWidth(width);
+    localStorage.setItem(PANEL_WIDTH_KEY, String(this.reopenWidth));
   }
 
   setPanelWidth(width: number) {

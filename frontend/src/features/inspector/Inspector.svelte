@@ -1,31 +1,41 @@
 <!--
   달력 오른쪽 칸. 보여 주는 것은 세 가지 중 하나다.
   업무를 열었으면 그 상세, 날짜를 골랐으면 그날 정리, 아무것도 고르지 않았으면 날짜 미정 목록.
-  왼쪽 경계를 끌면 너비가 바뀐다 (두 번 누르면 처음 너비로). 접고 펴는 버튼은 달력 머리 줄에 있다.
+  왼쪽 경계를 끌면 너비가 바뀐다 (두 번 누르면 처음 너비로). 달력 자리만 남기고 넓힐 수 있고,
+  오른쪽 끝으로 밀어 최소 너비의 절반보다 좁히면 칸이 접힌다. 다시 펴는 버튼은 달력 머리 줄에 있다.
 -->
 <script lang="ts">
-  import { PANEL_WIDTH, ui } from "$lib/state/ui.svelte";
+  import { CALENDAR_MIN_PX, PANEL_WIDTH, ui } from "$lib/state/ui.svelte";
   import DayPanel from "./DayPanel.svelte";
   import InboxPanel from "./InboxPanel.svelte";
   import TaskDetail from "./TaskDetail.svelte";
 
   let aside: HTMLElement | undefined = $state();
+  /** 끌기 시작할 때의 너비. 끌어서 접은 뒤 다시 펴면 이 너비로 열린다 */
+  let widthAtStart = 0;
 
   function startResize(e: PointerEvent) {
     if (e.button !== 0 || !(e.currentTarget instanceof HTMLElement)) return;
     e.preventDefault(); // 끄는 동안 글자가 선택되지 않게
     // 포인터를 붙잡아 두면 손잡이 밖으로 나가도 계속 따라오고, 단추를 떼면 저절로 풀린다.
     e.currentTarget.setPointerCapture(e.pointerId);
+    widthAtStart = ui.panelWidth;
   }
 
+  /** 달력 자리를 남기고 넓힐 수 있는 끝 */
+  const maxWidth = () => (aside?.parentElement?.clientWidth ?? 0) - CALENDAR_MIN_PX;
+
   function resize(e: PointerEvent) {
-    if (!aside || !(e.currentTarget instanceof HTMLElement) || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
-    ui.setPanelWidth(aside.getBoundingClientRect().right - e.clientX);
+    // 접히는 중에도 포인터는 따라오므로, 접힌 뒤에는 너비를 건드리지 않는다
+    if (!aside || !ui.panelOpen || !(e.currentTarget instanceof HTMLElement) || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
+    const width = aside.getBoundingClientRect().right - e.clientX;
+    if (width < PANEL_WIDTH.collapseAt) ui.collapsePanel(widthAtStart);
+    else ui.setPanelWidth(Math.min(width, maxWidth()));
   }
 
   function resizeByKey(e: KeyboardEvent) {
     const direction = e.key === "ArrowLeft" ? 1 : e.key === "ArrowRight" ? -1 : 0;
-    if (direction) ui.setPanelWidth(ui.panelWidth + direction * PANEL_WIDTH.step);
+    if (direction) ui.setPanelWidth(Math.min(ui.panelWidth + direction * PANEL_WIDTH.step, maxWidth()));
   }
 </script>
 
