@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"work-planner/internal/store"
+	"haru/internal/store"
 )
 
 // fakeSystem 은 Windows 대신 부탁받은 일을 적어 두기만 한다.

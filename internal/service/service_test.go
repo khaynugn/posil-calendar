@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"work-planner/internal/domain"
-	"work-planner/internal/store"
+	"haru/internal/domain"
+	"haru/internal/store"
 )
 
 type recorder struct{ events []string }

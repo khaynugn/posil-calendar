@@ -9,8 +9,8 @@ import (
 	"sync"
 	"time"
 
-	"work-planner/internal/domain"
-	"work-planner/internal/store"
+	"haru/internal/domain"
+	"haru/internal/store"
 )
 
 // TaskService 는 업무를 다루는 API 다.

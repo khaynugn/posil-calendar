@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"work-planner/internal/domain"
+	"haru/internal/domain"
 )
 
 func TestAutoBackup(t *testing.T) {

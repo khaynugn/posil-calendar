@@ -13,7 +13,7 @@ import (
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
 
-	"work-planner/internal/service"
+	"haru/internal/service"
 )
 
 // 이 파일은 서비스가 Windows 에 부탁하는 일을 맡는다 (service.System 구현).
@@ -23,7 +23,10 @@ var _ service.System = (*Shell)(nil)
 const (
 	// Windows 를 켤 때 실행할 프로그램을 적는 레지스트리 자리 (사용자별, 관리자 권한이 필요 없다).
 	autoStartKey  = `Software\Microsoft\Windows\CurrentVersion\Run`
-	autoStartName = "WorkPlanner"
+	autoStartName = "Haru"
+	// 이름을 Work Planner 에서 Haru 로 바꾸기 전의 등록 이름. 남아 있으면 옛 exe 를 가리키므로 등록 · 해제할 때 함께 지운다.
+	// ponytail: 옛 이름을 쓰던 PC 가 없어지면 지워도 된다.
+	legacyAutoStartName = "WorkPlanner"
 
 	// HiddenFlag 는 시작 프로그램으로 실행될 때 붙는 인자다. 창을 띄우지 않고 트레이에서 시작한다.
 	HiddenFlag = "--hidden"
@@ -55,6 +58,9 @@ func (s *Shell) SetAutoStart(on bool) error {
 		return fmt.Errorf("시작 프로그램 등록: %w", err)
 	}
 	defer key.Close()
+	if err := key.DeleteValue(legacyAutoStartName); err != nil && !errors.Is(err, registry.ErrNotExist) {
+		slog.Warn("옛 이름의 시작 프로그램 등록을 지우지 못했습니다", "error", err)
+	}
 	if !on {
 		if err := key.DeleteValue(autoStartName); err != nil && !errors.Is(err, registry.ErrNotExist) {
 			return fmt.Errorf("시작 프로그램 등록 지우기: %w", err)
@@ -168,7 +174,7 @@ func (s *Shell) Notify(title, body string) error {
 		return errors.New("이 PC 에서는 Windows 알림을 쓸 수 없습니다")
 	}
 	err := s.notices.inner.SendNotification(notifications.NotificationOptions{
-		ID:    fmt.Sprintf("work-planner-%d", time.Now().UnixNano()),
+		ID:    fmt.Sprintf("haru-%d", time.Now().UnixNano()),
 		Title: title,
 		Body:  body,
 	})

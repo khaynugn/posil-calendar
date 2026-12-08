@@ -1,4 +1,4 @@
-// Lucide 아이콘(여러 도형)을 경로 하나(d)로 바꾼다. work-planner 의 Icon.svelte 가 path 하나만 그리기 때문이다.
+// Lucide 아이콘(여러 도형)을 경로 하나(d)로 바꾼다. haru 의 Icon.svelte 가 path 하나만 그리기 때문이다.
 // 사용: node scripts/lucide-paths.cjs <lucide-react 또는 lucide 패키지 폴더> calendar-days clock ...  -> JSON { 이름: d }
 // 결과의 d 를 src/lib/ui/icons.ts 에 붙인다. 이 앱은 Lucide 를 의존성으로 두지 않는다.
 const fs = require('fs');

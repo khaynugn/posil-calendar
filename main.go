@@ -1,4 +1,4 @@
-// Work Planner: 개인용 업무 관리 도구.
+// Haru: 개인용 업무 관리 도구.
 // main 은 각 층을 만들어 연결하기만 한다. 로직은 internal 아래에 있다.
 //
 //	shell(창 · 트레이 · 단축키) → service(화면이 부르는 API) → store(SQLite) → domain(규칙)
@@ -16,10 +16,10 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 
-	"work-planner/internal/appdir"
-	"work-planner/internal/service"
-	"work-planner/internal/shell"
-	"work-planner/internal/store"
+	"haru/internal/appdir"
+	"haru/internal/service"
+	"haru/internal/shell"
+	"haru/internal/store"
 )
 
 // 화면(frontend/dist)을 실행 파일 안에 넣는다.
@@ -31,7 +31,7 @@ var assets embed.FS
 var appIcon []byte
 
 const (
-	appID = "com.workplanner.app"
+	appID = "com.haru.app"
 
 	// 반복 업무 · 기한 알림 · 자동 백업을 살피는 간격
 	maintenanceEvery = time.Minute
@@ -41,7 +41,7 @@ func main() {
 	if err := run(); err != nil {
 		// 콘솔이 없으므로 기록을 남기고, 사용자에게는 오류 창으로 이유를 알린다.
 		slog.Error("실행 실패", "error", err)
-		shell.ShowError("Work Planner 를 시작할 수 없습니다", err.Error())
+		shell.ShowError("Haru 를 시작할 수 없습니다", err.Error())
 		os.Exit(1)
 	}
 }
@@ -80,7 +80,7 @@ func run() error {
 	keeper := service.NewMaintenance(st, tasks, backup, settings, sh)
 
 	app := application.New(application.Options{
-		Name:        "Work Planner",
+		Name:        "Haru",
 		Description: "개인 업무 관리 도구",
 		Logger:      wailsLogger,
 		Services: []application.Service{
@@ -159,16 +159,16 @@ func runMaintenance(ctx context.Context, keeper *service.Maintenance) {
 // instanceID 는 "이미 떠 있는지"를 가리는 이름이다.
 // 점검용으로 띄운 것은 이름을 달리해서, 평소 쓰는 프로그램이 떠 있어도 따로 뜨고 그 창을 건드리지 않는다.
 func instanceID() string {
-	if os.Getenv("WORKPLANNER_DEBUG_PORT") != "" {
+	if os.Getenv("HARU_DEBUG_PORT") != "" {
 		return appID + ".debug"
 	}
 	return appID
 }
 
-// debugBrowserOptions 는 개발 · 점검용이다. 환경 변수 WORKPLANNER_DEBUG_PORT 에 포트 번호를 주고 실행하면
+// debugBrowserOptions 는 개발 · 점검용이다. 환경 변수 HARU_DEBUG_PORT 에 포트 번호를 주고 실행하면
 // 그 포트로 화면에 개발자 도구나 자동 점검 스크립트를 붙일 수 있다. 평소 실행에는 영향이 없다.
 func debugBrowserOptions() application.WindowsOptions {
-	port := os.Getenv("WORKPLANNER_DEBUG_PORT")
+	port := os.Getenv("HARU_DEBUG_PORT")
 	if _, err := strconv.Atoi(port); err != nil {
 		return application.WindowsOptions{}
 	}

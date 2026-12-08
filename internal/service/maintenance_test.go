@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"work-planner/internal/domain"
+	"haru/internal/domain"
 )
 
 func TestSettingsService(t *testing.T) {

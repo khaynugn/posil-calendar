@@ -34,7 +34,7 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <header class="titlebar" data-keep-selection {ondblclick}>
   <span class="logo"><Icon name="check" size={13} strokeWidth={3.2} /></span>
-  <b>Work Planner</b>
+  <b>Haru</b>
 
   <div class="center"><SearchBox /></div>
 

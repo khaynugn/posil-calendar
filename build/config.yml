@@ -5,9 +5,9 @@ version: '3'
 
 # This information is used to generate the build assets.
 info:
-  companyName: "work-planner"
-  productName: "Work Planner"
-  productIdentifier: "com.workplanner.app"
+  companyName: "haru"
+  productName: "Haru"
+  productIdentifier: "com.haru.app"
   description: "개인 업무 관리 도구"
   copyright: ""
   comments: ""

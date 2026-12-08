@@ -1,4 +1,4 @@
-module work-planner
+module haru
 
 go 1.26.0
 

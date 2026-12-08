@@ -5,13 +5,13 @@
 !include "FileFunc.nsh"
 
 !ifndef INFO_PROJECTNAME
-    !define INFO_PROJECTNAME "work-planner"
+    !define INFO_PROJECTNAME "haru"
 !endif
 !ifndef INFO_COMPANYNAME
-    !define INFO_COMPANYNAME "work-planner"
+    !define INFO_COMPANYNAME "haru"
 !endif
 !ifndef INFO_PRODUCTNAME
-    !define INFO_PRODUCTNAME "Work Planner"
+    !define INFO_PRODUCTNAME "Haru"
 !endif
 !ifndef INFO_PRODUCTVERSION
     !define INFO_PRODUCTVERSION "0.1.0"

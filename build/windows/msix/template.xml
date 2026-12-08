@@ -8,15 +8,15 @@
         AllowPromptForPassword="false">
     </Settings>
     <Installer
-        Path="work-planner.exe"
+        Path="haru.exe"
         Arguments=""
-        InstallLocation="C:\Program Files\work-planner\Work Planner">
+        InstallLocation="C:\Program Files\haru\Haru">
     </Installer>
     <PackageInformation
-        PackageName="Work Planner"
-        PackageDisplayName="Work Planner"
-        PublisherName="CN=work-planner"
-        PublisherDisplayName="work-planner"
+        PackageName="Haru"
+        PackageDisplayName="Haru"
+        PublisherName="CN=haru"
+        PublisherDisplayName="haru"
         Version="0.1.0.0"
         PackageDescription="개인 업무 관리 도구">
         <Capabilities>
@@ -25,10 +25,10 @@
         </Capabilities>
         <Applications>
             <Application
-                Id="com.workplanner.app"
+                Id="com.haru.app"
                 Description="개인 업무 관리 도구"
-                DisplayName="Work Planner"
-                ExecutableName="work-planner.exe"
+                DisplayName="Haru"
+                ExecutableName="haru.exe"
                 EntryPoint="Windows.FullTrustApplication">
                 
             </Application>
@@ -41,13 +41,13 @@
         </Dependencies>
         <Properties>
             <Framework>false</Framework>
-            <DisplayName>Work Planner</DisplayName>
-            <PublisherDisplayName>work-planner</PublisherDisplayName>
+            <DisplayName>Haru</DisplayName>
+            <PublisherDisplayName>haru</PublisherDisplayName>
             <Description>개인 업무 관리 도구</Description>
             <Logo>Assets\AppIcon.png</Logo>
         </Properties>
     </PackageInformation>
-    <SaveLocation PackagePath="work-planner.msix" />
+    <SaveLocation PackagePath="haru.msix" />
     <PackageIntegrity>
         <CertificatePath></CertificatePath>
     </PackageIntegrity>

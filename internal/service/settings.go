@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"sync"
 
-	"work-planner/internal/domain"
-	"work-planner/internal/store"
+	"haru/internal/domain"
+	"haru/internal/store"
 )
 
 // settingsKey 는 설정 전체를 JSON 한 덩어리로 넣어 두는 자리다.

@@ -13,8 +13,8 @@ import (
 	"strings"
 	"time"
 
-	"work-planner/internal/domain"
-	"work-planner/internal/store"
+	"haru/internal/domain"
+	"haru/internal/store"
 )
 
 const (
