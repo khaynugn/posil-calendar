@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <!-- 포실 캘린더 아이콘 원본. 프로그램 바탕과 같은 연보라 → 하늘 → 민트 그라데이션 위에 흰 달력, 달력 오른쪽 아래로 넘치는 구름. -->
-  <!-- 작업 표시줄 · 트레이의 16px 크기에서도 달력과 구름이 읽히도록 칸 선은 세 칸으로만 나눈다. -->
+  <!-- 포실 캘린더 아이콘 원본. 프로그램 바탕과 같은 연보라 → 하늘 → 민트 그라데이션 위에 흰 구름 하나. -->
+  <!-- 작업 표시줄 · 트레이의 16px 크기에서도 읽히도록 구름 말고는 아무것도 두지 않는다. 제목 줄 로고도 이 파일을 그대로 쓴다. -->
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#a78bfa"/>
@@ -11,43 +11,19 @@
       <stop offset="0" stop-color="#fff" stop-opacity="0.42"/>
       <stop offset="0.6" stop-color="#fff" stop-opacity="0"/>
     </radialGradient>
-    <!-- 달력 머리 띠: 구름보다 연하게 해서 구름이 먼저 보이게 한다 -->
-    <linearGradient id="band" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#cfc2fd"/>
-      <stop offset="1" stop-color="#a3dbf8"/>
-    </linearGradient>
-    <!-- 구름 좌표 기준 그라데이션: 원 · 사각형마다 따로 칠하면 이음매가 보여서 구름 전체에 하나로 건다 -->
-    <linearGradient id="sky" gradientUnits="userSpaceOnUse" x1="-150" y1="-125" x2="153" y2="90">
-      <stop offset="0" stop-color="#a78bfa"/>
-      <stop offset="1" stop-color="#56b9f2"/>
-    </linearGradient>
-    <g id="cloud">
-      <circle cx="-80" cy="20" r="70"/>
-      <circle cx="10" cy="-30" r="95"/>
-      <circle cx="95" cy="30" r="58"/>
-      <rect x="-150" y="20" width="300" height="70" rx="35"/>
-    </g>
-    <clipPath id="card">
-      <rect x="180" y="232" width="560" height="520" rx="96"/>
-    </clipPath>
+    <filter id="drop" x="-20%" y="-20%" width="140%" height="160%">
+      <feDropShadow dx="0" dy="18" stdDeviation="22" flood-color="#3b2f8f" flood-opacity="0.22"/>
+    </filter>
   </defs>
 
   <rect x="40" y="40" width="944" height="944" rx="236" fill="url(#bg)"/>
   <rect x="40" y="40" width="944" height="944" rx="236" fill="url(#shine)"/>
 
-  <!-- 달력: 머리 띠 위에 흰 몸통을 덮어 위쪽 모서리에 흰 테가 비치지 않게 한다 -->
-  <rect x="180" y="232" width="560" height="520" rx="96" fill="url(#band)"/>
-  <rect x="180" y="362" width="560" height="390" fill="#fff" clip-path="url(#card)"/>
-  <rect x="306" y="180" width="52" height="112" rx="26" fill="#fff"/>
-  <rect x="562" y="180" width="52" height="112" rx="26" fill="#fff"/>
-  <g stroke="#ddd6fe" stroke-width="16" stroke-linecap="round" clip-path="url(#card)">
-    <path d="M220 468 H700 M220 572 H700 M220 676 H700"/>
-    <path d="M367 402 V712 M553 402 V712"/>
-  </g>
-
-  <!-- 구름: 흰 테두리를 먼저 깔아 달력 · 바탕과 떨어져 보이게 한다 -->
-  <g transform="translate(600 670) scale(1.42)">
-    <use href="#cloud" fill="#fff" stroke="#fff" stroke-width="34"/>
-    <use href="#cloud" fill="url(#sky)"/>
+  <!-- 구름: 양 끝이 둥근 밑판 위에 봉우리 셋. 좌표 범위 x -160..160, y -115..90 을 아이콘 가운데로 옮긴다 -->
+  <g fill="#fff" filter="url(#drop)" transform="translate(512 537) scale(2)">
+    <rect x="-160" y="10" width="320" height="80" rx="40"/>
+    <circle cx="-75" cy="10" r="62"/>
+    <circle cx="20" cy="-25" r="90"/>
+    <circle cx="105" cy="20" r="52"/>
   </g>
 </svg>
