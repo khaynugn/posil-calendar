@@ -7,7 +7,6 @@
   import { hotkeyKeys } from "$lib/core/hotkey";
   import { prefs } from "$lib/state/prefs.svelte";
   import { toast } from "$lib/state/toast.svelte";
-  import { ui } from "$lib/state/ui.svelte";
   import Icon from "$lib/ui/Icon.svelte";
   import IconButton from "$lib/ui/IconButton.svelte";
   import SearchBox from "$features/search/SearchBox.svelte";
@@ -36,9 +35,6 @@
 <header class="titlebar" data-keep-selection {ondblclick}>
   <span class="logo"><Icon name="check" size={13} strokeWidth={3.2} /></span>
   <b>Work Planner</b>
-  <div class="side-toggle">
-    <IconButton icon="panelLeft" title={ui.sideCompact ? "왼쪽 메뉴 펴기 (Ctrl+B)" : "왼쪽 메뉴 좁히기 (Ctrl+B)"} active={!ui.sideCompact} onCanvas onclick={() => ui.toggleSide()} />
-  </div>
 
   <div class="center"><SearchBox /></div>
 
@@ -64,7 +60,6 @@
     user-select: none;
   }
   /* 누르거나 글을 쓰는 곳은 끌기에서 뺀다 */
-  .side-toggle,
   .center,
   .tools,
   .window-buttons {
