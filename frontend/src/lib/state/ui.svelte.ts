@@ -21,6 +21,7 @@ export const CALENDAR_MIN_PX = 770;
 // 오른쪽 칸의 너비 · 접힘은 업무 자료가 아니라 이 PC 의 화면 모양이라서 Go 의 설정이 아니라 브라우저 저장소에 둔다.
 const PANEL_WIDTH_KEY = "panel.width";
 const PANEL_CLOSED_KEY = "panel.closed";
+const SIDE_COMPACT_KEY = "side.compact";
 const clampPanelWidth = (width: number): number => Math.round(Math.min(PANEL_WIDTH.max, Math.max(PANEL_WIDTH.min, width)));
 
 /** 업무를 오른쪽 단추로 눌러 띄운 메뉴: 어느 업무의 것이고 화면의 어디에 띄울지 */
@@ -66,6 +67,8 @@ class UiState {
   renaming = $state(false);
   /** 떠 있는 업무 메뉴. 없으면 null */
   menu = $state<TaskMenuAt | null>(null);
+  /** 왼쪽 메뉴를 아이콘 줄로 좁혀 두었는지 */
+  sideCompact = $state(localStorage.getItem(SIDE_COMPACT_KEY) === "1");
   /** 달력 오른쪽 칸을 펴 두었는지 */
   panelOpen = $state(localStorage.getItem(PANEL_CLOSED_KEY) !== "1");
   /** 경계를 최소보다 좁게 끄는 동안 보이는 칸 자리(px). 끌고 있지 않으면 null */
@@ -135,6 +138,12 @@ class UiState {
 
   closeMenu() {
     this.menu = null;
+  }
+
+  /** 왼쪽 메뉴를 아이콘 줄로 좁히거나 편다 (제목 줄 버튼 · Ctrl+B) */
+  toggleSide() {
+    this.sideCompact = !this.sideCompact;
+    localStorage.setItem(SIDE_COMPACT_KEY, this.sideCompact ? "1" : "0");
   }
 
   /** 오른쪽 칸을 접거나 편다. 접으면 열어 둔 상세도 닫는다. */

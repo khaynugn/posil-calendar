@@ -1,4 +1,8 @@
-<!-- 왼쪽 메뉴: 화면 고르기, 칩 목록(만들기 · 걸러 보기 · 색 바꾸기 · 지우기), 마지막 백업 시각 -->
+<!--
+  왼쪽 메뉴: 화면 고르기, 칩 목록(만들기 · 걸러 보기 · 색 바꾸기 · 지우기), 마지막 백업 시각.
+  좁히면(ui.sideCompact) 아이콘 줄이 된다. 이름 · 개수는 말풍선(title)으로 보이고, 칩은 색 점만 남아 걸러 보기만 된다.
+  칩 만들기 · 색 바꾸기 · 지우기는 펼쳤을 때만 한다.
+-->
 <script lang="ts">
   import { Kind, Status, type Chip } from "$lib/api";
   import { dayAndTime, diffDays, fmt } from "$lib/core/dates";
@@ -73,6 +77,9 @@
     ui.screen = "calendar";
   }
 
+  /** 좁혔을 때 말풍선에 이름과 개수를 함께 적는다 */
+  const tip = (label: string, count: number | undefined) => (count ? `${label} ${count}` : label);
+
   function toggleForm() {
     formOpen = !formOpen;
     name = "";
@@ -98,23 +105,31 @@
   }
 </script>
 
-<nav class="side">
+<nav class="side" class:compact={ui.sideCompact}>
   {#each SCREENS as item (item.screen)}
-    <button type="button" class="item" class:current={ui.screen === item.screen} aria-current={ui.screen === item.screen} onclick={() => (ui.screen = item.screen)}>
-      <span class="tile hue-soft" style:--h={item.hue}><Icon name={item.icon} size={16} /></span>{item.label}
+    <button
+      type="button"
+      class="item"
+      class:current={ui.screen === item.screen}
+      aria-current={ui.screen === item.screen}
+      title={ui.sideCompact ? item.label : undefined}
+      aria-label={item.label}
+      onclick={() => (ui.screen = item.screen)}
+    >
+      <span class="tile hue-soft" style:--h={item.hue}><Icon name={item.icon} size={16} /></span><span class="name">{item.label}</span>
     </button>
   {/each}
 
   <div class="label">분류</div>
   {#each KINDS as k (k.kind)}
-    <button type="button" class="item" class:current={ui.kind === k.kind} title="이 분류만 보기" aria-pressed={ui.kind === k.kind} onclick={() => filterByKind(k.kind)}>
+    <button type="button" class="item" class:current={ui.kind === k.kind} title={ui.sideCompact ? tip(k.label, kindCount[k.kind]) : "이 분류만 보기"} aria-label={k.label} aria-pressed={ui.kind === k.kind} onclick={() => filterByKind(k.kind)}>
       <span class="kind-icon"><Icon name={k.icon} size={16} /></span>
       <span class="name">{k.label}</span>
       <span class="count">{kindCount[k.kind] || ""}</span>
     </button>
   {/each}
   <!-- 끝낸 업무를 빼고 보기. 분류 · 칩 걸러 보기와 함께 걸린다. 수는 끝내지 않은 업무 수다 -->
-  <button type="button" class="item" class:current={ui.hideDone} title="끝낸 업무 빼고 보기" aria-pressed={ui.hideDone} onclick={toggleHideDone}>
+  <button type="button" class="item" class:current={ui.hideDone} title={ui.sideCompact ? tip("미완료", kindCount[Kind.KindTask]) : "끝낸 업무 빼고 보기"} aria-label="미완료" aria-pressed={ui.hideDone} onclick={toggleHideDone}>
     <span class="kind-icon"><Icon name="circleDashed" size={16} /></span>
     <span class="name">미완료</span>
     <span class="count">{kindCount[Kind.KindTask] || ""}</span>
@@ -122,6 +137,7 @@
 
   <div class="label">
     칩
+    <!-- 좁혔을 때 묶음 이름 자리는 가는 선만 남는다 -->
     <IconButton icon={formOpen ? "x" : "plus"} title={formOpen ? "닫기" : "칩 만들기"} size={30} iconSize={15} onCanvas onclick={toggleForm} />
   </div>
 
@@ -137,12 +153,20 @@
   {#each data.chips as chip (chip.id)}
     {@const on = ui.chipIds.includes(chip.id)}
     <div class="chip-row" class:current={on}>
-      <button type="button" class="item" title={on ? "이 칩 빼기" : "이 칩도 보기 (여러 개 고를 수 있음)"} aria-pressed={on} onclick={() => filterBy(chip.id)}>
-        <!-- 색 점 자리. 점은 그 위에 따로 놓인 「색 바꾸기」 버튼이 그린다 (버튼 안에 버튼을 넣을 수 없어서) -->
-        <i class="dot-space"></i>
+      <button
+        type="button"
+        class="item"
+        title={ui.sideCompact ? tip(chip.name, openCount.get(chip.id)) : on ? "이 칩 빼기" : "이 칩도 보기 (여러 개 고를 수 있음)"}
+        aria-label={chip.name}
+        aria-pressed={on}
+        onclick={() => filterBy(chip.id)}
+      >
+        <!-- 색 점 자리. 점은 그 위에 따로 놓인 「색 바꾸기」 버튼이 그린다 (버튼 안에 버튼을 넣을 수 없어서). 좁혔을 때는 색 바꾸기가 없으므로 여기에 점을 그린다 -->
+        <i class="dot-space" class:hue-dot={ui.sideCompact} style:--h={chip.hue}></i>
         <span class="name">{chip.name}</span>
         <span class="count">{openCount.get(chip.id) ?? ""}</span>
       </button>
+      {#if !ui.sideCompact}
       <button
         type="button"
         class="recolor"
@@ -154,13 +178,14 @@
         <i class="dot hue-dot" class:open={recoloring === chip.id} style:--h={chip.hue}></i>
       </button>
       <span class="remove"><IconButton icon="x" title="칩 지우기" size={26} iconSize={13} onclick={() => deleteAsk.chip(chip)} /></span>
+      {/if}
     </div>
-    {#if recoloring === chip.id}
+    {#if recoloring === chip.id && !ui.sideCompact}
       <div class="recolor-row">{@render swatches(chip.hue, (h) => recolor(chip, h))}</div>
     {/if}
   {/each}
 
-  {#if formOpen}
+  {#if formOpen && !ui.sideCompact}
     <div class="form">
       <input use:focusOnOpen bind:value={name} {onkeydown} placeholder="칩 이름" autocomplete="off" spellcheck="false" />
       {@render swatches(hue, (h) => (hue = h))}
@@ -176,7 +201,7 @@
     title={!lastBackup ? "아직 백업하지 않았습니다" : backupStale ? `백업한 지 ${backupAge}일 지났습니다` : "마지막 백업"}
     onclick={() => (ui.screen = "settings")}
   >
-    <Icon name={backupStale ? "important" : "checkCircle"} size={15} />{lastBackup ? `백업 ${lastBackup}` : "백업 없음"}
+    <Icon name={backupStale ? "important" : "checkCircle"} size={15} /><span class="name">{lastBackup ? `백업 ${lastBackup}` : "백업 없음"}</span>
   </button>
 </nav>
 
@@ -187,7 +212,38 @@
     gap: 4px;
     min-height: 0;
     padding: 6px 14px 0;
-    overflow: auto;
+    overflow: hidden auto;
+    transition: padding 0.24s cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  /* 좁힌 아이콘 줄(56px): 버튼은 42px 정사각형이 되고 아이콘(26px)이 가운데 온다 */
+  .compact {
+    padding: 6px 7px 0;
+  }
+  .compact .item {
+    padding: 0 8px;
+  }
+  .compact .name,
+  .compact .count {
+    display: none;
+  }
+  .compact .label {
+    height: 1px;
+    margin: 14px 8px 6px;
+    background: var(--line);
+    font-size: 0;
+  }
+  .compact .label > :global(*) {
+    display: none;
+  }
+  /* 켜진 칩은 흰 바탕에 더해 점 둘레에 같은 색 고리를 두른다 (펼쳤을 때 색 바꾸는 중의 점과 같은 모양) */
+  .compact .current .dot-space {
+    outline: 2px solid oklch(0.76 0.13 var(--h));
+    outline-offset: 2px;
+  }
+  .compact .backup {
+    justify-content: center;
+    padding: 14px 0 8px;
   }
   .item {
     flex: none;

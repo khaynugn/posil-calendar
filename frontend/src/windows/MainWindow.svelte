@@ -81,6 +81,12 @@
    * Delete: 상세를 열어 둔 업무의 삭제 확인 팝업을 띄운다 (글 칸에서는 글자를 지운다).
    */
   function onkeydown(e: KeyboardEvent) {
+    // Ctrl+B: 왼쪽 메뉴 좁히기 · 펴기. 글 칸 안에서도 된다 (글 칸에 굵게 쓰기가 없다)
+    if (e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey && e.key.toLowerCase() === "b") {
+      e.preventDefault();
+      ui.toggleSide();
+      return;
+    }
     if (e.key === "Delete" && !e.defaultPrevented && ui.screen === "calendar" && ui.task && !isTyping(e.target) && !ui.menu) {
       e.preventDefault();
       deleteAsk.task(ui.task);
@@ -99,7 +105,7 @@
 
 <div class="app">
   <TitleBar onquick={quickAdd} />
-  <div class="body">
+  <div class="body" class:compact={ui.sideCompact}>
     <Sidebar />
     <main
       class="card"
@@ -140,11 +146,16 @@
     height: 100%;
     background: var(--canvas-gradient);
   }
+  /* 왼쪽 메뉴 208px. 좁히면 아이콘 줄 56px 로, 오른쪽 칸 접기와 같은 빠르기로 바뀐다 */
   .body {
     display: grid;
     grid-template-columns: 208px minmax(0, 1fr);
     min-height: 0;
     padding: 0 10px 10px 0;
+    transition: grid-template-columns 0.24s cubic-bezier(0.2, 0, 0, 1);
+  }
+  .body.compact {
+    grid-template-columns: 56px minmax(0, 1fr);
   }
   .card {
     display: grid;
