@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <!-- Haru 아이콘 원본. 프로그램 바탕과 같은 연보라 → 하늘 → 민트 그라데이션 위에 흰 달력, 오른쪽 위에 구름. -->
-  <!-- 작업 표시줄 · 트레이의 16px 크기에서도 읽히도록 달력 칸이나 날짜 같은 잔무늬는 두지 않는다. -->
+  <!-- Haru 아이콘 원본. 프로그램 바탕과 같은 연보라 → 하늘 → 민트 그라데이션 위에 흰 달력, 달력 오른쪽 아래로 넘치는 구름. -->
+  <!-- 작업 표시줄 · 트레이의 16px 크기에서도 달력과 구름이 읽히도록 칸 선은 세 칸으로만 나눈다. -->
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#a78bfa"/>
@@ -11,6 +11,11 @@
       <stop offset="0" stop-color="#fff" stop-opacity="0.42"/>
       <stop offset="0.6" stop-color="#fff" stop-opacity="0"/>
     </radialGradient>
+    <!-- 달력 머리 띠: 구름보다 연하게 해서 구름이 먼저 보이게 한다 -->
+    <linearGradient id="band" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#cfc2fd"/>
+      <stop offset="1" stop-color="#a3dbf8"/>
+    </linearGradient>
     <!-- 구름 좌표 기준 그라데이션: 원 · 사각형마다 따로 칠하면 이음매가 보여서 구름 전체에 하나로 건다 -->
     <linearGradient id="sky" gradientUnits="userSpaceOnUse" x1="-150" y1="-125" x2="153" y2="90">
       <stop offset="0" stop-color="#a78bfa"/>
@@ -23,22 +28,26 @@
       <rect x="-150" y="20" width="300" height="70" rx="35"/>
     </g>
     <clipPath id="card">
-      <rect x="196" y="300" width="520" height="500" rx="92"/>
+      <rect x="180" y="232" width="560" height="520" rx="96"/>
     </clipPath>
   </defs>
 
   <rect x="40" y="40" width="944" height="944" rx="236" fill="url(#bg)"/>
   <rect x="40" y="40" width="944" height="944" rx="236" fill="url(#shine)"/>
 
-  <!-- 달력: 흰 종이 + 연보라 머리 띠 + 고리 두 개 -->
-  <rect x="196" y="300" width="520" height="500" rx="92" fill="#fff"/>
-  <rect x="196" y="300" width="520" height="120" fill="#ede9fe" clip-path="url(#card)"/>
-  <rect x="310" y="234" width="52" height="120" rx="26" fill="#fff"/>
-  <rect x="550" y="234" width="52" height="120" rx="26" fill="#fff"/>
+  <!-- 달력: 머리 띠 위에 흰 몸통을 덮어 위쪽 모서리에 흰 테가 비치지 않게 한다 -->
+  <rect x="180" y="232" width="560" height="520" rx="96" fill="url(#band)"/>
+  <rect x="180" y="362" width="560" height="390" fill="#fff" clip-path="url(#card)"/>
+  <rect x="306" y="180" width="52" height="112" rx="26" fill="#fff"/>
+  <rect x="562" y="180" width="52" height="112" rx="26" fill="#fff"/>
+  <g stroke="#ddd6fe" stroke-width="16" stroke-linecap="round" clip-path="url(#card)">
+    <path d="M220 468 H700 M220 572 H700 M220 676 H700"/>
+    <path d="M367 402 V712 M553 402 V712"/>
+  </g>
 
   <!-- 구름: 흰 테두리를 먼저 깔아 달력 · 바탕과 떨어져 보이게 한다 -->
-  <g transform="translate(676 400) scale(1.08)">
-    <use href="#cloud" fill="#fff" stroke="#fff" stroke-width="56"/>
+  <g transform="translate(600 670) scale(1.42)">
+    <use href="#cloud" fill="#fff" stroke="#fff" stroke-width="34"/>
     <use href="#cloud" fill="url(#sky)"/>
   </g>
 </svg>
