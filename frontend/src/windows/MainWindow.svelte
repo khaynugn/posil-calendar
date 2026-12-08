@@ -8,6 +8,7 @@
   import { toast } from "$lib/state/toast.svelte";
   import { CALENDAR_MIN_PX, ui } from "$lib/state/ui.svelte";
   import Toast from "$lib/ui/Toast.svelte";
+  import Tooltip from "$lib/ui/Tooltip.svelte";
   import CalendarView from "$features/calendar/CalendarView.svelte";
   import Inspector from "$features/inspector/Inspector.svelte";
   import ReportView from "$features/report/ReportView.svelte";
@@ -138,6 +139,7 @@
   <DeleteDialog ask={deleteAsk.current} onclose={() => deleteAsk.close()} />
 {/if}
 <Toast />
+<Tooltip />
 
 <style>
   .app {
