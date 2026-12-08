@@ -10,6 +10,7 @@
   import Icon from "$lib/ui/Icon.svelte";
   import IconButton from "$lib/ui/IconButton.svelte";
   import SearchBox from "$features/search/SearchBox.svelte";
+  import appIcon from "../../../build/appicon.svg";
 
   interface Props {
     /** 번개 버튼: 할 일 추가 칸으로 커서를 옮긴다 */
@@ -33,7 +34,7 @@
 <!-- 두 번 눌러 최대화하는 것은 마우스 편의 기능이다. 같은 동작이 오른쪽 창 버튼에도 있다 -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <header class="titlebar" data-keep-selection {ondblclick}>
-  <span class="logo"><Icon name="check" size={13} strokeWidth={3.2} /></span>
+  <img class="logo" src={appIcon} alt="" />
   <b>포실 캘린더</b>
 
   <div class="center"><SearchBox /></div>
@@ -65,17 +66,17 @@
   .window-buttons {
     --wails-draggable: no-drag;
   }
+  /* 한글 제목은 글자 상자 가운데보다 잉크가 1px 높게 찍혀서, 로고와 잉크 가운데를 맞추려고 1px 내린다 (2026-12-08 측정: 25.1px 대 26.0px) */
   b {
+    position: relative;
+    top: 1px;
     font-size: 14px;
   }
+  /* 아이콘 그림은 네 둘레에 투명 여백이 있어서 24px 로 그리면 보이는 크기가 22px 이다. 음수 여백으로 글자 자리를 그대로 둔다 */
   .logo {
-    display: grid;
-    place-items: center;
-    width: 22px;
-    height: 22px;
-    border-radius: 7px;
-    background: var(--ring);
-    color: #fff;
+    width: 24px;
+    height: 24px;
+    margin: -1px;
   }
   /* 검색 칸은 양옆 내용의 너비와 상관없이 창의 정가운데에 둔다 */
   .center {

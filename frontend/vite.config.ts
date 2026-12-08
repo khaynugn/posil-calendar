@@ -10,6 +10,8 @@ export default defineConfig({
     host: "127.0.0.1",
     port: Number(process.env.WAILS_VITE_PORT) || 9245,
     strictPort: true,
+    // 제목 줄 로고는 앱 아이콘 원본(build/appicon.svg)을 그대로 쓴다. 개발 서버가 frontend 밖에서 내주는 파일은 이것 하나다.
+    fs: { allow: [at("."), at("../build/appicon.svg")] },
   },
   resolve: {
     alias: { $lib: at("./src/lib"), $features: at("./src/features") },
