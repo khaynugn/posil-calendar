@@ -65,6 +65,9 @@ async function chipIdsFor(names: string[]): Promise<number[]> {
   return ids;
 }
 
+/** 목록에 그 번호의 업무가 있는지 (data.whenListed 로 기다릴 때) */
+const has = (id: number) => (tasks: Task[]) => tasks.some((t) => t.id === id);
+
 export const actions = {
   /** 업무를 추가한다. 실패하면 undefined */
   async add(input: NewTask): Promise<Task | undefined> {
@@ -78,10 +81,9 @@ export const actions = {
 
   /** 그 날짜(빈 글자면 날짜 미정)에 새 업무를 만들고 상세를 연다. */
   async createAt(day: ISODate | "") {
-    const listed = data.expectChange();
     const task = await actions.add({ title: NEW_TITLE, start: day, due: day, time: "", dueTime: "" });
     if (!task) return;
-    await listed(); // 상세는 목록에 그 업무가 있어야 열린다
+    await data.whenListed(has(task.id)); // 상세는 목록에 그 업무가 있어야 열린다
     ui.showDay(day);
     ui.openTask(task.id, true);
   },
@@ -102,9 +104,8 @@ export const actions = {
   async realize(task: Task): Promise<Task | undefined> {
     if (!isPlanned(task)) return task;
     try {
-      const listed = data.expectChange();
       const real = await api.tasks.occurrence(task.id, task.seriesDate);
-      await listed(); // 상세 · 메뉴는 목록에 그 업무가 있어야 열린다
+      await data.whenListed(has(real.id)); // 상세 · 메뉴는 목록에 그 업무가 있어야 열린다
       return real;
     } catch (e) {
       toast.error(e);
@@ -142,9 +143,8 @@ export const actions = {
   /** 사본을 만들고 그 상세를 연다 (제목 · 날짜를 바로 고칠 수 있게). */
   async duplicate(task: Task) {
     try {
-      const listed = data.expectChange();
       const copy = await api.tasks.duplicate(task.id);
-      await listed(); // 상세는 목록에 그 업무가 있어야 열린다
+      await data.whenListed(has(copy.id)); // 상세는 목록에 그 업무가 있어야 열린다
       ui.openTask(copy.id);
       toast.show("복제했습니다");
     } catch (e) {

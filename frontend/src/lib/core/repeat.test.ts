@@ -92,4 +92,14 @@ describe("반복의 검색 · 개수", () => {
     expect(counts.events).toBe(1);
     expect(counts.byChip.get(9)).toBe(2);
   });
+
+  it("남은 날짜를 모두 끝낸 반복은 세지 않는다", () => {
+    // 12/9 까지 매주, 12/2 · 12/9 를 모두 끝냄
+    const weekly = row({ id: 20, title: "끝낸 반복", repeat: "weekly", start: "2026-12-02", due: "2026-12-02", repeatUntil: "2026-12-09" });
+    const doneAt = (id: number, date: string) => row({ id, title: "끝낸 반복", start: date, due: date, status: "done", seriesId: 20, seriesDate: date });
+    expect(openCounts([doneAt(21, "2026-12-02"), doneAt(22, "2026-12-09")], [weekly], today, isOff).tasks).toBe(0);
+    // 오늘 것만 끝냈고 다음 주가 남았으면 1건
+    const ongoing = { ...weekly, repeatUntil: "" };
+    expect(openCounts([doneAt(22, "2026-12-09")], [ongoing], today, isOff).tasks).toBe(1);
+  });
 });

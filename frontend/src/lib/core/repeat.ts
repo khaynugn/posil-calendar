@@ -164,17 +164,21 @@ export function openCounts<T extends RepeatTask>(tasks: T[], series: T[], today:
     for (const id of t.chipIds) counts.byChip.set(id, (counts.byChip.get(id) ?? 0) + 1);
   };
   const seriesIds = new Set(series.map((s) => s.id));
+  /** 반복 날짜마다 이미 끝낸 예외 건 ("원본번호@날짜") */
+  const doneDates = new Set<string>();
   for (const t of tasks) {
     const inSeries = seriesIds.has(t.seriesId);
+    if (inSeries && isDone(t)) doneDates.add(`${t.seriesId}@${t.seriesDate}`);
     if (isEvent(t)) {
       if (!inSeries && t.due >= today) counts.events++;
     } else if (!isDone(t) && (!inSeries || (t.due !== "" && t.due < today))) addTask(t);
   }
   for (const s of series) {
+    // 오늘 이후에 걸친 날짜 가운데 아직 끝내지 않은 날짜가 있으면 남은 반복이다 (일정은 끝내는 것이 아니라 날짜만 본다)
     const length = diffDays(s.start || today, s.due || today);
     let alive = false;
     for (const date of occurrenceDates(s, isOff)) {
-      if (addDays(date, length) >= today) {
+      if (addDays(date, length) >= today && (isEvent(s) || !doneDates.has(`${s.id}@${date}`))) {
         alive = true;
         break;
       }

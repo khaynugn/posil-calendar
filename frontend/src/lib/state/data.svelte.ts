@@ -50,7 +50,7 @@ class DataState {
 
   /** 본 창이 뜰 때 한 번 부른다. */
   async start() {
-    onEvent(EVENTS.tasksChanged, () => this.#reloadOnChange());
+    onEvent(EVENTS.tasksChanged, () => this.reloadTasks());
     await Promise.all([this.reloadTasks(), this.startChips()]);
     this.ready = true;
   }
@@ -83,30 +83,34 @@ class DataState {
         if (this.#again) continue; // 읽는 동안 또 바뀌었다. 곧 다시 읽으니 옛 목록은 넣지 않는다
         this.tasks = tasks.filter((t) => !isSeries(t));
         this.series = tasks.filter(isSeries);
+        this.#settleWaiters();
       } catch (e) {
         toast.error(e);
-        return;
+        // 읽는 동안 다시 읽어 달라는 요청이 왔으면 그 변경을 놓치지 않게 한 번 더 읽는다
+        if (!this.#again) return;
       }
     } while (this.#again);
   }
 
-  // 변경 알림을 기다리는 쪽들 (expectChange)
-  #changeWaiters: (() => void)[] = [];
+  // 목록에 어떤 결과가 들어오기를 기다리는 쪽들 (whenListed)
+  #waiters: { ready: (tasks: Task[]) => boolean; resolve: () => void }[] = [];
 
-  async #reloadOnChange() {
-    const waiters = this.#changeWaiters.splice(0);
-    await this.reloadTasks();
-    for (const resolve of waiters) resolve();
+  #settleWaiters() {
+    this.#waiters = this.#waiters.filter((w) => {
+      if (!w.ready(this.tasks)) return true;
+      w.resolve();
+      return false;
+    });
   }
 
   /**
-   * 업무를 바꾸기 전에 부르고, 바꾸기가 성공하면 돌려받은 함수를 기다린다.
-   * Go 는 저장한 뒤 변경 알림을 보내고 이 창은 그때 목록을 다시 읽으므로, 직접 한 번 더 읽지 않고 그 읽기를 기다린다.
-   * 상세 · 메뉴처럼 목록에 새 업무가 있어야 열리는 것을 열 때 쓴다. 바꾸기가 실패하면 기다리지 않는다 (알림이 오지 않는다).
+   * 목록이 ready 를 만족할 때 풀린다 (이미 만족하면 바로).
+   * 바꾸기가 성공한 뒤에 부른다: Go 가 저장한 뒤 변경 알림을 보내고 이 창이 그때 목록을 다시 읽으므로, 직접 또 읽지 않고 결과가 들어오기를 기다린다.
+   * 알림 순서와 상관없이 내 결과가 든 목록을 기다리므로, 다른 창의 변경 알림이 먼저 와도 일찍 풀리지 않는다.
    */
-  expectChange(): () => Promise<void> {
-    const changed = new Promise<void>((resolve) => this.#changeWaiters.push(resolve));
-    return () => changed;
+  whenListed(ready: (tasks: Task[]) => boolean): Promise<void> {
+    if (ready(this.tasks)) return Promise.resolve();
+    return new Promise((resolve) => this.#waiters.push({ ready, resolve }));
   }
 
   #chipRequest = 0;

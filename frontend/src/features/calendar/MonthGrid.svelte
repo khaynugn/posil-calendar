@@ -336,9 +336,9 @@
     if (!r) return;
     const before = tasks.find((t) => t.id === r.id);
     if (before && (before.start !== r.start || before.due !== r.due)) {
-      // 미리 보기를 걷기 전에 새 목록이 들어오기를 기다린다. 그러지 않으면 막대가 잠깐 옛 기간으로 돌아갔다 온다.
-      const listed = data.expectChange();
-      if (await actions.setRange(r.id, r)) await listed();
+      // 미리 보기를 걷기 전에 바뀐 기간이 든 목록을 기다린다. 그러지 않으면 막대가 잠깐 옛 기간으로 돌아갔다 온다.
+      // Go 가 기간을 고쳐 저장할 수도 있으므로 「끌기 전과 달라졌는지」로 본다.
+      if (await actions.setRange(r.id, r)) await data.whenListed((list) => list.some((t) => t.id === r.id && (t.start !== before.start || t.due !== before.due)));
     }
     drag.resizing = null;
   }
