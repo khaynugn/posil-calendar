@@ -1,6 +1,6 @@
 // Go 서비스를 부르는 유일한 통로. 화면의 다른 곳에서는 bindings 를 직접 import 하지 않는다.
 // (bindings 는 Go 코드에서 자동으로 만들어진다: wails3 task common:generate:bindings)
-import { Clipboard, Window } from "@wailsio/runtime";
+import { Browser, Clipboard, Window } from "@wailsio/runtime";
 import {
   BackupService,
   CalendarService,
@@ -104,6 +104,8 @@ export const api = {
   clipboard: {
     setText: (text: string): Promise<void> => Clipboard.SetText(text),
   },
+  /** 주소를 기본 브라우저로 연다. */
+  openURL: (url: string): Promise<void> => Browser.OpenURL(url),
   windows: {
     hideQuick: (): Promise<void> => WindowService.HideQuick(),
     fitQuick: (height: number): Promise<void> => WindowService.FitQuick(height),

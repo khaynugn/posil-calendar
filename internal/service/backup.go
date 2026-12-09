@@ -34,7 +34,7 @@ const (
 	keyBackedUpFingerprint = "state.backed_up_fingerprint"
 )
 
-// BackupInfo 는 「백업 · 설정」 화면과 왼쪽 메뉴에 보여 줄 백업 상태다.
+// BackupInfo 는 「설정」 화면과 왼쪽 메뉴의 설정 버튼에 보여 줄 백업 상태다.
 type BackupInfo struct {
 	// 백업 폴더의 전체 경로
 	Dir string `json:"dir"`

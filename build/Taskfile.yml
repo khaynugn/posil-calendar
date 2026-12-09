@@ -84,6 +84,8 @@ tasks:
       - exclude: node_modules/**/*
       # 제목 줄 로고가 frontend 밖의 앱 아이콘 원본을 불러오므로, 아이콘만 바뀌어도 화면을 다시 빌드한다
       - ../build/appicon.svg
+      # 설정 화면의 버전 번호를 info.json 에서 읽으므로 번호만 바꿔도 화면을 다시 빌드한다
+      - ../build/windows/info.json
     generates:
       - dist/**/*
     deps:

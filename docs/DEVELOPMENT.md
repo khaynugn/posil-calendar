@@ -15,6 +15,8 @@ VS Code 에서 `Tasks: Run Task` 로 고른다. 터미널에서는 아래 명령
 
 처음 준비: Go, Node 가 있는 PC 에서 `go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0`.
 
+버전을 올릴 때는 `build/config.yml`, `build/windows/info.json`, `build/windows/wails.exe.manifest`, `build/windows/msix/` 의 두 파일(끝에 `.0`), `build/windows/nsis/wails_tools.nsh` 의 번호를 함께 바꾼다. 설정 화면의 번호는 `info.json` 에서 읽는다. `wails3 task common:update:build-assets` 는 고쳐 둔 파일을 덮어쓰므로 쓰지 않는다.
+
 ## 구조
 
 의존은 위에서 아래로만 흐른다.
@@ -37,7 +39,7 @@ frontend/src/
     quickadd/             할 일 추가 입력 칸 (본 창 머리 줄과 빠른 입력 창이 함께 씀)
     search/               제목 줄의 검색
     report/               업무 보고
-    settings/             백업 · 설정
+    settings/             설정 (일반 · 백업 · 버전)
   lib/ui/                 공용 부품 (버튼, 태그 표시, 고르는 줄, 날짜 고르기, 아이콘, 알림). 값과 콜백만 받는다
   lib/state/              화면 상태와 동작
     data                  업무 · 태그 목록 (기준은 DB, 변경 이벤트를 받으면 다시 읽음)

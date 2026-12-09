@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// Settings 는 사용자 설정 전체다. 화면의 「백업 · 설정」에서 바꾼다.
+// Settings 는 사용자 설정 전체다. 화면의 「설정」에서 바꾼다.
 type Settings struct {
 	// 주 시작 요일: 0 일요일, 1 월요일
 	WeekFirst int `json:"weekFirst"`

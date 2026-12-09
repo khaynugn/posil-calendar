@@ -131,7 +131,7 @@ func run() error {
 		// 단축키는 프로그램이 뜬 뒤에야 Windows 에 요청된다. 다른 프로그램이 이미 쓰는 조합이면 여기서 드러난다.
 		if !sh.HotkeyActive(current.Hotkey) {
 			slog.Warn("전역 단축키를 잡지 못했습니다", "hotkey", current.Hotkey)
-			message := current.Hotkey + " 는 다른 프로그램이 쓰고 있습니다. 백업 · 설정에서 다른 조합으로 바꿔 주세요."
+			message := current.Hotkey + " 는 다른 프로그램이 쓰고 있습니다. 설정에서 다른 조합으로 바꿔 주세요."
 			if err := sh.Notify("빠른 입력 단축키를 쓸 수 없습니다", message); err != nil {
 				slog.Warn("단축키 문제를 알리지 못했습니다", "error", err)
 			}

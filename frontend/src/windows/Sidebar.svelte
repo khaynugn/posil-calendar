@@ -1,11 +1,10 @@
 <!--
-  왼쪽 메뉴: 화면 고르기, 태그 목록(만들기 · 걸러 보기 · 색 바꾸기 · 지우기), 마지막 백업 시각.
+  왼쪽 메뉴: 화면 고르기, 태그 목록(만들기 · 걸러 보기 · 색 바꾸기 · 지우기), 맨 아래 설정 버튼.
   좁히면(ui.sideCompact) 아이콘 줄이 된다. 이름 · 개수는 오른쪽에 뜨는 말풍선(lib/ui/Tooltip)으로 보이고, 태그는 색 점만 남아 걸러 보기만 된다.
   태그 만들기 · 색 바꾸기 · 지우기는 펼쳤을 때만 한다.
 -->
 <script lang="ts">
   import { Kind, type Chip } from "$lib/api";
-  import { dayAndTime, diffDays, fmt } from "$lib/core/dates";
   import { CHIP_HUES } from "$lib/core/palette";
   import { openCounts } from "$lib/core/repeat";
   import { actions } from "$lib/state/actions";
@@ -21,7 +20,6 @@
   const SCREENS: { screen: Screen; label: string; icon: IconName; hue: number }[] = [
     { screen: "calendar", label: "달력", icon: "calendar", hue: 250 },
     { screen: "report", label: "업무 보고", icon: "report", hue: 295 },
-    { screen: "settings", label: "백업 · 설정", icon: "database", hue: 160 },
   ];
 
   let formOpen = $state(false);
@@ -39,22 +37,12 @@
   const counts = $derived(openCounts(data.tasks, data.series, clock.today, data.isOffDay));
   const kindCount = $derived({ [Kind.KindTask]: counts.tasks, [Kind.KindEvent]: counts.events } as Record<string, number>);
   const openCount = $derived(counts.byChip);
-  const lastBackup = $derived(dayAndTime(prefs.backup.lastAt, clock.today));
-  /** 백업한 지 이만큼 지나면 경고로 보여 준다 (자동 백업은 하루 한 번) */
-  const STALE_DAYS = 7;
-  const backupAge = $derived(lastBackup ? diffDays(fmt(new Date(prefs.backup.lastAt)), clock.today) : Infinity);
-  const backupStale = $derived(backupAge > STALE_DAYS);
-  const backupLabel = $derived(lastBackup ? `백업 ${lastBackup}` : "백업 없음");
-  /** 펼쳤을 때는 글 옆에 붙는 설명, 좁혔을 때는 글 대신 보이는 내용 */
-  const backupTitle = $derived(
-    ui.sideCompact
-      ? `${backupLabel}${lastBackup && backupStale ? ` (${backupAge}일 지남)` : ""}`
-      : !lastBackup
-        ? "아직 백업하지 않았습니다"
-        : backupStale
-          ? `백업한 지 ${backupAge}일 지났습니다`
-          : "마지막 백업",
+  /** 백업이 없거나 오래됐을 때 설정 버튼의 주황 점에 붙는 설명 */
+  const backupWarning = $derived(
+    !prefs.backupStale ? "" : prefs.backupAge === Infinity ? "아직 백업하지 않았습니다" : `백업한 지 ${prefs.backupAge}일 지났습니다`,
   );
+  /** 펼쳤을 때는 경고가 있을 때만, 좁혔을 때는 이름과 경고를 함께 말풍선에 적는다 */
+  const settingsTitle = $derived(ui.sideCompact ? (backupWarning ? `설정 (${backupWarning})` : "설정") : backupWarning || undefined);
 
   /** 분류를 누르면 그 분류만 본다. 칩과 같이 걸면 둘 다 맞는 것만 남는다. */
   function filterByKind(kind: string) {
@@ -193,16 +181,17 @@
     </div>
   {/if}
 
-  <!-- 마지막으로 백업한 때. 누르면 백업 · 설정 화면으로 간다 -->
-  <!-- 백업이 없거나 오래됐으면 초록 체크 대신 주황 느낌표로 알린다 -->
+  <!-- 설정 화면. 백업이 없거나 오래됐으면 톱니바퀴에 주황 점을 띄운다 -->
   <button
     type="button"
-    class="backup"
-    class:stale={backupStale}
-    title={backupTitle}
+    class="item settings"
+    class:current={ui.screen === "settings"}
+    aria-current={ui.screen === "settings"}
+    title={settingsTitle}
+    aria-label={backupWarning ? `설정, ${backupWarning}` : "설정"}
     onclick={() => (ui.screen = "settings")}
   >
-    <Icon name={backupStale ? "important" : "checkCircle"} size={15} /><span class="name">{backupLabel}</span>
+    <span class="kind-icon"><Icon name="settings" size={18} />{#if backupWarning}<i class="alert"></i>{/if}</span><span class="name">설정</span>
   </button>
 </nav>
 
@@ -253,10 +242,6 @@
   .compact .current .dot-space {
     outline: 2px solid oklch(0.76 0.13 var(--h));
     outline-offset: 2px;
-  }
-  .compact .backup {
-    justify-content: center;
-    padding: 14px 0 8px;
   }
   .item {
     flex: none;
@@ -415,24 +400,21 @@
     outline-offset: 2px;
   }
 
-  .backup {
-    flex: none;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-top: auto;
-    padding: 14px 12px 8px;
-    font-size: 12.5px;
-    color: var(--tx-2);
-    text-align: left;
+  /* 설정 버튼은 메뉴 맨 아래에 붙인다 (목록이 길면 스크롤 끝에) */
+  .settings {
+    margin: auto 0 8px;
   }
-  .backup :global(svg) {
-    color: var(--green);
+  .settings .kind-icon {
+    position: relative;
   }
-  .backup.stale :global(svg) {
-    color: var(--amber);
-  }
-  .backup:hover {
-    color: var(--tx);
+  /* 백업 경고 점: 톱니바퀴 오른쪽 위에 얹는다 (메뉴 바탕이 그라데이션이라 테두리는 두르지 않는다) */
+  .alert {
+    position: absolute;
+    top: 0;
+    right: 1px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--amber);
   }
 </style>

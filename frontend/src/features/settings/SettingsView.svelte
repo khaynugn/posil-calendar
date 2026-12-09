@@ -1,11 +1,14 @@
-<!-- 백업 · 설정. 값을 바꾸면 바로 저장된다 -->
+<!-- 설정. 값을 바꾸면 바로 저장된다. 맨 아래에 앱 버전과 저장소 링크를 둔다 -->
 <script lang="ts">
-  import { weekdayOrder, WEEKDAYS } from "$lib/core/dates";
+  import { api } from "$lib/api";
+  import { dayAndTime, weekdayOrder, WEEKDAYS } from "$lib/core/dates";
   import { hotkeyFromEvent, hotkeyKeys } from "$lib/core/hotkey";
   import { actions } from "$lib/state/actions";
+  import { clock } from "$lib/state/clock.svelte";
   import { prefs } from "$lib/state/prefs.svelte";
   import { toast } from "$lib/state/toast.svelte";
   import Button from "$lib/ui/Button.svelte";
+  import Icon from "$lib/ui/Icon.svelte";
   import Segmented from "$lib/ui/Segmented.svelte";
   import Switch from "$lib/ui/Switch.svelte";
 
@@ -14,7 +17,10 @@
     { value: 1, label: "월" },
   ];
 
+  const REPO_URL = "https://github.com/khaynugn/posil-calendar";
+
   const offWeekdays = $derived(prefs.settings.offWeekdays ?? []);
+  const lastBackup = $derived(dayAndTime(prefs.backup.lastAt, clock.today));
 
   /** 쉬는 요일 하나를 켜고 끈다. */
   function toggleOffDay(day: number) {
@@ -50,38 +56,10 @@
 <svelte:window onkeydowncapture={onkeydown} />
 
 <section class="view">
-  <header class="head"><h2>백업 · 설정</h2></header>
+  <header class="head"><h2>설정</h2></header>
 
   <div class="scroll">
     <div class="settings">
-      <h3>데이터</h3>
-      <div class="box">
-        <div class="row">
-          <span>백업</span>
-          <span class="push"><Button primary onclick={() => actions.backupNow()}>새 파일로 저장</Button></span>
-        </div>
-        <div class="row">
-          <span>백업 폴더</span>
-          <span class="value path" title={prefs.backup.dir}>{prefs.backup.dir}</span>
-          <Button onclick={() => actions.openBackupFolder()}>폴더 열기</Button>
-          <Button onclick={() => actions.chooseBackupFolder()}>변경</Button>
-        </div>
-        <div class="row">
-          <span>복원</span>
-          <span class="push"><Button onclick={() => actions.restore()}>백업 파일 선택</Button></span>
-        </div>
-        <div class="row">
-          <span>매일 자동 백업</span>
-          <span class="value">18:00</span>
-          <Switch label="매일 자동 백업" checked={prefs.settings.autoBackup} onchange={(autoBackup) => prefs.update({ autoBackup })} />
-        </div>
-        <div class="row">
-          <span>내보내기</span>
-          <span class="push"><Button onclick={() => actions.exportTasks("csv")}>CSV</Button></span>
-          <Button onclick={() => actions.exportTasks("json")}>JSON</Button>
-        </div>
-      </div>
-
       <h3>일반</h3>
       <div class="box">
         <div class="row">
@@ -132,6 +110,43 @@
           </span>
         </div>
       </div>
+
+      <h3>백업</h3>
+      <div class="box">
+        <div class="row">
+          <span>마지막 백업</span>
+          <span class="value" class:stale={prefs.backupStale}>
+            {#if prefs.backupStale}<Icon name="important" size={15} />{/if}
+            {lastBackup || "없음"}{#if lastBackup && prefs.backupStale}&nbsp;({prefs.backupAge}일 지남){/if}
+          </span>
+        </div>
+        <div class="row">
+          <span>백업</span>
+          <span class="push"><Button primary onclick={() => actions.backupNow()}>새 파일로 저장</Button></span>
+        </div>
+        <div class="row">
+          <span>백업 폴더</span>
+          <span class="value path" title={prefs.backup.dir}>{prefs.backup.dir}</span>
+          <Button onclick={() => actions.openBackupFolder()}>폴더 열기</Button>
+          <Button onclick={() => actions.chooseBackupFolder()}>변경</Button>
+        </div>
+        <div class="row">
+          <span>복원</span>
+          <span class="push"><Button onclick={() => actions.restore()}>백업 파일 선택</Button></span>
+        </div>
+        <div class="row">
+          <span>매일 자동 백업</span>
+          <span class="value">18:00</span>
+          <Switch label="매일 자동 백업" checked={prefs.settings.autoBackup} onchange={(autoBackup) => prefs.update({ autoBackup })} />
+        </div>
+        <div class="row">
+          <span>내보내기</span>
+          <span class="push"><Button onclick={() => actions.exportTasks("csv")}>CSV</Button></span>
+          <Button onclick={() => actions.exportTasks("json")}>JSON</Button>
+        </div>
+      </div>
+
+      <p class="about">포실 캘린더 {__APP_VERSION__} · <button type="button" class="link" onclick={() => api.openURL(REPO_URL).catch((e) => toast.error(e))}>GitHub</button></p>
     </div>
   </div>
 </section>
@@ -247,6 +262,23 @@
     box-shadow: none;
     color: var(--ac);
     font-weight: 700;
+  }
+  /* 백업이 없거나 오래됐으면 느낌표를 붙여 알린다 (왼쪽 메뉴 톱니바퀴의 주황 점과 같은 기준) */
+  .stale :global(svg) {
+    color: var(--amber);
+  }
+  .about {
+    margin: 28px 8px 0;
+    font-size: 12.5px;
+    color: var(--tx-3);
+  }
+  .link {
+    color: var(--tx-2);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .link:hover {
+    color: var(--ac);
   }
   .recording {
     color: var(--ac);
