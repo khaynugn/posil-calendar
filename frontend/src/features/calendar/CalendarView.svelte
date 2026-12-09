@@ -11,6 +11,7 @@
   import TextButton from "$lib/ui/TextButton.svelte";
   import QuickAdd from "$features/quickadd/QuickAdd.svelte";
   import MonthPicker from "$lib/ui/MonthPicker.svelte";
+  import { escapeCloses } from "$lib/ui/escape";
   import MonthGrid from "./MonthGrid.svelte";
 
   let quickAdd: ReturnType<typeof QuickAdd> | undefined = $state();
@@ -41,13 +42,10 @@
     if (picking && !(e.target instanceof Node && anchor?.contains(e.target))) picking = false;
   }
 
-  /** 목록이 열려 있을 때의 Esc 는 목록만 닫는다. 창의 다른 Esc 처리(상세 닫기 등)보다 먼저 받는다. */
-  function onWindowKeydown(e: KeyboardEvent) {
-    if (!picking || e.key !== "Escape") return;
-    e.preventDefault();
-    e.stopPropagation();
-    picking = false;
-  }
+  const onWindowKeydown = escapeCloses(
+    () => picking,
+    () => (picking = false),
+  );
 
   /** 전역 단축키를 본 창에서 눌렀을 때: 창을 따로 띄우지 않고 이 입력 칸을 쓴다. */
   export function focusQuickAdd() {

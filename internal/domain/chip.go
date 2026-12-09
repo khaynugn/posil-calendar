@@ -22,7 +22,7 @@ func ChipKey(name string) string {
 // ValidateChip 은 칩 이름과 색이 저장해도 되는 값인지 확인한다.
 func ValidateChip(name string, hue int) error {
 	if ChipKey(name) == "" {
-		return errors.New("칩 이름이 비어 있습니다")
+		return errors.New("태그 이름이 비어 있습니다")
 	}
 	return ValidateHue(hue)
 }

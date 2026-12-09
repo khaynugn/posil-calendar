@@ -25,7 +25,7 @@
   ];
   const GROUPS: { value: ReportGroup; label: string }[] = [
     { value: "status", label: "상태별" },
-    { value: "chip", label: "칩별" },
+    { value: "chip", label: "태그별" },
   ];
 
   let range = $state<ReportRange>("today");

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { dow, monthWeeks, weekStart, weekdayOrder } from "./dates";
 import { offDayChecker } from "./holidays";
 import { calendarOrder, isActiveOn, laneOrder, layoutWeek, type Span } from "./layout";
-import { parseQuick, stripDates } from "./parseQuick";
+import { parseQuick, pickQuickDate, quickSchedule, stripDates } from "./parseQuick";
 
 const T = "2026-12-01"; // 화요일
 const span = (id: number, start: string, due: string): Span => ({ id, start, due });
@@ -129,5 +129,33 @@ describe("쉬는 날", () => {
   it("설정한 쉬는 요일 · 공휴일을 따른다", () => {
     const sundayOnly = offDayChecker({ "2026-12-25": "성탄절" }, [0], false);
     expect(["2026-12-25", "2026-12-26", "2026-12-27"].map(sundayOnly)).toEqual([false, false, true]);
+  });
+});
+
+describe("빠른 입력의 일정 정하기", () => {
+  const none = { start: "", due: "" } as const;
+  const d = (start: string, due = start) => ({ start, due });
+
+  it("글에 적은 날짜가 고른 날짜보다 먼저다", () => {
+    expect(quickSchedule(d("2026-12-10"), d("2026-12-20", "2026-12-22"), "", "")).toMatchObject(d("2026-12-10"));
+    expect(quickSchedule(none, d("2026-12-20", "2026-12-22"), "", "")).toMatchObject(d("2026-12-20", "2026-12-22"));
+    expect(quickSchedule(none, d("2026-12-20", ""), "", "")).toMatchObject(d("2026-12-20"));
+  });
+
+  it("날짜가 없으면 시각이 없고, 하루짜리의 거꾸로 된 종료 시각은 뺀다", () => {
+    expect(quickSchedule(none, none, "09:00", "10:00")).toMatchObject({ time: "", dueTime: "" });
+    expect(quickSchedule(none, d("2026-12-10"), "09:00", "08:00")).toMatchObject({ time: "09:00", dueTime: "" });
+    expect(quickSchedule(none, d("2026-12-10", "2026-12-11"), "09:00", "08:00")).toMatchObject({ time: "09:00", dueTime: "08:00" });
+    expect(quickSchedule(none, d("2026-12-10"), "", "10:00")).toMatchObject({ time: "", dueTime: "" });
+  });
+
+  it("달력에서 누른 날짜: 하루 · 마감일 받기 · 시작일 옮기기", () => {
+    expect(pickQuickDate(d("2026-12-10"), "2026-12-12", false, "start")).toEqual({ ...d("2026-12-12"), next: null });
+    expect(pickQuickDate(d("2026-12-10"), "", true, "due")).toEqual({ ...d(""), next: null });
+    expect(pickQuickDate(d("2026-12-10"), "2026-12-14", true, "due")).toEqual({ ...d("2026-12-10", "2026-12-14"), next: null });
+    // 시작일을 옮겨도 마감일이 뒤에 남으면 기간 그대로 닫고, 아니면 하루로 두고 마감일을 이어서 받는다
+    expect(pickQuickDate(d("2026-12-10", "2026-12-14"), "2026-12-12", true, "start")).toEqual({ ...d("2026-12-12", "2026-12-14"), next: null });
+    expect(pickQuickDate(d("2026-12-10", "2026-12-14"), "2026-12-15", true, "start")).toEqual({ ...d("2026-12-15"), next: "due" });
+    expect(pickQuickDate(d("2026-12-10"), "2026-12-08", true, "start")).toEqual({ ...d("2026-12-08"), next: "due" });
   });
 });

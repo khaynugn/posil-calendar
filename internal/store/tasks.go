@@ -371,7 +371,7 @@ func (s *Store) queryTasks(ctx context.Context, cond string, args ...any) ([]dom
 			return nil
 		})
 	if err != nil {
-		return nil, fmt.Errorf("업무의 칩 읽기: %w", err)
+		return nil, fmt.Errorf("업무의 태그 읽기: %w", err)
 	}
 	err = s.eachRow(ctx, "SELECT task_id, id, text, done FROM checks"+childWhere+" ORDER BY task_id, pos, id", childArgs,
 		func(scan func(...any) error) error {

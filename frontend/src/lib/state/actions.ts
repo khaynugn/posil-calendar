@@ -186,7 +186,7 @@ export const actions = {
   /** 색을 골라 칩을 만든다. 같은 이름이 있으면 만들지 않고 알려 준다. */
   async createChip(name: string, hue: number): Promise<boolean> {
     if (data.findChip(name)) {
-      toast.show("이미 있는 칩입니다", true);
+      toast.show("이미 있는 태그입니다", true);
       return false;
     }
     return ok(api.chips.ensure(name, hue));
@@ -197,7 +197,7 @@ export const actions = {
   async removeChip(chip: Chip) {
     if (!(await ok(api.chips.delete(chip.id)))) return;
     ui.chipIds = ui.chipIds.filter((id) => id !== chip.id);
-    toast.show(`「${chip.name}」 칩을 지웠습니다`);
+    toast.show(`「${chip.name}」 태그를 지웠습니다`);
   },
 
   /* 백업 · 내보내기. 사용자가 대화상자에서 취소한 것은 실패가 아니므로 아무 알림도 띄우지 않는다. */

@@ -99,11 +99,11 @@ export function checkProgress(t: TaskLike): { done: number; total: number; perce
   return { done, total, percent: total ? Math.round((done / total) * 100) : 0 };
 }
 
-/** 목록 한 줄의 오른쪽에 적는 짧은 글. late 는 기한이 지났다는 뜻이다. */
 /** 기한이 며칠 지났는지. 끝냈거나 일정이거나 기한 전이면 0 */
 export const lateDays = (t: TaskLike, today: ISODate): number =>
   isDone(t) || isEvent(t) || t.due === "" || t.due >= today ? 0 : diffDays(t.due, today);
 
+/** 목록 한 줄의 오른쪽에 적는 짧은 글. late 는 기한이 지났다는 뜻이다. */
 export function rowNote(t: TaskLike, today: ISODate): { text: string; late: boolean } {
   if (isDone(t)) return { text: "", late: false };
   const late = lateDays(t, today);

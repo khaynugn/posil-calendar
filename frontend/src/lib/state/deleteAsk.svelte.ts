@@ -44,8 +44,8 @@ class DeleteAskState {
 
   chip(chip: Chip) {
     this.current = {
-      name: `「${chip.name}」 칩`,
-      hint: "이 칩이 붙은 업무에서도 칩이 빠지며 되돌릴 수 없습니다. 업무는 지워지지 않습니다.",
+      name: `「${chip.name}」 태그`,
+      hint: "이 태그가 붙은 업무에서도 태그가 빠지며 되돌릴 수 없습니다. 업무는 지워지지 않습니다.",
       choices: [{ label: "삭제", run: () => actions.removeChip(chip) }],
     };
   }

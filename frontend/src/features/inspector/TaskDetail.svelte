@@ -1,7 +1,7 @@
 <!--
   업무 한 건의 상세. 칸을 고치면 바로 저장된다 (글 칸은 Enter 를 누르거나 칸을 벗어날 때).
   맨 위의 두 단추로 분류(업무 · 일정)를 고른다. 상태는 업무에만 있어서 일정이면 「상태」 줄을 감춘다.
-  속성은 값마다 알약 하나로 놓는다 (상태 · 중요 / 날짜 / 반복 · 칩 세 묶음). 값이 없는 속성은 점선 알약이고 누르면 정한다.
+  속성은 값마다 알약 하나로 놓는다 (상태 · 중요 / 날짜 / 반복 · 태그 세 묶음). 값이 없는 속성은 점선 알약이고 누르면 정한다.
   ▾ 가 붙은 알약은 목록에서 고르고, 중요는 누를 때마다 켜고 끈다.
   목록 · 시간 목록은 알약이 줄바꿈되어 오른쪽 끝에 있어도 칸 밖으로 잘리지 않게 알약이 아니라 묶음 아래에 띄운다.
   날짜 달력은 칸 너비를 거의 다 써서 날짜 묶음 아래에 펼친다.
@@ -25,6 +25,7 @@
   import ImportantMark from "$lib/ui/ImportantMark.svelte";
   import StatusIcon from "$lib/ui/StatusIcon.svelte";
   import TimePicker from "$lib/ui/TimePicker.svelte";
+  import { escapeCloses } from "$lib/ui/escape";
 
   interface Props {
     task: Task;
@@ -119,13 +120,11 @@
     if (which === "dueTime" && value !== task.dueTime) actions.update(task.id, { dueTime: value });
   }
 
-  /** 목록 · 달력이 펼쳐져 있을 때의 Esc 는 그것만 접는다. 상세를 닫는 Esc 보다 먼저 받는다. */
-  function onWindowKeydown(e: KeyboardEvent) {
-    if (!open || e.key !== "Escape") return;
-    e.preventDefault();
-    e.stopPropagation();
-    open = null;
-  }
+  // 목록 · 달력이 펼쳐져 있을 때의 Esc 는 그것만 접는다 (상세는 닫지 않는다)
+  const onWindowKeydown = escapeCloses(
+    () => open !== null,
+    () => (open = null),
+  );
 
   /** 펼친 목록 · 달력은 그것과 여는 단추(data-popover-anchor) 바깥을 누르면 닫는다. */
   function onWindowClick(e: MouseEvent) {
@@ -269,7 +268,7 @@
   </div>
   {#if open === "start" || open === "due"}{@render datePicker(open)}{/if}
 
-  <div class="group-label">반복 · 칩</div>
+  <div class="group-label">반복 · 태그</div>
   <div class="pills">
     <span class="anchor" data-popover-anchor>
       <button type="button" class="pill" class:add={repeat === Repeat.RepeatNone} class:open={open === "repeat"} aria-expanded={open === "repeat"} onclick={() => toggle("repeat")}>
@@ -288,13 +287,13 @@
         <button type="button" class="pill" class:open={open === "chips"} onclick={() => toggle("chips")}><i class="dot hue-dot" style:--h={chip.hue}></i>{chip.name}</button>
       {/each}
       <button type="button" class="pill add" class:open={open === "chips"} aria-expanded={open === "chips"} onclick={() => toggle("chips")}>
-        <Icon name="plus" size={15} />칩
+        <Icon name="plus" size={15} />태그
       </button>
       {#if open === "chips"}
         <ListMenu items={data.chips} multiple isSelected={(chip) => task.chipIds.includes(chip.id)} onpick={(chip) => actions.toggleChip(task, chip.id)}>
           {#snippet children(chip)}<i class="dot hue-dot" style:--h={chip.hue}></i>{chip.name}{/snippet}
           {#snippet footer()}
-            <input class="new-chip" bind:value={newChip} onkeydown={addChip} placeholder="새 칩 이름 + Enter" autocomplete="off" spellcheck="false" />
+            <input class="new-chip" bind:value={newChip} onkeydown={addChip} placeholder="새 태그 이름 + Enter" autocomplete="off" spellcheck="false" />
           {/snippet}
         </ListMenu>
       {/if}

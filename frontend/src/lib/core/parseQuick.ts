@@ -111,3 +111,47 @@ function resolveDate(w: DateWords, today: ISODate, year: number, weekFirst: Week
   }
   return addDays(today, RELATIVE_DAYS.indexOf(w.word));
 }
+
+/** 빠른 입력에서 저장할 일정 */
+export interface QuickSchedule {
+  start: ISODate | "";
+  due: ISODate | "";
+  time: string;
+  dueTime: string;
+}
+
+/**
+ * 빠른 입력에서 저장할 일정을 정한다. 글에 적은 날짜(typed)가 먼저고, 없으면 단추로 고른 날짜(picked)다.
+ * 날짜가 없으면 시각도 없다. 종료 시각은 시작 시각이 있어야 하고, 하루짜리인데 시작보다 이르면(기간을 하루로 줄인 경우) 뺀다.
+ * 종료 시각 규칙은 Go 의 TaskInput.Normalized 와 같다.
+ */
+export function quickSchedule(
+  typed: { start: ISODate | ""; due: ISODate | "" },
+  picked: { start: ISODate | ""; due: ISODate | "" },
+  pickedTime: string,
+  pickedDueTime: string,
+): QuickSchedule {
+  const start = typed.start || picked.start;
+  const due = typed.start ? typed.due : picked.due || start;
+  const time = start ? pickedTime : "";
+  const dueTime = !time || (start === due && pickedDueTime < time) ? "" : pickedDueTime;
+  return { start, due, time, dueTime };
+}
+
+/**
+ * 빠른 입력의 달력에서 date 를 눌렀을 때의 새 기간과, 이어서 받을 칸(next). next 가 null 이면 달력을 닫는다.
+ * date 가 빈 글자(「지우기」)이거나 기간 스위치가 꺼져 있으면 그날 하루를 고른다.
+ * 마감일을 받는 중이면 마감일만 바꾼다 (달력이 시작일보다 이른 날을 막는다).
+ * 시작일을 받는 중이면, 옮긴 시작일 뒤에 마감일이 남을 때만 기간을 그대로 두고 닫는다. 아니면 하루로 두고 이어서 마감일을 받는다.
+ */
+export function pickQuickDate(
+  current: { start: ISODate | ""; due: ISODate | "" },
+  date: ISODate | "",
+  ranging: boolean,
+  target: "start" | "due",
+): { start: ISODate | ""; due: ISODate | ""; next: "due" | null } {
+  if (date === "" || !ranging) return { start: date, due: date, next: null };
+  if (target === "due") return { start: current.start, due: date, next: null };
+  const keep = current.start !== current.due && current.due > date;
+  return keep ? { start: date, due: current.due, next: null } : { start: date, due: date, next: "due" };
+}

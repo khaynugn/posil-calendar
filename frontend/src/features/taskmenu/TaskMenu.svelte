@@ -13,6 +13,7 @@
   import { ui, type TaskMenuAt } from "$lib/state/ui.svelte";
   import Icon from "$lib/ui/Icon.svelte";
   import StatusIcon from "$lib/ui/StatusIcon.svelte";
+  import { escapeCloses } from "$lib/ui/escape";
 
   interface Props {
     /** 어느 업무의 메뉴를 어디에 띄울지 */
@@ -60,13 +61,10 @@
     if (!(e.target instanceof Node) || !root?.contains(e.target)) ui.closeMenu();
   }
 
-  /** Esc 는 메뉴만 닫는다. 창의 다른 Esc 처리(상세 닫기 등)보다 먼저 받는다. */
-  function onkeydown(e: KeyboardEvent) {
-    if (e.key !== "Escape") return;
-    e.preventDefault();
-    e.stopPropagation();
-    ui.closeMenu();
-  }
+  const onkeydown = escapeCloses(
+    () => true,
+    () => ui.closeMenu(),
+  );
 </script>
 
 <svelte:window

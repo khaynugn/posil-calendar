@@ -120,19 +120,11 @@
     padding: 14px 14px 12px;
     border-radius: 20px;
     background: var(--surface);
-    box-shadow:
-      0 0 0 1px rgb(0 0 0 / 0.06),
-      0 18px 44px rgb(16 24 40 / 0.18);
+    box-shadow: var(--shadow-float);
     transform: translateX(-50%);
-    animation: drop 0.24s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+    animation: float-in 0.24s cubic-bezier(0.2, 0.9, 0.3, 1) both;
     color: var(--tx);
     cursor: default;
-  }
-  @keyframes drop {
-    from {
-      opacity: 0;
-      transform: translateX(-50%) translateY(-8px) scale(0.96);
-    }
   }
   .inline {
     position: static;

@@ -1,7 +1,7 @@
 <!--
-  왼쪽 메뉴: 화면 고르기, 칩 목록(만들기 · 걸러 보기 · 색 바꾸기 · 지우기), 마지막 백업 시각.
-  좁히면(ui.sideCompact) 아이콘 줄이 된다. 이름 · 개수는 오른쪽에 뜨는 말풍선(lib/ui/Tooltip)으로 보이고, 칩은 색 점만 남아 걸러 보기만 된다.
-  칩 만들기 · 색 바꾸기 · 지우기는 펼쳤을 때만 한다.
+  왼쪽 메뉴: 화면 고르기, 태그 목록(만들기 · 걸러 보기 · 색 바꾸기 · 지우기), 마지막 백업 시각.
+  좁히면(ui.sideCompact) 아이콘 줄이 된다. 이름 · 개수는 오른쪽에 뜨는 말풍선(lib/ui/Tooltip)으로 보이고, 태그는 색 점만 남아 걸러 보기만 된다.
+  태그 만들기 · 색 바꾸기 · 지우기는 펼쳤을 때만 한다.
 -->
 <script lang="ts">
   import { Kind, type Chip } from "$lib/api";
@@ -137,9 +137,9 @@
   </button>
 
   <div class="label">
-    칩
+    태그
     <!-- 좁혔을 때 묶음 이름 자리는 가는 선만 남는다 -->
-    <IconButton icon={formOpen ? "x" : "plus"} title={formOpen ? "닫기" : "칩 만들기"} size={30} iconSize={15} onCanvas onclick={toggleForm} />
+    <IconButton icon={formOpen ? "x" : "plus"} title={formOpen ? "닫기" : "태그 만들기"} size={30} iconSize={15} onCanvas onclick={toggleForm} />
   </div>
 
   <!-- 색 고르기 줄. 칩 만들기와 칩 색 바꾸기가 같이 쓴다 -->
@@ -157,7 +157,7 @@
       <button
         type="button"
         class="item"
-        title={ui.sideCompact ? withCount(chip.name, openCount.get(chip.id)) : on ? "이 칩 빼기" : "이 칩도 보기 (여러 개 고를 수 있음)"}
+        title={ui.sideCompact ? withCount(chip.name, openCount.get(chip.id)) : on ? "이 태그 빼기" : "이 태그도 보기 (여러 개 고를 수 있음)"}
         aria-label={chip.name}
         aria-pressed={on}
         onclick={() => filterBy(chip.id)}
@@ -178,7 +178,7 @@
       >
         <i class="dot hue-dot" class:open={recoloring === chip.id} style:--h={chip.hue}></i>
       </button>
-      <span class="remove"><IconButton icon="x" title="칩 지우기" size={26} iconSize={13} onclick={() => deleteAsk.chip(chip)} /></span>
+      <span class="remove"><IconButton icon="x" title="태그 지우기" size={26} iconSize={13} onclick={() => deleteAsk.chip(chip)} /></span>
       {/if}
     </div>
     {#if recoloring === chip.id && !ui.sideCompact}
@@ -188,7 +188,7 @@
 
   {#if formOpen && !ui.sideCompact}
     <div class="form">
-      <input use:focusOnOpen bind:value={name} {onkeydown} placeholder="칩 이름" autocomplete="off" spellcheck="false" />
+      <input use:focusOnOpen bind:value={name} {onkeydown} placeholder="태그 이름" autocomplete="off" spellcheck="false" />
       {@render swatches(hue, (h) => (hue = h))}
     </div>
   {/if}

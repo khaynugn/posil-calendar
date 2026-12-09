@@ -20,7 +20,6 @@
   import TitleBar from "./TitleBar.svelte";
 
   let calendar: ReturnType<typeof CalendarView> | undefined = $state();
-  /** 삭제 확인 팝업을 띄운 업무 번호. 팝업이 떠 있는 동안 다른 창에서 지워졌으면 팝업도 사라진다 */
 
   /*
     오른쪽 칸을 접고 펴는 애니메이션. 칸 자리(격자의 둘째 칸) 너비만 0 과 칸 너비 사이로 바꾸고,

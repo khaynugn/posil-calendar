@@ -10,7 +10,7 @@ const heightFor = (lanes: number): number => BAR.top + 4 + lanes * (BAR.height +
 
 /**
  * 주 한 줄의 최소 높이(px): 막대 두 줄과 "+N개" 줄이 들어가는 높이. 창이 낮으면 주가 이보다 줄지 않고 달력 안에서 스크롤한다.
- * CSS 에는 MonthGrid 가 변수로 넘겨준다.
+ * 실제 높이는 weekHeightFor 가 정하고 MonthGrid 가 --week-h 로 넘긴다.
  */
 export const MIN_WEEK_HEIGHT = heightFor(2) + BAR.more;
 

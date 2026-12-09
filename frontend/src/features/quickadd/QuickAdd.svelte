@@ -5,7 +5,7 @@
   날짜와 시간은 일정 칩 하나에 모은다. 칩 안의 날짜 · 시각을 따로 눌러 고친다. 기간은 「시작일 시각 ~ 마감일 시각」 순서로 적는다 (업무 상세와 같다).
   달력은 하루를 고르는 것이 기본이고, 달력 머리의 「기간」 스위치를 켜면 시작일과 마감일을 고른다.
   기간을 고를 때는 달력의 시작일 · 마감일 칸 가운데 표시된 쪽에 누른 날짜가 들어간다. 마감일은 시작일보다 이른 날을 누를 수 없다.
-  시간 · 우선순위 · 칩은 글에서 읽지 않는다 (「3시 방향 점검」 같은 제목을 잘못 읽지 않게). 칩은 추가한 뒤 업무 상세에서 붙인다.
+  시간 · 우선순위 · 태그는 글에서 읽지 않는다 (「3시 방향 점검」 같은 제목을 잘못 읽지 않게). 태그는 추가한 뒤 업무 상세에서 붙인다.
   「일정」 단추를 켜고 넣으면 끝낼 필요가 없는 일정(반차 · 회의 등)이 된다. 기한이 지나도 기한 지남에 뜨지 않는다.
   종료 시각은 시작 시각이 있어야 고를 수 있다. 하루짜리면 그날 끝나는 시각, 기간이면 마감일의 시각이다 (업무 상세와 같은 규칙).
   팝업(달력 · 시간 목록 · 우선순위)은 달력 머리 줄에서는 단추 아래에 떠 있고, 빠른 입력 창에서는 입력칸 아래의 투명한 자리에 따로 뜬다
@@ -14,7 +14,7 @@
 <script lang="ts">
   import { Kind, type Task } from "$lib/api";
   import { md, mdw, weekdayName, type ISODate } from "$lib/core/dates";
-  import { parseQuick, stripDates } from "$lib/core/parseQuick";
+  import { parseQuick, pickQuickDate, quickSchedule, stripDates } from "$lib/core/parseQuick";
   import { shiftedEndTime, type DateRange } from "$lib/core/tasks";
   import { actions } from "$lib/state/actions";
   import { clock } from "$lib/state/clock.svelte";
@@ -26,6 +26,7 @@
   import ImportantMark from "$lib/ui/ImportantMark.svelte";
   import type { IconName } from "$lib/ui/icons";
   import TimePicker from "$lib/ui/TimePicker.svelte";
+  import { escapeCloses } from "$lib/ui/escape";
 
   interface Props {
     /** inline: 달력 머리 줄, window: 빠른 입력 창. 둘 다 한 줄이고, 창에서는 팝업을 입력칸 아래에 펼치고 「추가」 단추를 둔다 */
@@ -45,7 +46,7 @@
   let saving = $state(false);
   // 달력으로 고른 날짜. 글에 적은 날짜가 있으면 그쪽이 먼저다.
   let picked = $state<DateRange>(NO_DATES);
-  // 고르지 않았으면 null 이고 저장할 때 보통이 된다. 「보통」도 직접 고르면 칩으로 보여야 해서 둘을 나눈다.
+  /** 「중요」 단추 */
   let important = $state(false);
   /** 「일정」 단추: 켜면 끝낼 필요가 없는 일정으로 넣는다 */
   let asEvent = $state(false);
@@ -62,14 +63,9 @@
   let mirror: HTMLSpanElement | undefined = $state();
 
   const parsed = $derived(parseQuick(text, clock.today, prefs.weekFirst));
-  // 저장될 값: 글에 적은 것 → 단추로 고른 것 순으로 고른다.
-  const start = $derived(parsed.start || picked.start);
-  const due = $derived(parsed.start ? parsed.due : picked.due || start);
+  // 저장될 값: 글에 적은 것 → 단추로 고른 것 순으로 고른다 (parseQuick.ts quickSchedule)
+  const { start, due, time, dueTime } = $derived(quickSchedule(parsed, picked, pickedTime, pickedDueTime));
   const oneDay = $derived(start === due);
-  // 날짜가 없으면 시각도 없다.
-  const time = $derived(start ? pickedTime : "");
-  // 종료 시각은 시작 시각이 있어야 하고, 하루짜리인데 시작보다 이르면(기간을 하루로 줄인 경우) 뺀다. 서버도 같은 규칙으로 지운다.
-  const dueTime = $derived(!time || (oneDay && pickedDueTime < time) ? "" : pickedDueTime);
 
   /** 팝업을 카드 아래에 펼치는지 (빠른 입력 창) */
   const docked = $derived(variant === "window");
@@ -101,8 +97,7 @@
     input?.focus();
   }
 
-  /** 지난 글과 단추로 고른 값을 지운다 (빠른 입력 창이 다시 나타날 때). */
-  /** 빠른 입력 창을 새로 열 때. 업무 · 일정 선택도 처음(업무)으로 돌린다 */
+  /** 빠른 입력 창을 새로 열 때: 지난 글과 단추로 고른 값을 지우고, 업무 · 일정 선택도 처음(업무)으로 돌린다 */
   export function reset() {
     text = "";
     clearPicks();
@@ -178,21 +173,10 @@
 
   /** 달력에서 날짜를 눌렀을 때. 「지우기」(빈 글자)는 날짜 미정으로 돌린다. */
   function pickDate(date: ISODate | "") {
-    if (date === "" || !ranging) {
-      setDates(date, date);
-    } else if (target === "due") {
-      // 달력이 시작일보다 이른 날을 막아 주므로 date 는 시작일과 같거나 늦다.
-      setDates(start, date);
-    } else {
-      // 시작일을 옮겨도 마감일이 그 뒤에 남으면 기간이 그대로 선다. 아니면 닫지 않고 이어서 마감일을 받는다.
-      const keep = !oneDay && due > date;
-      setDates(date, keep ? due : date);
-      if (!keep) {
-        target = "due";
-        return;
-      }
-    }
-    closePopover();
+    const next = pickQuickDate({ start, due }, date, ranging, target);
+    setDates(next.start, next.due);
+    if (next.next) target = next.next;
+    else closePopover();
   }
 
   /** 달력의 「기간」 스위치. 끄면 시작일만 남기고, 켜면 고른 날을 시작일로 두고 마감일을 받는다. */
@@ -249,13 +233,7 @@
     if (!inside || !root?.contains(inside)) popover = null;
   }
 
-  /** 팝업이 열려 있을 때의 Esc 는 팝업만 닫는다. 창의 다른 Esc 처리(상세 닫기 등)보다 먼저 받는다. */
-  function onWindowKeydown(e: KeyboardEvent) {
-    if (!popover || e.key !== "Escape") return;
-    e.preventDefault();
-    e.stopPropagation();
-    closePopover();
-  }
+  const onWindowKeydown = escapeCloses(() => popover !== null, closePopover);
 </script>
 
 <svelte:window onclick={onWindowClick} onkeydowncapture={onWindowKeydown} />

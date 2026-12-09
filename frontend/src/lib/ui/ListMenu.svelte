@@ -1,7 +1,7 @@
 <!--
   버튼 바로 아래에 뜨는 세로 목록. 고른 항목 오른쪽에 체크 표시가 붙는다.
   부모는 position: relative 인 자리에 이 부품을 넣는다. 닫는 것(바깥 누르기 · Esc)은 부모가 맡는다.
-  multiple 이면 여러 개를 켜고 끄는 목록이다 (칩). footer 는 목록 아래 칸 (새 칩 입력 등).
+  multiple 이면 여러 개를 켜고 끄는 목록이다 (태그). footer 는 목록 아래 칸 (새 태그 입력 등).
 -->
 <script lang="ts" generics="T">
   import type { Snippet } from "svelte";
