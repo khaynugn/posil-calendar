@@ -52,7 +52,7 @@
   }
 
   onMount(() => {
-    data.start();
+    data.startChips();
     prefs.start(); // "다음주 수요일" 같은 말을 풀 때 주 시작 요일 설정이 필요하다
     const stops = [
       // 창은 숨겼다 다시 보여 주는 방식이라, 나타날 때마다 지난 글과 고른 값, 지난 알림을 지우고 커서를 둔다.

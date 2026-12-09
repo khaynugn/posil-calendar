@@ -32,11 +32,12 @@
     const width = right - e.clientX;
     // 최소보다 좁게 끌면 칸은 최소 너비 그대로 마우스를 따라 오른쪽으로 밀려 나간다
     ui.panelPeek = width < PANEL_WIDTH.min ? Math.max(0, width) : null;
-    ui.setPanelWidth(Math.min(width, maxWidth()));
+    ui.setPanelWidth(Math.min(width, maxWidth()), false);
   }
 
   /** 손을 떼면: 반쯤 밀어 냈으면 접고, 아니면 최소 너비로 돌아온다 */
   function endResize() {
+    ui.savePanelWidth();
     if (ui.panelPeek === null) return;
     const collapse = ui.panelPeek < PANEL_WIDTH.collapseAt;
     ui.panelPeek = null;

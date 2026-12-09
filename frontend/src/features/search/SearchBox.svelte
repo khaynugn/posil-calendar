@@ -1,7 +1,9 @@
 <!-- 제목 줄의 검색 칸. 제목으로 업무를 찾고, 고르면 그 날짜로 가서 상세를 연다 (Ctrl K) -->
 <script lang="ts">
   import { type Task } from "$lib/api";
+  import { searchItems } from "$lib/core/repeat";
   import { periodLabel, searchTasks } from "$lib/core/tasks";
+  import { actions } from "$lib/state/actions";
   import { data } from "$lib/state/data.svelte";
   import { ui } from "$lib/state/ui.svelte";
   import Icon from "$lib/ui/Icon.svelte";
@@ -10,12 +12,16 @@
   let query = $state("");
   let input: HTMLInputElement | undefined = $state();
 
-  const results = $derived(searchTasks(data.tasks, query));
+  // 반복은 하나에 한 건(등록한 날짜, 지웠으면 남은 가장 이른 날짜)으로 찾는다 (repeat.ts searchItems)
+  const items = $derived(searchItems(data.tasks, data.series, data.isOffDay));
+  const results = $derived(searchTasks(items, query));
 
   function pick(task: Task) {
     query = "";
     input?.blur();
-    ui.reveal(task);
+    // 반복 날짜는 열 때 예외 건이 된다 (actions.open)
+    ui.showDay(task.start);
+    actions.open(task);
   }
 
   function onkeydown(e: KeyboardEvent) {

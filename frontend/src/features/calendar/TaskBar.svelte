@@ -36,15 +36,16 @@
   let { piece, ws }: Props = $props();
 
   const task = $derived(piece.item);
-  // 예정 건은 지금 건을 복사한 것이라 상태도 따라오지만, 실제로 생길 때는 대기로 시작하므로 상태를 그리지 않는다.
   const planned = $derived(isPlanned(task));
-  const shownStatus = $derived(task.status);
   const isDone = $derived(task.status === Status.StatusDone);
   const hue = $derived(data.hueOf(task));
   const showFlag = $derived(!isDone && task.important);
-  // 여러 날 업무는 끝나는 막대의 오른쪽 끝에 마감 시각을 적는다 (하루짜리는 막대가 짧아 시작 시각만).
+  // 가리킴 · 선택은 따로 계산해 두어, 마우스가 옮겨 갈 때 모든 막대가 아니라 바뀐 막대만 다시 그려지게 한다.
+  const hovered = $derived(hover.id === task.id);
+  const selected = $derived(ui.taskId === task.id);
   /** 기한이 지난 날 수. 마감일이 든 주의 막대 끝에 「N일 지남」으로 적고, 그때는 마감 시각 대신 적는다 */
   const late = $derived(piece.endsHere ? lateDays(task, clock.today) : 0);
+  // 여러 날 업무는 끝나는 막대의 오른쪽 끝에 마감 시각을 적는다 (하루짜리는 막대가 짧아 시작 시각만).
   const showDueTime = $derived(!late && piece.endsHere && task.dueTime !== "" && task.start !== task.due);
 
   const open = () => actions.open(task);
@@ -78,8 +79,8 @@
   class:hue-soft={hue !== undefined}
   class:task-plain={hue === undefined}
   class:task-done={isDone}
-  class:selected={ui.taskId === task.id}
-  class:hovered={hover.id === task.id}
+  class:selected
+  class:hovered
   class:flat-left={piece.flatLeft}
   class:flat-right={piece.flatRight}
   style:grid-column="{piece.col + 1} / span {piece.len}"
@@ -106,7 +107,7 @@
   {#if isEvent(task)}
     <span class="lead event" title="일정"><Icon name="event" size={16} /></span>
   {:else}
-    <span class="lead" title={STATUS_LABEL[shownStatus]}><StatusIcon status={shownStatus} size={14} /></span>
+    <span class="lead" title={STATUS_LABEL[task.status]}><StatusIcon status={task.status} size={14} /></span>
   {/if}
   <span class="title">
     <!-- 제목은 주마다 다시 적지만, 시작 시각은 시작일이 든 주에만 적는다 -->

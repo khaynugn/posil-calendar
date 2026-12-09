@@ -26,8 +26,10 @@ export function addDays(s: ISODate, n: number): ISODate {
 }
 
 /** b 가 a 보다 며칠 뒤인지 */
-export const diffDays = (a: ISODate, b: ISODate): number =>
-  Math.round((toDate(b).getTime() - toDate(a).getTime()) / 864e5);
+export const diffDays = (a: ISODate, b: ISODate): number => dayNumber(b) - dayNumber(a);
+
+/** 1970-01-01 부터 며칠째인지. 달력 배치가 막대마다 부르므로 Date 를 만들지 않고 숫자로 계산한다 (UTC 라 서머타임이 끼지 않는다) */
+const dayNumber = (s: ISODate): number => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)) / 864e5;
 
 /** 요일 번호: 0 = 일 … 6 = 토 */
 export const weekday = (s: ISODate): number => toDate(s).getDay();

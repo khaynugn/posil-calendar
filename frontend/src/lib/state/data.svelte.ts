@@ -17,11 +17,13 @@ const HOLIDAY_YEARS_AHEAD = 10;
  * 어느 창에서 바꾸든 Go 가 변경 이벤트를 모든 창에 보내고, 각 창은 그때 목록을 다시 읽는다.
  */
 class DataState {
+  // 목록은 늘 통째로 바꾸고 안을 고치지 않는다. 그래서 깊이 추적하지 않는 raw 로 둔다 (깊은 $state 면 목록을 훑는 계산이 4배쯤 느려진다).
+  // 안의 값을 직접 고쳐도 화면이 바뀌지 않으니, 바꿀 때는 새 배열을 넣는다.
   /** 화면에 한 건씩 보이는 업무 · 일정 (반복 날짜의 예외 건 포함, 반복 원본 제외) */
-  tasks = $state<Task[]>([]);
+  tasks = $state.raw<Task[]>([]);
   /** 반복의 원본들. 달력 · 오른쪽 칸이 반복 날짜로 펼쳐 그린다 (repeat.ts expandSeries) */
-  series = $state<Task[]>([]);
-  chips = $state<Chip[]>([]);
+  series = $state.raw<Task[]>([]);
+  chips = $state.raw<Chip[]>([]);
   holidays = $state<Holidays>({});
   ready = $state(false);
 
@@ -46,29 +48,68 @@ class DataState {
     return this.holidays[date] ?? "";
   }
 
-  /** 창이 뜰 때 한 번 부른다. */
+  /** 본 창이 뜰 때 한 번 부른다. */
   async start() {
-    onEvent(EVENTS.tasksChanged, () => this.reloadTasks());
-    onEvent(EVENTS.chipsChanged, () => this.reloadChips());
-    await Promise.all([this.reloadTasks(), this.reloadChips(), this.loadHolidays()]);
+    onEvent(EVENTS.tasksChanged, () => this.#reloadOnChange());
+    await Promise.all([this.reloadTasks(), this.startChips()]);
     this.ready = true;
   }
 
-  // 변경 이벤트가 연달아 오면 읽기 요청도 연달아 나간다. 늦게 온 옛 응답이 새 목록을 덮지 않게 요청마다 번호를 매긴다.
-  #taskRequest = 0;
-  #chipRequest = 0;
-
-  async reloadTasks() {
-    const request = ++this.#taskRequest;
-    try {
-      const tasks = await api.tasks.list();
-      if (request !== this.#taskRequest) return;
-      this.tasks = tasks.filter((t) => !isSeries(t));
-      this.series = tasks.filter(isSeries);
-    } catch (e) {
-      toast.error(e);
-    }
+  /** 빠른 입력 창이 뜰 때 한 번 부른다. 업무 목록은 쓰지 않으므로 칩과 공휴일만 읽는다. */
+  async startChips() {
+    onEvent(EVENTS.chipsChanged, () => this.reloadChips());
+    await Promise.all([this.reloadChips(), this.loadHolidays()]);
   }
+
+  // 업무 목록 읽기는 한 번에 하나만 보낸다. 읽는 중에 또 부르면 끝난 뒤 한 번 더 읽고, 그동안 부른 쪽은 모두 그 마지막 읽기를 기다린다.
+  #loading: Promise<void> | null = null;
+  #again = false;
+
+  /** 업무 목록을 다시 읽는다. 돌려준 약속은 부른 뒤에 시작한 읽기가 목록에 들어가면 풀린다. */
+  reloadTasks(): Promise<void> {
+    if (this.#loading) {
+      this.#again = true;
+      return this.#loading;
+    }
+    this.#loading = this.#loadTasks().finally(() => (this.#loading = null));
+    return this.#loading;
+  }
+
+  async #loadTasks() {
+    do {
+      this.#again = false;
+      try {
+        const tasks = await api.tasks.list();
+        if (this.#again) continue; // 읽는 동안 또 바뀌었다. 곧 다시 읽으니 옛 목록은 넣지 않는다
+        this.tasks = tasks.filter((t) => !isSeries(t));
+        this.series = tasks.filter(isSeries);
+      } catch (e) {
+        toast.error(e);
+        return;
+      }
+    } while (this.#again);
+  }
+
+  // 변경 알림을 기다리는 쪽들 (expectChange)
+  #changeWaiters: (() => void)[] = [];
+
+  async #reloadOnChange() {
+    const waiters = this.#changeWaiters.splice(0);
+    await this.reloadTasks();
+    for (const resolve of waiters) resolve();
+  }
+
+  /**
+   * 업무를 바꾸기 전에 부르고, 바꾸기가 성공하면 돌려받은 함수를 기다린다.
+   * Go 는 저장한 뒤 변경 알림을 보내고 이 창은 그때 목록을 다시 읽으므로, 직접 한 번 더 읽지 않고 그 읽기를 기다린다.
+   * 상세 · 메뉴처럼 목록에 새 업무가 있어야 열리는 것을 열 때 쓴다. 바꾸기가 실패하면 기다리지 않는다 (알림이 오지 않는다).
+   */
+  expectChange(): () => Promise<void> {
+    const changed = new Promise<void>((resolve) => this.#changeWaiters.push(resolve));
+    return () => changed;
+  }
+
+  #chipRequest = 0;
 
   async reloadChips() {
     const request = ++this.#chipRequest;

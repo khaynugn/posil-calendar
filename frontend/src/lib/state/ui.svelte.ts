@@ -127,12 +127,6 @@ class UiState {
     this.taskId = null;
   }
 
-  /** 검색 결과처럼 화면 밖에 있을 수 있는 업무를 찾아가서 연다. */
-  reveal(task: Task) {
-    this.showDay(task.start);
-    this.openTask(task.id);
-  }
-
   /** 업무 메뉴를 화면의 (x, y) 에 띄운다. 이미 떠 있던 메뉴는 닫힌다. */
   openMenu(taskId: number, x: number, y: number) {
     this.menu = { taskId, x, y };
@@ -167,8 +161,13 @@ class UiState {
     localStorage.setItem(PANEL_WIDTH_KEY, String(this.reopenWidth));
   }
 
-  setPanelWidth(width: number) {
+  /** 칸 너비를 바꾼다. 끄는 동안에는 save 를 끄고, 손을 뗄 때 savePanelWidth 로 한 번 저장한다 */
+  setPanelWidth(width: number, save = true) {
     this.panelWidth = clampPanelWidth(width);
+    if (save) this.savePanelWidth();
+  }
+
+  savePanelWidth() {
     localStorage.setItem(PANEL_WIDTH_KEY, String(this.panelWidth));
   }
 

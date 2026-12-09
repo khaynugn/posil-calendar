@@ -21,7 +21,8 @@ class DragState {
 
   /** 끌고 지나가는 자리를 알린다. 놓을 수 없는 곳이면 둘 다 비운다. */
   hover(target: DateRange | null, overInbox = false) {
-    this.target = target;
+    // dragover 는 같은 자리에서도 계속 오므로, 바뀌었을 때만 고친다 (새 값을 넣으면 칠한 칸이 모두 다시 계산된다)
+    if (target?.start !== this.target?.start || target?.due !== this.target?.due) this.target = target;
     this.overInbox = overInbox;
   }
 

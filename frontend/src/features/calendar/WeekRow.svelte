@@ -35,11 +35,13 @@
   const isDropTarget = (d: ISODate) => drag.target !== null && d >= drag.target.start && d <= drag.target.due;
 </script>
 
-<!-- data-ws 는 MonthGrid 가 "이 좌표가 어느 날짜인지" 계산할 때 읽는다 -->
+<!-- data-ws 는 화면 점검 스크립트가 주를 찾을 때 읽는다 -->
 <div class="week" data-ws={week.ws}>
   <div class="days">
     {#each week.days as day, i (day.date)}
       {@const holiday = data.holidayName(day.date)}
+      <!-- 고른 날짜가 바뀌면 그 두 칸만 다시 그려지게 따로 계산한다 -->
+      {@const picked = day.date === ui.day}
       <button
         type="button"
         class="day"
@@ -51,11 +53,11 @@
         class:edge-right={i < 6 && crosses(day.date, 1)}
         class:out={!inMonth(day.date)}
         class:today={day.date === today}
-        class:selected={day.date === ui.day}
+        class:selected={picked}
         class:drop={isDropTarget(day.date)}
         class:sat={weekday(day.date) === 6}
         class:sun={weekday(day.date) === 0 || holiday !== ""}
-        aria-pressed={day.date === ui.day}
+        aria-pressed={picked}
         onclick={() => ui.toggleDay(day.date)}
         ondblclick={() => actions.createAt(day.date)}
       >

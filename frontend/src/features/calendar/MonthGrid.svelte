@@ -283,14 +283,17 @@
     });
   });
 
-  /** 화면 좌표가 어느 날짜 위인지. 달력 밖이면 null */
+  /**
+   * 화면 좌표가 어느 날짜 위인지. 달력 밖이면 null.
+   * 주는 모두 weekHeight 높이로 쌓여 있으므로 주마다 위치를 읽지 않고 계산한다 (끄는 동안 이벤트마다 부른다).
+   */
   function dateAt(x: number, y: number): ISODate | null {
-    for (const week of grid?.querySelectorAll<HTMLElement>("[data-ws]") ?? []) {
-      const box = week.getBoundingClientRect();
-      if (y < box.top || y >= box.bottom || x < box.left || x >= box.right) continue;
-      return addDays(week.dataset.ws ?? "", Math.min(6, Math.floor((x - box.left) / (box.width / 7))));
-    }
-    return null;
+    if (!grid) return null;
+    const box = grid.getBoundingClientRect();
+    if (y < box.top || y >= box.bottom || x < box.left || x >= box.right) return null;
+    const index = Math.floor((y - box.top + grid.scrollTop) / weekHeight);
+    if (index < 0 || index >= count) return null;
+    return addDays(first, index * 7 + Math.min(6, Math.floor((x - box.left) / (box.width / 7))));
   }
 
   /* 옮기기: 막대나 오른쪽 칸의 줄을 끌어다 날짜에 놓는다 */
@@ -333,9 +336,9 @@
     if (!r) return;
     const before = tasks.find((t) => t.id === r.id);
     if (before && (before.start !== r.start || before.due !== r.due)) {
-      await actions.setRange(r.id, r);
-      // 미리 보기를 걷기 전에 목록을 먼저 새로 읽는다. 그러지 않으면 막대가 잠깐 옛 기간으로 돌아갔다 온다.
-      await data.reloadTasks();
+      // 미리 보기를 걷기 전에 새 목록이 들어오기를 기다린다. 그러지 않으면 막대가 잠깐 옛 기간으로 돌아갔다 온다.
+      const listed = data.expectChange();
+      if (await actions.setRange(r.id, r)) await listed();
     }
     drag.resizing = null;
   }

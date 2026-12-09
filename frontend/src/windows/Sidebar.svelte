@@ -4,9 +4,10 @@
   칩 만들기 · 색 바꾸기 · 지우기는 펼쳤을 때만 한다.
 -->
 <script lang="ts">
-  import { Kind, Status, type Chip } from "$lib/api";
+  import { Kind, type Chip } from "$lib/api";
   import { dayAndTime, diffDays, fmt } from "$lib/core/dates";
   import { CHIP_HUES } from "$lib/core/palette";
+  import { openCounts } from "$lib/core/repeat";
   import { actions } from "$lib/state/actions";
   import { clock } from "$lib/state/clock.svelte";
   import { data } from "$lib/state/data.svelte";
@@ -34,25 +35,10 @@
     { kind: Kind.KindTask, label: "업무", icon: "task" },
     { kind: Kind.KindEvent, label: "일정", icon: "event" },
   ];
-  const kindCount = $derived.by(() => {
-    let tasks = 0;
-    let events = 0;
-    for (const t of data.tasks) {
-      if (t.kind === Kind.KindEvent) events += t.due >= clock.today ? 1 : 0;
-      else tasks += t.status === Status.StatusDone ? 0 : 1;
-    }
-    return { [Kind.KindTask]: tasks, [Kind.KindEvent]: events } as Record<string, number>;
-  });
-
-  // 칩마다 아직 끝나지 않은 업무 수 (일정은 끝내는 것이 아니라서 세지 않는다)
-  const openCount = $derived.by(() => {
-    const counts = new Map<number, number>();
-    for (const task of data.tasks) {
-      if (task.status === Status.StatusDone || task.kind === Kind.KindEvent) continue;
-      for (const id of task.chipIds) counts.set(id, (counts.get(id) ?? 0) + 1);
-    }
-    return counts;
-  });
+  // 반복은 남은 날짜가 있으면 하나당 1건으로 센다 (repeat.ts openCounts)
+  const counts = $derived(openCounts(data.tasks, data.series, clock.today, data.isOffDay));
+  const kindCount = $derived({ [Kind.KindTask]: counts.tasks, [Kind.KindEvent]: counts.events } as Record<string, number>);
+  const openCount = $derived(counts.byChip);
   const lastBackup = $derived(dayAndTime(prefs.backup.lastAt, clock.today));
   /** 백업한 지 이만큼 지나면 경고로 보여 준다 (자동 백업은 하루 한 번) */
   const STALE_DAYS = 7;
