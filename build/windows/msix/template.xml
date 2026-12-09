@@ -17,7 +17,7 @@
         PackageDisplayName="포실 캘린더"
         PublisherName="CN=posil-calendar"
         PublisherDisplayName="posil-calendar"
-        Version="0.1.0.0"
+        Version="0.2.0.0"
         PackageDescription="개인 업무 관리 도구">
         <Capabilities>
             <Capability Name="runFullTrust" />
