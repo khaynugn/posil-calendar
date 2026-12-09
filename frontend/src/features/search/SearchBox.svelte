@@ -1,6 +1,7 @@
-<!-- 제목 줄의 검색 칸. 제목으로 업무를 찾고, 고르면 그 날짜로 가서 상세를 연다 (Ctrl K) -->
+<!-- 제목 줄의 검색 칸. 제목으로 업무를 찾고, 고르면 그 날짜로 가서 상세를 연다 (Ctrl K, Mac 은 Cmd K) -->
 <script lang="ts">
   import { type Task } from "$lib/api";
+  import { MOD, primaryOnly } from "$lib/core/platform";
   import { searchItems } from "$lib/core/repeat";
   import { periodLabel, searchTasks } from "$lib/core/tasks";
   import { actions } from "$lib/state/actions";
@@ -35,7 +36,7 @@
   }
 
   function onWindowKeydown(e: KeyboardEvent) {
-    if (!e.ctrlKey || e.altKey || e.shiftKey || e.metaKey || e.key.toLowerCase() !== "k") return;
+    if (!primaryOnly(e) || e.key.toLowerCase() !== "k") return;
     e.preventDefault();
     input?.focus();
     input?.select();
@@ -48,7 +49,7 @@
   <label class="box">
     <Icon name="search" size={15} />
     <input bind:this={input} bind:value={query} {onkeydown} placeholder="검색" autocomplete="off" spellcheck="false" />
-    <kbd>Ctrl K</kbd>
+    <kbd>{MOD} K</kbd>
   </label>
 
   <!-- 결과는 찾는 말이 있고 커서가 이 안에 있을 때만 보인다 -->

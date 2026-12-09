@@ -15,12 +15,12 @@ type Notifier interface {
 	Emit(event string)
 }
 
-// System 은 Windows 에 부탁하는 일이다 (internal/shell 이 구현한다).
-// 서비스는 창 · 대화상자 · 레지스트리를 직접 다루지 않고 이 통로로만 부탁한다. 그래서 서비스를 Windows 없이 테스트할 수 있다.
+// System 은 운영체제에 부탁하는 일이다 (internal/shell 이 구현한다).
+// 서비스는 창 · 대화상자 · 레지스트리를 직접 다루지 않고 이 통로로만 부탁한다. 그래서 서비스를 창 없이 테스트할 수 있다.
 type System interface {
 	// SetHotkey 는 빠른 입력 전역 단축키를 바꾼다. 새 단축키를 잡지 못하면 옛 단축키를 그대로 두고 오류를 돌려준다.
 	SetHotkey(old, new string) error
-	// SetAutoStart 는 Windows 를 켤 때 함께 실행할지를 등록하거나 지운다.
+	// SetAutoStart 는 컴퓨터를 켜거나 로그인할 때 함께 실행할지를 등록하거나 지운다.
 	SetAutoStart(on bool) error
 	// SetCloseToTray 는 창을 닫을 때 트레이로 숨길지(true) 프로그램을 끝낼지(false)를 정한다.
 	SetCloseToTray(on bool)
@@ -34,7 +34,7 @@ type System interface {
 
 	// OpenFolder 는 탐색기로 폴더를 연다.
 	OpenFolder(dir string) error
-	// Notify 는 Windows 알림을 띄운다.
+	// Notify 는 운영체제 알림을 띄운다.
 	Notify(title, body string) error
 }
 

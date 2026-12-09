@@ -6,6 +6,7 @@
 <script lang="ts">
   import { Kind, type Chip } from "$lib/api";
   import { CHIP_HUES } from "$lib/core/palette";
+  import { MOD } from "$lib/core/platform";
   import { openCounts } from "$lib/core/repeat";
   import { actions } from "$lib/state/actions";
   import { clock } from "$lib/state/clock.svelte";
@@ -93,7 +94,7 @@
 <nav class="side" class:compact={ui.sideCompact} data-tip-side={ui.sideCompact ? "right" : undefined}>
   <!-- 메뉴 머리: 좁히기 · 펴기 버튼. 한 자리에서 눌러 좁히고 펼 수 있게 두 상태에서 같은 자리에 둔다 -->
   <div class="side-head">
-    <IconButton icon="panelLeft" title={ui.sideCompact ? "왼쪽 메뉴 펴기 (Ctrl+B)" : "왼쪽 메뉴 좁히기 (Ctrl+B)"} size={30} iconSize={16} onCanvas onclick={() => ui.toggleSide()} />
+    <IconButton icon="panelLeft" title={`왼쪽 메뉴 ${ui.sideCompact ? "펴기" : "좁히기"} (${MOD}+B)`} size={30} iconSize={16} onCanvas onclick={() => ui.toggleSide()} />
   </div>
   {#each SCREENS as item (item.screen)}
     <button

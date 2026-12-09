@@ -10,24 +10,16 @@ import (
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/services/notifications"
-	"golang.org/x/sys/windows"
-	"golang.org/x/sys/windows/registry"
 
 	"posil-calendar/internal/service"
 )
 
-// 이 파일은 서비스가 Windows 에 부탁하는 일을 맡는다 (service.System 구현).
+// 이 파일은 서비스가 운영체제에 부탁하는 일을 맡는다 (service.System 구현).
+// 운영체제마다 다른 것(시작 시 실행 · 폴더 열기 · 오류 창)은 system_windows.go · system_darwin.go 에 있다.
 
 var _ service.System = (*Shell)(nil)
 
 const (
-	// Windows 를 켤 때 실행할 프로그램을 적는 레지스트리 자리 (사용자별, 관리자 권한이 필요 없다).
-	autoStartKey  = `Software\Microsoft\Windows\CurrentVersion\Run`
-	autoStartName = "PosilCalendar"
-	// 이름을 Work Planner 에서 포실 캘린더로 바꾸기 전의 등록 이름. 남아 있으면 옛 exe 를 가리키므로 등록 · 해제할 때 함께 지운다.
-	// ponytail: 옛 이름을 쓰던 PC 가 없어지면 지워도 된다.
-	legacyAutoStartName = "WorkPlanner"
-
 	// HiddenFlag 는 시작 프로그램으로 실행될 때 붙는 인자다. 창을 띄우지 않고 트레이에서 시작한다.
 	HiddenFlag = "--hidden"
 
@@ -47,32 +39,6 @@ func (s *Shell) SetHotkey(old, new string) error {
 	if err := s.app.GlobalShortcut.Unregister(old); err != nil {
 		// 시작할 때 옛 단축키를 잡지 못했던 경우다. 새 단축키는 잡혔으므로 계속한다.
 		slog.Warn("옛 전역 단축키를 놓지 못했습니다", "hotkey", old, "error", err)
-	}
-	return nil
-}
-
-// SetAutoStart 는 Windows 를 켤 때 이 프로그램을 함께 실행하도록 등록하거나 등록을 지운다.
-func (s *Shell) SetAutoStart(on bool) error {
-	key, _, err := registry.CreateKey(registry.CURRENT_USER, autoStartKey, registry.SET_VALUE)
-	if err != nil {
-		return fmt.Errorf("시작 프로그램 등록: %w", err)
-	}
-	defer key.Close()
-	if err := key.DeleteValue(legacyAutoStartName); err != nil && !errors.Is(err, registry.ErrNotExist) {
-		slog.Warn("옛 이름의 시작 프로그램 등록을 지우지 못했습니다", "error", err)
-	}
-	if !on {
-		if err := key.DeleteValue(autoStartName); err != nil && !errors.Is(err, registry.ErrNotExist) {
-			return fmt.Errorf("시작 프로그램 등록 지우기: %w", err)
-		}
-		return nil
-	}
-	exe, err := os.Executable()
-	if err != nil {
-		return fmt.Errorf("실행 파일 위치 확인: %w", err)
-	}
-	if err := key.SetStringValue(autoStartName, `"`+exe+`" `+HiddenFlag); err != nil {
-		return fmt.Errorf("시작 프로그램 등록: %w", err)
 	}
 	return nil
 }
@@ -154,24 +120,10 @@ func (s *Shell) Confirm(title, message, okLabel string) bool {
 	return confirmed
 }
 
-// OpenFolder 는 탐색기로 폴더를 연다.
-func (s *Shell) OpenFolder(dir string) error {
-	// explorer.exe 에 경로를 인자로 넘기면 쉼표가 든 폴더 이름을 잘못 읽는다. Windows 의 "열기"에 맡긴다.
-	path, err := windows.UTF16PtrFromString(dir)
-	if err != nil {
-		return fmt.Errorf("폴더 열기: %w", err)
-	}
-	verb, _ := windows.UTF16PtrFromString("open") // 고정된 글자라 실패하지 않는다
-	if err := windows.ShellExecute(0, verb, path, nil, nil, windows.SW_SHOWNORMAL); err != nil {
-		return fmt.Errorf("폴더 열기: %w", err)
-	}
-	return nil
-}
-
-// Notify 는 Windows 알림을 띄운다. 알림을 누르면 본 창이 오늘 날짜로 열린다.
+// Notify 는 운영체제 알림을 띄운다. 알림을 누르면 본 창이 오늘 날짜로 열린다.
 func (s *Shell) Notify(title, body string) error {
 	if !s.notices.ready {
-		return errors.New("이 PC 에서는 Windows 알림을 쓸 수 없습니다")
+		return errors.New("이 컴퓨터에서는 알림을 쓸 수 없습니다")
 	}
 	err := s.notices.inner.SendNotification(notifications.NotificationOptions{
 		ID:    fmt.Sprintf("posil-%d", time.Now().UnixNano()),
@@ -179,7 +131,7 @@ func (s *Shell) Notify(title, body string) error {
 		Body:  body,
 	})
 	if err != nil {
-		return fmt.Errorf("Windows 알림: %w", err)
+		return fmt.Errorf("알림: %w", err)
 	}
 	return nil
 }
@@ -195,11 +147,20 @@ type Notices struct {
 // ServiceStartup 은 Wails 가 프로그램을 띄울 때 부른다.
 func (n *Notices) ServiceStartup(ctx context.Context, options application.ServiceOptions) error {
 	if err := n.inner.ServiceStartup(ctx, options); err != nil {
-		slog.Warn("Windows 알림을 쓸 수 없습니다. 기한 알림 없이 계속합니다", "error", err)
+		slog.Warn("알림을 쓸 수 없습니다. 기한 알림 없이 계속합니다", "error", err)
 		return nil
 	}
 	n.inner.OnNotificationResponse(func(notifications.NotificationResult) { n.onClick() })
 	n.ready = true
+	if isMac {
+		// Mac 은 사용자가 허락해야 알림을 보낼 수 있다. 처음 한 번만 묻고, 그 뒤로는 정한 답을 돌려준다.
+		// 묻는 창은 프로그램이 뜬 뒤에 나타나므로 기다리지 않는다.
+		go func() {
+			if ok, err := n.inner.RequestNotificationAuthorization(); !ok || err != nil {
+				slog.Warn("알림을 허락받지 못했습니다. 기한 알림이 뜨지 않습니다", "error", err)
+			}
+		}()
+	}
 	return nil
 }
 

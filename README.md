@@ -30,6 +30,15 @@
 **필요한 환경:** Windows 10 · 11 (64비트), [Microsoft Edge WebView2 런타임](https://developer.microsoft.com/microsoft-edge/webview2/)
 WebView2 는 Windows 11 과 최신 Windows 10 에 이미 들어 있습니다.
 
+### Mac
+
+Mac 판(macOS 12 이상, Apple 칩 · Intel 겸용)은 지금 확인 중이며, 확인이 끝나면 릴리스에 `posil-calendar-mac.zip` 으로 올립니다.
+
+1. zip 을 풀고 `posil-calendar.app` 을 「응용 프로그램」 폴더로 옮깁니다.
+2. Apple 개발자 서명이 없는 개인 프로그램이라 처음에는 열 수 없다는 창이 뜹니다.
+   **시스템 설정 → 개인정보 보호 및 보안** 맨 아래의 **그래도 열기** 를 누릅니다 (macOS 14 이하는 앱을 오른쪽 버튼으로 누르고 → 열기).
+3. 데이터는 `~/Library/Application Support/posil-calendar` 에 저장됩니다.
+
 ## 할 수 있는 일
 
 | 기능 | 내용 |
@@ -44,15 +53,15 @@ WebView2 는 Windows 11 과 최신 Windows 10 에 이미 들어 있습니다.
 | 날짜 미정 | 날짜가 아직 없는 일은 오른쪽 칸에 모아 둡니다. 달력과 날짜 미정 사이를 끌어서 오갈 수 있습니다. |
 | 업무 보고 | 오늘 · 이번 주 · 지난 주 · 올해 또는 원하는 기간에 한 일을 보고용 글로 정리해 복사합니다. |
 | 알림 · 백업 | 매일 09:00 기한 알림, 18:00 자동 백업, 백업 · 복원, CSV · JSON 내보내기를 지원합니다. |
-| 트레이 | 창을 닫아도 트레이에 남고, Windows 시작 시 자동 실행을 켤 수 있습니다. |
+| 트레이 | 창을 닫아도 트레이(Mac 은 메뉴 막대)에 남고, Windows 시작 · Mac 로그인 시 자동 실행을 켤 수 있습니다. |
 
 ## 단축키
 
-| 키 | 동작 |
-|---|---|
-| `Alt` + `` ` `` | 어디서나 빠른 입력 창 열기 (설정에서 바꿀 수 있음) |
-| `Ctrl` + `K` | 검색 |
-| `Ctrl` + `B` | 왼쪽 메뉴 좁히기 · 펴기 |
+| Windows | Mac | 동작 |
+|---|---|---|
+| `Alt` + `` ` `` | `Option` + `` ` `` | 어디서나 빠른 입력 창 열기 (설정에서 바꿀 수 있음) |
+| `Ctrl` + `K` | `Cmd` + `K` | 검색 |
+| `Ctrl` + `B` | `Cmd` + `B` | 왼쪽 메뉴 좁히기 · 펴기 |
 
 ## 데이터와 백업
 
@@ -62,7 +71,7 @@ WebView2 는 Windows 11 과 최신 Windows 10 에 이미 들어 있습니다.
 | `backup\auto_YYMMDD_HHmm.db` | 매일 18:00 자동 백업. 데이터가 바뀐 날만 만들고 최근 14개를 남깁니다. |
 | `backup\work_YYMMDD_HHmm.db` | 「새 파일로 저장」으로 직접 만든 백업 |
 
-백업 폴더는 설정에서 바꿀 수 있습니다. 백업 파일 하나를 「복원」으로 불러오면 그 시점의 일정으로 돌아갑니다 (설정은 그대로 둡니다).
+Windows 는 exe 옆, Mac 은 `~/Library/Application Support/posil-calendar` 안의 위치입니다. 백업 폴더는 설정에서 바꿀 수 있습니다. 백업 파일 하나를 「복원」으로 불러오면 그 시점의 일정으로 돌아갑니다 (설정은 그대로 둡니다).
 
 ## 직접 빌드하기
 
@@ -71,10 +80,11 @@ Go 와 Node.js 가 있는 PC 에서 아래처럼 빌드합니다. 구조와 고�
 ```
 go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
 wails3 task build        # bin\posil-calendar.exe 가 만들어집니다
+wails3 task darwin:package:universal   # Mac 에서: bin/posil-calendar.app
 wails3 task test         # Go · 화면 테스트
 ```
 
-만든 방식: [Wails v3](https://v3.wails.io/) (Go + WebView2), Svelte 5 + TypeScript, SQLite
+만든 방식: [Wails v3](https://v3.wails.io/) (Go + WebView2 · Mac WKWebView), Svelte 5 + TypeScript, SQLite
 
 ## 라이선스
 

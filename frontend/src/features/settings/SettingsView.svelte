@@ -3,6 +3,7 @@
   import { api } from "$lib/api";
   import { dayAndTime, weekdayOrder, WEEKDAYS } from "$lib/core/dates";
   import { hotkeyFromEvent, hotkeyKeys } from "$lib/core/hotkey";
+  import { isMac } from "$lib/core/platform";
   import { actions } from "$lib/state/actions";
   import { clock } from "$lib/state/clock.svelte";
   import { prefs } from "$lib/state/prefs.svelte";
@@ -18,6 +19,8 @@
   ];
 
   const REPO_URL = "https://github.com/khaynugn/posil-calendar";
+  const CLOSE_TO_TRAY = isMac ? "창을 닫으면 메뉴 막대로" : "창을 닫으면 트레이로";
+  const AUTO_START = isMac ? "로그인 시 실행" : "Windows 시작 시 실행";
 
   const offWeekdays = $derived(prefs.settings.offWeekdays ?? []);
   const lastBackup = $derived(dayAndTime(prefs.backup.lastAt, clock.today));
@@ -42,8 +45,8 @@
     }
     const result = hotkeyFromEvent(e);
     if (!result.ok) {
-      if (result.reason === "need-modifier") toast.show("Ctrl · Alt · Win 중 하나와 함께 눌러 주세요", true);
-      if (result.reason === "too-common") toast.show("다른 프로그램이 흔히 쓰는 조합입니다. 보조 키를 두 개 눌러 주세요 (예: Ctrl + Alt + K)", true);
+      if (result.reason === "need-modifier") toast.show(isMac ? "Cmd · Option · Control 중 하나와 함께 눌러 주세요" : "Ctrl · Alt · Win 중 하나와 함께 눌러 주세요", true);
+      if (result.reason === "too-common") toast.show(`다른 프로그램이 흔히 쓰는 조합입니다. 보조 키를 두 개 눌러 주세요 (예: ${isMac ? "Control + Option + K" : "Ctrl + Alt + K"})`, true);
       if (result.reason === "unsupported") toast.show("글자 · 숫자 · F1~F12 · Space · ` 만 쓸 수 있습니다", true);
       return;
     }
@@ -98,15 +101,15 @@
           <Switch label="기한 알림" checked={prefs.settings.dueReminder} onchange={(dueReminder) => prefs.update({ dueReminder })} />
         </div>
         <div class="row">
-          <span>창을 닫으면 트레이로</span>
+          <span>{CLOSE_TO_TRAY}</span>
           <span class="push">
-            <Switch label="창을 닫으면 트레이로" checked={prefs.settings.closeToTray} onchange={(closeToTray) => prefs.update({ closeToTray })} />
+            <Switch label={CLOSE_TO_TRAY} checked={prefs.settings.closeToTray} onchange={(closeToTray) => prefs.update({ closeToTray })} />
           </span>
         </div>
         <div class="row">
-          <span>Windows 시작 시 실행</span>
+          <span>{AUTO_START}</span>
           <span class="push">
-            <Switch label="Windows 시작 시 실행" checked={prefs.settings.autoStart} onchange={(autoStart) => prefs.update({ autoStart })} />
+            <Switch label={AUTO_START} checked={prefs.settings.autoStart} onchange={(autoStart) => prefs.update({ autoStart })} />
           </span>
         </div>
       </div>

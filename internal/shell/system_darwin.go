@@ -1,0 +1,76 @@
+package shell
+
+import (
+	"encoding/xml"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+)
+
+// launchAgentID 는 로그인할 때 실행할 프로그램을 적는 파일(~/Library/LaunchAgents/<이름>.plist)의 이름이다.
+const launchAgentID = "com.posilcalendar.app"
+
+// launchAgent 는 로그인할 때 이 프로그램을 창 없이(HiddenFlag) 실행하게 하는 설정 파일 내용이다.
+const launchAgent = `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>%s</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>%s</string>
+		<string>%s</string>
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+</dict>
+</plist>
+`
+
+// SetAutoStart 는 Mac 에 로그인할 때 이 프로그램을 함께 실행하도록 등록하거나 등록을 지운다.
+func (s *Shell) SetAutoStart(on bool) error {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return fmt.Errorf("로그인 항목 등록: %w", err)
+	}
+	file := filepath.Join(home, "Library", "LaunchAgents", launchAgentID+".plist")
+	if !on {
+		if err := os.Remove(file); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("로그인 항목 지우기: %w", err)
+		}
+		return nil
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		return fmt.Errorf("실행 파일 위치 확인: %w", err)
+	}
+	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+		return fmt.Errorf("로그인 항목 등록: %w", err)
+	}
+	content := fmt.Sprintf(launchAgent, launchAgentID, xmlText(exe), HiddenFlag)
+	if err := os.WriteFile(file, []byte(content), 0o644); err != nil {
+		return fmt.Errorf("로그인 항목 등록: %w", err)
+	}
+	return nil
+}
+
+// OpenFolder 는 Finder 로 폴더를 연다.
+func (s *Shell) OpenFolder(dir string) error {
+	if err := exec.Command("open", dir).Run(); err != nil {
+		return fmt.Errorf("폴더 열기: %w", err)
+	}
+	return nil
+}
+
+// xmlText 는 plist 에 넣을 글의 &, <, > 를 바꾼다 (폴더 이름에 들어 있을 수 있다).
+func xmlText(s string) string {
+	var b strings.Builder
+	if err := xml.EscapeText(&b, []byte(s)); err != nil {
+		return s
+	}
+	return b.String()
+}

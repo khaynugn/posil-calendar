@@ -1,5 +1,6 @@
 // Package appdir 는 데이터를 두는 위치를 정한다.
-// 실행 파일 옆 폴더에 두어, 폴더째 복사하면 다른 PC 에서도 그대로 쓸 수 있게 한다.
+// Windows 는 실행 파일 옆 폴더에 두어, 폴더째 복사하면 다른 PC 에서도 그대로 쓸 수 있게 한다.
+// Mac 은 앱(.app) 안에 파일을 쓸 수 없어서 사용자 폴더의 Application Support 에 둔다 (base 는 운영체제별 파일에).
 package appdir
 
 import (
@@ -16,13 +17,13 @@ func DataFile(name string) (string, error) {
 	return Dir(filepath.Join("data", name))
 }
 
-// Dir 은 실행 파일 옆의 폴더(또는 파일) 경로를 돌려준다. 예: Dir("backup")
+// Dir 은 데이터 자리 안의 폴더(또는 파일) 경로를 돌려준다. 예: Dir("backup")
 func Dir(name string) (string, error) {
-	exe, err := os.Executable()
+	root, err := base()
 	if err != nil {
-		return "", fmt.Errorf("실행 파일 위치 찾기: %w", err)
+		return "", err
 	}
-	return filepath.Join(filepath.Dir(exe), name), nil
+	return filepath.Join(root, name), nil
 }
 
 // OpenLog 는 data 폴더의 로그 파일을 이어 쓰기로 연다.

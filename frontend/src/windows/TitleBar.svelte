@@ -1,10 +1,12 @@
 <!--
   본 창의 제목 줄. 창에 Windows 기본 제목 줄이 없어서(internal/shell 의 Frameless) 여기서 직접 그린다.
+  Mac 은 운영체제 창 버튼(왼쪽 위 신호등)이 이 줄 위에 얹히므로, 직접 그린 창 버튼을 빼고 왼쪽 자리를 비운다.
   빈 곳을 끌면 창이 움직이고(--wails-draggable), 두 번 누르면 최대화가 켜지고 꺼진다.
 -->
 <script lang="ts">
   import { api } from "$lib/api";
   import { hotkeyKeys } from "$lib/core/hotkey";
+  import { isMac } from "$lib/core/platform";
   import { prefs } from "$lib/state/prefs.svelte";
   import { toast } from "$lib/state/toast.svelte";
   import Icon from "$lib/ui/Icon.svelte";
@@ -33,7 +35,7 @@
 
 <!-- 두 번 눌러 최대화하는 것은 마우스 편의 기능이다. 같은 동작이 오른쪽 창 버튼에도 있다 -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<header class="titlebar" data-keep-selection {ondblclick}>
+<header class="titlebar" class:mac={isMac} data-keep-selection {ondblclick}>
   <img class="logo" src={appIcon} alt="" />
   <b>포실 캘린더</b>
 
@@ -42,11 +44,13 @@
   <div class="tools">
     <IconButton icon="bolt" title="빠른 입력 ({hotkeyKeys(prefs.settings.hotkey).join(' + ')})" onCanvas onclick={onquick} />
   </div>
-  <div class="window-buttons">
-    <button type="button" title="최소화" aria-label="최소화" onclick={() => run(api.windows.minimise())}><Icon name="minimise" {...WINDOW_GLYPH} /></button>
-    <button type="button" title="최대화" aria-label="최대화" onclick={() => run(api.windows.toggleMaximise())}><Icon name="maximise" {...WINDOW_GLYPH} /></button>
-    <button type="button" class="close" title={prefs.settings.closeToTray ? "닫기 (트레이로 숨김)" : "닫기 (프로그램 끝내기)"} aria-label="닫기" onclick={() => run(api.windows.close())}><Icon name="closeWindow" {...WINDOW_GLYPH} /></button>
-  </div>
+  {#if !isMac}
+    <div class="window-buttons">
+      <button type="button" title="최소화" aria-label="최소화" onclick={() => run(api.windows.minimise())}><Icon name="minimise" {...WINDOW_GLYPH} /></button>
+      <button type="button" title="최대화" aria-label="최대화" onclick={() => run(api.windows.toggleMaximise())}><Icon name="maximise" {...WINDOW_GLYPH} /></button>
+      <button type="button" class="close" title={prefs.settings.closeToTray ? "닫기 (트레이로 숨김)" : "닫기 (프로그램 끝내기)"} aria-label="닫기" onclick={() => run(api.windows.close())}><Icon name="closeWindow" {...WINDOW_GLYPH} /></button>
+    </div>
+  {/if}
 </header>
 
 <style>
@@ -89,6 +93,10 @@
   }
   .tools {
     margin-left: auto;
+  }
+  /* Mac: 신호등 버튼 세 개(왼쪽에서 약 80px)를 비켜 로고를 놓고, 오른쪽 끝은 창 버튼 대신 여백을 둔다 */
+  .mac {
+    padding: 0 14px 0 88px;
   }
   .window-buttons {
     display: flex;

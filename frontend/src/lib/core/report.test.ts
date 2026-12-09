@@ -121,6 +121,12 @@ describe("단축키 표기", () => {
     expect(hotkeyKeys("Ctrl+Alt+Space")).toEqual(["Ctrl", "Alt", "Space"]);
     expect(hotkeyKeys("Shift+Super+1")).toEqual(["Shift", "Win", "1"]);
   });
+  it("Mac 에서는 Mac 키 이름으로 보이고 Cmd+` 를 받지 않는다", () => {
+    expect(hotkeyKeys("Ctrl+Alt+Super+K", true)).toEqual(["Control", "Option", "Cmd", "K"]);
+    const cmdBackquote = { ctrlKey: false, altKey: false, shiftKey: false, metaKey: true, code: "Backquote" };
+    expect(hotkeyFromEvent(cmdBackquote, true)).toEqual({ ok: false, reason: "too-common" });
+    expect(hotkeyFromEvent(cmdBackquote, false)).toEqual({ ok: true, hotkey: "Super+`" });
+  });
 });
 
 describe("시각 표기", () => {

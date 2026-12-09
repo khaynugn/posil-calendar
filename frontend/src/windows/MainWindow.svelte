@@ -3,6 +3,7 @@
   import { onMount, untrack } from "svelte";
   import { api } from "$lib/api";
   import { EVENTS, onEvent } from "$lib/api/events";
+  import { isMac, primaryOnly } from "$lib/core/platform";
   import { data } from "$lib/state/data.svelte";
   import { prefs } from "$lib/state/prefs.svelte";
   import { toast } from "$lib/state/toast.svelte";
@@ -81,13 +82,14 @@
    * Delete: 상세를 열어 둔 업무의 삭제 확인 팝업을 띄운다 (글 칸에서는 글자를 지운다).
    */
   function onkeydown(e: KeyboardEvent) {
-    // Ctrl+B: 왼쪽 메뉴 좁히기 · 펴기. 글 칸 안에서도 된다 (글 칸에 굵게 쓰기가 없다)
-    if (e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey && e.key.toLowerCase() === "b") {
+    // Ctrl+B(Mac 은 Cmd+B): 왼쪽 메뉴 좁히기 · 펴기. 글 칸 안에서도 된다 (글 칸에 굵게 쓰기가 없다)
+    if (primaryOnly(e) && e.key.toLowerCase() === "b") {
       e.preventDefault();
       ui.toggleSide();
       return;
     }
-    if (e.key === "Delete" && !e.defaultPrevented && ui.screen === "calendar" && ui.task && !isTyping(e.target) && !ui.menu) {
+    // Mac 노트북 자판의 delete 는 Backspace 로 들어온다
+    if ((e.key === "Delete" || (isMac && e.key === "Backspace")) && !e.defaultPrevented && ui.screen === "calendar" && ui.task && !isTyping(e.target) && !ui.menu) {
       e.preventDefault();
       deleteAsk.task(ui.task);
       return;

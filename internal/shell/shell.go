@@ -1,10 +1,11 @@
-// Package shell 은 Windows 와 맞닿는 부분을 맡는다: 본 창, 빠른 입력 창, 트레이, 전역 단축키, 대화상자, 알림.
+// Package shell 은 운영체제(Windows · Mac)와 맞닿는 부분을 맡는다: 본 창, 빠른 입력 창, 트레이, 전역 단축키, 대화상자, 알림.
 // 업무 규칙은 모른다.
 package shell
 
 import (
 	"fmt"
 	"log/slog"
+	"runtime"
 	"sync/atomic"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -19,6 +20,9 @@ const (
 	EventQuickAgain = "quick:again" // 빠른 입력 창에게: 이미 떠 있는데 또 불렸다 (단축키를 한 번 더 누름)
 	EventShowToday  = "show:today"  // 본 창에게: 달력의 오늘을 보여라 (기한 알림을 눌렀을 때)
 )
+
+// isMac 은 Mac 에서 도는지다. Mac 은 창 버튼을 운영체제 것(왼쪽 위 신호등)으로 쓴다.
+const isMac = runtime.GOOS == "darwin"
 
 const (
 	appTitle = "포실 캘린더"
@@ -75,6 +79,9 @@ func (s *Shell) Start(app *application.App, trayIcon []byte, options StartOption
 	s.createMainWindow(options.Hidden)
 	s.createQuickWindow()
 	s.createTray(trayIcon)
+	if isMac {
+		s.setupMac()
+	}
 	if err := app.GlobalShortcut.Register(options.Hotkey, s.onHotkey); err != nil {
 		// 다른 프로그램이 이미 쓰는 조합이면 등록이 거절된다. 프로그램은 계속 쓸 수 있어야 하므로 멈추지 않는다.
 		return fmt.Errorf("전역 단축키 %s 등록: %w", options.Hotkey, err)
@@ -92,7 +99,12 @@ func (s *Shell) createMainWindow(hidden bool) {
 		MinHeight: mainMinHeight,
 		Hidden:    hidden,
 		// 제목 줄(검색 · 창 버튼)을 화면에서 직접 그린다. 끌어 옮기기와 가장자리 크기 조절은 Wails 런타임이 맡는다.
-		Frameless:        true,
+		// Mac 은 테두리를 살리고 제목 줄만 투명하게 해서, 운영체제 창 버튼이 화면이 그린 제목 줄(52px) 왼쪽 위에 얹힌다.
+		// 도구 막대를 까는 HiddenInset 계열은 제목 줄의 검색 칸 · 버튼 클릭을 가로챌 수 있어서 쓰지 않는다.
+		Frameless: !isMac,
+		Mac: application.MacWindow{
+			TitleBar: application.MacTitleBarHidden,
+		},
 		BackgroundColour: application.NewRGB(242, 243, 245),
 		URL:              "/",
 	})
@@ -105,6 +117,24 @@ func (s *Shell) createMainWindow(hidden bool) {
 		}
 		// 빠른 입력 창이 숨어 있어서, 본 창만 닫으면 프로그램이 트레이에 남는다. 그래서 직접 끝낸다.
 		go s.app.Quit()
+	})
+}
+
+// setupMac 은 Mac 에만 있는 것을 준비한다.
+func (s *Shell) setupMac() {
+	// 메뉴 막대: 앱(끝내기 Cmd+Q) · 편집(복사 · 붙여넣기) · 창.
+	// Wails 기본 메뉴의 도움말은 본 창을 wails.io 로 바꿔 버려서 넣지 않는다.
+	menu := s.app.NewMenu()
+	menu.AddRole(application.AppMenu)
+	menu.AddRole(application.EditMenu)
+	menu.AddRole(application.WindowMenu)
+	s.app.Menu.Set(menu)
+
+	// 창을 닫아 숨긴 뒤 Dock 아이콘을 누르면 본 창만 다시 연다.
+	// Wails 기본 처리는 숨은 창을 모두(빠른 입력 창까지) 띄우므로 여기서 막는다 (훅에서 Cancel 하면 기본 처리가 돌지 않는다).
+	s.app.Event.RegisterApplicationEventHook(events.Mac.ApplicationShouldHandleReopen, func(e *application.ApplicationEvent) {
+		e.Cancel()
+		go s.ShowMain()
 	})
 }
 

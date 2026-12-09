@@ -1,7 +1,7 @@
 version: '3'
 
 # 실행: wails3 task <이름>  (예: wails3 task build)
-# 이 프로그램은 Windows 전용이라 다른 운영체제용 작업은 두지 않았다.
+# Windows 용은 이 PC 에서 build, Mac 용은 Mac 에서 wails3 task darwin:package:universal (.github/workflows/macos.yml 이 GitHub 의 Mac 빌드 서버에서 돌린다).
 
 # 실행 중인 프로그램은 덮어쓸 수 없다. 그럴 때는 다른 이름이나 폴더로 만든다:
 #   wails3 task build APP_NAME=posil-calendar.new
@@ -16,6 +16,7 @@ vars:
 includes:
   common: ./build/Taskfile.yml
   windows: ./build/windows/Taskfile.yml
+  darwin: ./build/darwin/Taskfile.yml
 
 tasks:
   build:
