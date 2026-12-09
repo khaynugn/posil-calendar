@@ -10,7 +10,7 @@ import (
 // GetSetting 은 설정 값을 돌려준다. 저장된 적이 없으면 fallback 을 돌려준다.
 func (s *Store) GetSetting(ctx context.Context, key, fallback string) (string, error) {
 	var value string
-	err := s.db.QueryRowContext(ctx, "SELECT value FROM settings WHERE key = ?", key).Scan(&value)
+	err := s.q.QueryRowContext(ctx, "SELECT value FROM settings WHERE key = ?", key).Scan(&value)
 	if errors.Is(err, sql.ErrNoRows) {
 		return fallback, nil
 	}
@@ -22,7 +22,7 @@ func (s *Store) GetSetting(ctx context.Context, key, fallback string) (string, e
 
 // SetSetting 은 설정 값을 저장한다.
 func (s *Store) SetSetting(ctx context.Context, key, value string) error {
-	_, err := s.db.ExecContext(ctx,
+	_, err := s.q.ExecContext(ctx,
 		`INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
 		key, value)
 	if err != nil {

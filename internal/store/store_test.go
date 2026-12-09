@@ -518,3 +518,45 @@ func TestBackupAndRestore(t *testing.T) {
 		t.Fatalf("거절한 복원이 데이터를 바꿨다: %d건", len(tasks))
 	}
 }
+
+func TestInTxRollsBackEverything(t *testing.T) {
+	s, _ := open(t)
+	ctx := context.Background()
+	now := time.Now()
+	task, err := s.CreateTask(ctx, domain.TaskInput{Kind: domain.KindTask, Title: "원래 제목"}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// 안에서 쓴 것(바깥 트랜잭션을 여는 메서드 포함)은 오류가 나면 모두 되돌린다.
+	failed := errors.New("중간 실패")
+	err = s.InTx(ctx, func(st *Store) error {
+		changed := task
+		changed.Title = "바뀐 제목"
+		if err := st.UpdateTask(ctx, changed, "", now); err != nil {
+			return err
+		}
+		if _, err := st.DuplicateTask(ctx, task.ID, now); err != nil {
+			return err
+		}
+		return failed
+	})
+	if !errors.Is(err, failed) {
+		t.Fatalf("InTx 오류 = %v", err)
+	}
+	tasks, err := s.ListTasks(ctx)
+	if err != nil || len(tasks) != 1 || tasks[0].Title != "원래 제목" {
+		t.Fatalf("되돌린 뒤 목록 = %+v, %v", tasks, err)
+	}
+
+	// 성공하면 모두 남는다.
+	if err := s.InTx(ctx, func(st *Store) error {
+		_, err := st.DuplicateTask(ctx, task.ID, now)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if tasks, _ := s.ListTasks(ctx); len(tasks) != 2 {
+		t.Fatalf("커밋 뒤 업무 수 = %d", len(tasks))
+	}
+}

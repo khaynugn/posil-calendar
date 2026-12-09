@@ -11,7 +11,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -23,9 +23,19 @@ import (
 var migrationFiles embed.FS
 
 // Store 는 열려 있는 데이터 파일이다.
+// InTx 안에서 받은 Store 는 q 가 그 트랜잭션이라, 같은 메서드들이 모두 그 트랜잭션 안에서 돈다.
 type Store struct {
 	db   *sql.DB
+	q    querier
+	tx   *sql.Tx // InTx 안이면 그 트랜잭션, 아니면 nil
 	file string
+}
+
+// querier 는 *sql.DB 와 *sql.Tx 가 함께 가진 문장 실행 메서드다.
+type querier interface {
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
 }
 
 // Open 은 데이터 파일을 열고(없으면 만들고) 스키마를 최신 판으로 올린다.
@@ -40,7 +50,7 @@ func Open(file string) (*Store, error) {
 	// 혼자 쓰는 프로그램이라 연결 하나면 충분하다. 연결이 하나면 쓰기끼리 잠금으로 부딪칠 일도 없다.
 	db.SetMaxOpenConns(1)
 
-	s := &Store{db: db, file: file}
+	s := &Store{db: db, q: db, file: file}
 	if err := s.migrate(context.Background()); err != nil {
 		db.Close()
 		return nil, err
@@ -51,9 +61,6 @@ func Open(file string) (*Store, error) {
 // Close 는 데이터 파일을 닫는다.
 func (s *Store) Close() error { return s.db.Close() }
 
-// File 은 데이터 파일의 경로다.
-func (s *Store) File() string { return s.file }
-
 // migrate 는 migrations 폴더의 SQL 을 번호순으로, 아직 적용하지 않은 것만 실행한다.
 // 적용한 번호는 PRAGMA user_version 에 남긴다.
 func (s *Store) migrate(ctx context.Context) error {
@@ -61,28 +68,46 @@ func (s *Store) migrate(ctx context.Context) error {
 	if err := s.db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&current); err != nil {
 		return fmt.Errorf("스키마 판 읽기: %w", err)
 	}
-	names, err := fs.Glob(migrationFiles, "migrations/*.sql")
+	list, err := migrations()
 	if err != nil {
-		return fmt.Errorf("스키마 파일 찾기: %w", err)
+		return err
 	}
-	sort.Strings(names)
-	for _, name := range names {
-		version, err := strconv.Atoi(strings.SplitN(path.Base(name), "_", 2)[0])
-		if err != nil {
-			return fmt.Errorf("스키마 파일 이름은 번호로 시작해야 합니다: %s", name)
-		}
-		if version <= current {
+	for _, m := range list {
+		if m.version <= current {
 			continue
 		}
-		body, err := migrationFiles.ReadFile(name)
+		body, err := migrationFiles.ReadFile(m.name)
 		if err != nil {
-			return fmt.Errorf("스키마 파일 읽기 %s: %w", name, err)
+			return fmt.Errorf("스키마 파일 읽기 %s: %w", m.name, err)
 		}
-		if err := s.applyMigration(ctx, string(body), version); err != nil {
-			return fmt.Errorf("스키마 올리기 %s: %w", name, err)
+		if err := s.applyMigration(ctx, string(body), m.version); err != nil {
+			return fmt.Errorf("스키마 올리기 %s: %w", m.name, err)
 		}
 	}
 	return nil
+}
+
+type migration struct {
+	version int
+	name    string
+}
+
+// migrations 는 스키마 파일들을 번호순으로 돌려준다. 파일 이름은 번호로 시작한다 (0001_init.sql).
+func migrations() ([]migration, error) {
+	names, err := fs.Glob(migrationFiles, "migrations/*.sql")
+	if err != nil {
+		return nil, fmt.Errorf("스키마 파일 찾기: %w", err)
+	}
+	list := make([]migration, 0, len(names))
+	for _, name := range names {
+		version, err := strconv.Atoi(strings.SplitN(path.Base(name), "_", 2)[0])
+		if err != nil {
+			return nil, fmt.Errorf("스키마 파일 이름은 번호로 시작해야 합니다: %s", name)
+		}
+		list = append(list, migration{version, name})
+	}
+	slices.SortFunc(list, func(a, b migration) int { return a.version - b.version })
+	return list, nil
 }
 
 // applyMigration 은 스키마 파일 하나를 트랜잭션 하나로 실행한다.
@@ -129,8 +154,21 @@ func (s *Store) applyMigration(ctx context.Context, body string, version int) (e
 	return tx.Commit()
 }
 
+// InTx 는 fn 을 트랜잭션 하나로 실행한다. fn 이 받은 Store 의 메서드는 모두 이 트랜잭션 안에서 돌고,
+// fn 이 오류를 내면 그동안 쓴 것을 모두 되돌린다. 여러 번 나눠 쓰는 서비스 동작(반복 수정 등)을 하나로 묶을 때 쓴다.
+// 연결이 하나뿐이라(Open) fn 안에서는 받은 Store 만 써야 한다. 바깥 Store 를 쓰면 연결을 기다리며 멈춘다.
+func (s *Store) InTx(ctx context.Context, fn func(st *Store) error) error {
+	return s.withTx(ctx, func(tx *sql.Tx) error {
+		return fn(&Store{db: s.db, q: tx, tx: tx, file: s.file})
+	})
+}
+
 // withTx 는 fn 을 트랜잭션 하나로 실행한다. fn 이 오류를 내면 모두 되돌린다.
+// 이미 InTx 안이면 새로 열지 않고 그 트랜잭션에 이어 쓴다 (되돌리기 · 커밋은 InTx 가 한다).
 func (s *Store) withTx(ctx context.Context, fn func(tx *sql.Tx) error) error {
+	if s.tx != nil {
+		return fn(s.tx)
+	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -145,7 +183,7 @@ func (s *Store) withTx(ctx context.Context, fn func(tx *sql.Tx) error) error {
 // execOne 은 줄 하나를 바꾸는 문장을 실행한다. 바뀐 줄이 없으면 ErrNotFound 를 돌려준다.
 // what 은 오류 글 앞에 붙는 설명이다 (예: "업무 지우기").
 func (s *Store) execOne(ctx context.Context, what, query string, args ...any) error {
-	res, err := s.db.ExecContext(ctx, query, args...)
+	res, err := s.q.ExecContext(ctx, query, args...)
 	if err == nil {
 		err = mustAffect(res)
 	}

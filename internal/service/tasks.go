@@ -50,33 +50,38 @@ func (s *TaskService) Create(ctx context.Context, in domain.TaskInput) (domain.T
 // Update 는 업무의 일부(제목 · 기간 · 상태 · 중요 · 칩 등)를 고친다. patch 에서 비운 항목은 그대로 둔다.
 // 반복 날짜의 예외 건이면 고친 값에 따라 반복 전체 또는 그 날에만 적용한다 (updateOccurrence).
 // 평범한 업무에 반복을 켜면 원본과 첫 날짜의 예외 건으로 나눈다 (store.StartSeries).
+// 여러 줄을 고쳐도 트랜잭션 하나라, 중간에 실패하면 아무것도 바뀌지 않는다.
 func (s *TaskService) Update(ctx context.Context, id int64, patch domain.TaskPatch) error {
 	s.updating.Lock()
 	defer s.updating.Unlock()
 
-	current, err := s.store.GetTask(ctx, id)
-	if err != nil {
-		return err
-	}
 	now := s.now()
-	if current.SeriesID != 0 {
-		err = s.updateOccurrence(ctx, current, patch, now)
-	} else {
-		err = s.apply(ctx, current, patch, now)
-		if err == nil && current.Repeat == domain.RepeatNone && patch.Repeat != nil && *patch.Repeat != domain.RepeatNone {
-			err = s.store.StartSeries(ctx, id, now)
+	err := s.store.InTx(ctx, func(st *store.Store) error {
+		current, err := st.GetTask(ctx, id)
+		if err != nil {
+			return err
 		}
-	}
+		if current.SeriesID != 0 {
+			return updateOccurrence(ctx, st, current, patch, now)
+		}
+		if err := apply(ctx, st, current, patch, now); err != nil {
+			return err
+		}
+		if current.Repeat == domain.RepeatNone && patch.Repeat != nil && *patch.Repeat != domain.RepeatNone {
+			return st.StartSeries(ctx, id, now)
+		}
+		return nil
+	})
 	return s.changed(err)
 }
 
 // apply 는 한 줄에 patch 를 적용해 저장한다.
-func (s *TaskService) apply(ctx context.Context, task domain.Task, patch domain.TaskPatch, now time.Time) error {
+func apply(ctx context.Context, st *store.Store, task domain.Task, patch domain.TaskPatch, now time.Time) error {
 	next, statusLog, err := task.Apply(patch, now.Format(domain.DateLayout))
 	if err != nil {
 		return err
 	}
-	return s.store.UpdateTask(ctx, next, statusLog, now)
+	return st.UpdateTask(ctx, next, statusLog, now)
 }
 
 // updateOccurrence 는 반복 날짜의 예외 건(current)을 고친다.
@@ -84,37 +89,38 @@ func (s *TaskService) apply(ctx context.Context, task domain.Task, patch domain.
 //   - 반복 주기 바꾸기: 원본의 주기를 바꾼다
 //   - 종류 · 제목 · 시각 · 중요 · 칩: 원본과, 이 건 · 오늘 이후의 예외 건에 적용한다 (지난 건은 그때의 기록으로 둔다)
 //   - 날짜 · 상태 · 멈춘 사유: 이 건에만 적용한다
-func (s *TaskService) updateOccurrence(ctx context.Context, current domain.Task, patch domain.TaskPatch, now time.Time) error {
+func updateOccurrence(ctx context.Context, st *store.Store, current domain.Task, patch domain.TaskPatch, now time.Time) error {
 	if patch.Repeat != nil && *patch.Repeat == domain.RepeatNone {
-		if err := s.store.CutSeries(ctx, current.SeriesID, current.SeriesDate, true, now); err != nil {
+		if err := st.CutSeries(ctx, current.SeriesID, current.SeriesDate, true, now); err != nil {
 			return err
 		}
 		patch.Repeat = nil
 		current.SeriesID = 0
-		return s.apply(ctx, current, patch, now)
+		return apply(ctx, st, current, patch, now)
 	}
-	series, err := s.store.GetTask(ctx, current.SeriesID)
+	series, err := st.GetTask(ctx, current.SeriesID)
 	if err != nil {
 		return err
 	}
 	seriesPatch, seriesOK, onePatch, oneOK := patch.SplitForSeries()
 	if patch.Repeat != nil || seriesOK {
 		seriesPatch.Repeat = patch.Repeat
-		if err := s.apply(ctx, series, seriesPatch, now); err != nil {
+		if err := apply(ctx, st, series, seriesPatch, now); err != nil {
 			return err
 		}
 	}
 	if seriesOK {
-		tasks, err := s.store.ListTasks(ctx)
+		today := now.Format(domain.DateLayout)
+		targets, err := st.SeriesTasks(ctx, series.ID, today)
 		if err != nil {
 			return err
 		}
-		today := now.Format(domain.DateLayout)
-		for _, t := range tasks {
-			if t.SeriesID == series.ID && (t.ID == current.ID || t.SeriesDate >= today) {
-				if err := s.apply(ctx, t, seriesPatch, now); err != nil {
-					return err
-				}
+		if current.SeriesDate < today { // 지난 날짜라도 고치고 있는 이 건에는 적용한다
+			targets = append(targets, current)
+		}
+		for _, t := range targets {
+			if err := apply(ctx, st, t, seriesPatch, now); err != nil {
+				return err
 			}
 		}
 	}
@@ -122,11 +128,11 @@ func (s *TaskService) updateOccurrence(ctx context.Context, current domain.Task,
 		return nil
 	}
 	if seriesOK { // 위에서 이 건도 고쳤으므로 다시 읽는다
-		if current, err = s.store.GetTask(ctx, current.ID); err != nil {
+		if current, err = st.GetTask(ctx, current.ID); err != nil {
 			return err
 		}
 	}
-	return s.apply(ctx, current, onePatch, now)
+	return apply(ctx, st, current, onePatch, now)
 }
 
 // Occurrence 는 원본(seriesID)의 반복 날짜 date 를 예외 건으로 만들어 돌려준다. 이미 있으면 그 건을 돌려준다.

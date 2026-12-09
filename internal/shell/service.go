@@ -17,5 +17,3 @@ func (w *WindowService) FitQuick(height int) { w.shell.FitQuick(height) }
 // ShowQuick 은 빠른 입력 창을 띄운다 (본 창에 입력 칸이 없는 화면에서 단축키를 눌렀을 때).
 func (w *WindowService) ShowQuick() { w.shell.ShowQuick() }
 
-// ShowMain 은 본 창을 앞으로 가져온다.
-func (w *WindowService) ShowMain() { w.shell.ShowMain() }

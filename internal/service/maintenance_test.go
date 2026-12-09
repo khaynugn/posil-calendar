@@ -111,6 +111,16 @@ func TestRepeatFlow(t *testing.T) {
 	if got := byID(report.ID); got.Title != "주간보고 작성" || got.Status != domain.StatusTodo {
 		t.Fatalf("지난 12/4 = %+v", got)
 	}
+	// 지난 날짜의 건에서 고치면 그 건 · 원본 · 오늘 이후의 예외 건에 적용한다.
+	title = "주간 보고"
+	if err := w.tasks.Update(ctx, report.ID, domain.TaskPatch{Title: &title}); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []int64{report.ID, series.ID, next.ID} {
+		if got := byID(id); got.Title != title {
+			t.Fatalf("지난 건에서 제목 고치기: %d = %q", id, got.Title)
+		}
+	}
 
 	// 반복 주기는 원본에서 바뀐다.
 	if err := w.tasks.Update(ctx, next.ID, domain.TaskPatch{Repeat: &daily}); err != nil || byID(series.ID).Repeat != daily {

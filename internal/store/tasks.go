@@ -29,12 +29,17 @@ func priorityOf(important bool) int {
 
 // ListTasks 는 모든 업무를 칩 · 체크리스트 · 메모와 함께 돌려준다.
 func (s *Store) ListTasks(ctx context.Context) ([]domain.Task, error) {
-	return s.queryTasks(ctx, 0)
+	return s.queryTasks(ctx, "")
+}
+
+// SeriesTasks 는 원본(seriesID)의 예외 건 가운데 반복 날짜가 from 이후인 것들을 돌려준다.
+func (s *Store) SeriesTasks(ctx context.Context, seriesID int64, from string) ([]domain.Task, error) {
+	return s.queryTasks(ctx, "series_id = ? AND series_date >= ?", seriesID, from)
 }
 
 // GetTask 는 업무 한 건을 돌려준다. 없으면 ErrNotFound.
 func (s *Store) GetTask(ctx context.Context, id int64) (domain.Task, error) {
-	tasks, err := s.queryTasks(ctx, id)
+	tasks, err := s.queryTasks(ctx, "id = ?", id)
 	if err != nil {
 		return domain.Task{}, err
 	}
@@ -128,15 +133,24 @@ func copySeriesRow(ctx context.Context, tx *sql.Tx, src int64, start, due string
 	if err != nil {
 		return 0, err
 	}
+	return id, copyChildren(ctx, tx, id, src, false)
+}
+
+// copyChildren 은 업무 src 의 칩 연결과 체크리스트를 dst 로 옮긴다. keepDone 이 아니면 단계를 모두 안 끝낸 상태로 옮긴다.
+func copyChildren(ctx context.Context, tx *sql.Tx, dst, src int64, keepDone bool) error {
+	done := "0"
+	if keepDone {
+		done = "done"
+	}
 	for _, copyRows := range []string{
 		`INSERT INTO task_chips (task_id, chip_id, pos) SELECT ?, chip_id, pos FROM task_chips WHERE task_id = ?`,
-		`INSERT INTO checks (task_id, text, done, pos) SELECT ?, text, 0, pos FROM checks WHERE task_id = ? ORDER BY pos, id`,
+		`INSERT INTO checks (task_id, text, done, pos) SELECT ?, text, ` + done + `, pos FROM checks WHERE task_id = ? ORDER BY pos, id`,
 	} {
-		if _, err := tx.ExecContext(ctx, copyRows, id, src); err != nil {
-			return 0, err
+		if _, err := tx.ExecContext(ctx, copyRows, dst, src); err != nil {
+			return err
 		}
 	}
-	return id, nil
+	return nil
 }
 
 // CreateException 은 원본(series)의 반복 날짜 하나(시작일 start, 마감일 due)를 예외 건으로 만들고 번호를 돌려준다.
@@ -265,17 +279,13 @@ func (s *Store) DuplicateTask(ctx context.Context, id int64, now time.Time) (dom
 		if copyID, err = res.LastInsertId(); err != nil {
 			return err
 		}
-		for _, copyRows := range []string{
-			`INSERT INTO task_chips (task_id, chip_id, pos) SELECT ?, chip_id, pos FROM task_chips WHERE task_id = ?`,
-			`INSERT INTO checks (task_id, text, done, pos) SELECT ?, text, done, pos FROM checks WHERE task_id = ? ORDER BY pos, id`,
-			`INSERT INTO logs (task_id, date, text, auto, created_at)
-			 SELECT ?, date, text, 0, created_at FROM logs WHERE task_id = ? AND auto = 0 ORDER BY id`,
-		} {
-			if _, err := tx.ExecContext(ctx, copyRows, copyID, id); err != nil {
-				return err
-			}
+		if err := copyChildren(ctx, tx, copyID, id, true); err != nil {
+			return err
 		}
-		return nil
+		_, err = tx.ExecContext(ctx,
+			`INSERT INTO logs (task_id, date, text, auto, created_at)
+			 SELECT ?, date, text, 0, created_at FROM logs WHERE task_id = ? AND auto = 0 ORDER BY id`, copyID, id)
+		return err
 	})
 	if err != nil {
 		return domain.Task{}, fmt.Errorf("업무 %d 복제: %w", id, err)
@@ -317,14 +327,15 @@ func (s *Store) DeleteLog(ctx context.Context, logID int64) error {
 	return s.execOne(ctx, "메모 지우기", `DELETE FROM logs WHERE id = ?`, logID)
 }
 
-// queryTasks 는 업무와 딸린 것들을 읽는다. only 가 0 이면 전부, 아니면 그 업무만.
+// queryTasks 는 업무와 딸린 것들을 읽는다. cond 가 비면 전부, 아니면 tasks 표에서 그 조건에 맞는 업무만.
 // 딸린 표는 업무마다 따로 묻지 않고 표마다 한 번씩만 읽는다.
-func (s *Store) queryTasks(ctx context.Context, only int64) ([]domain.Task, error) {
-	where, args := "", []any{}
-	if only != 0 {
-		where, args = " WHERE id = ?", []any{only}
+func (s *Store) queryTasks(ctx context.Context, cond string, args ...any) ([]domain.Task, error) {
+	where, childWhere := "", ""
+	if cond != "" {
+		where = " WHERE " + cond
+		childWhere = " WHERE task_id IN (SELECT id FROM tasks" + where + ")"
 	}
-	rows, err := s.db.QueryContext(ctx, "SELECT "+taskColumns+" FROM tasks"+where+" ORDER BY id", args...)
+	rows, err := s.q.QueryContext(ctx, "SELECT "+taskColumns+" FROM tasks"+where+" ORDER BY id", args...)
 	if err != nil {
 		return nil, fmt.Errorf("업무 읽기: %w", err)
 	}
@@ -347,10 +358,7 @@ func (s *Store) queryTasks(ctx context.Context, only int64) ([]domain.Task, erro
 	for i := range tasks {
 		byID[tasks[i].ID] = &tasks[i]
 	}
-	childWhere, childArgs := "", []any{}
-	if only != 0 {
-		childWhere, childArgs = " WHERE task_id = ?", []any{only}
-	}
+	childArgs := args
 	err = s.eachRow(ctx, "SELECT task_id, chip_id FROM task_chips"+childWhere+" ORDER BY task_id, pos", childArgs,
 		func(scan func(...any) error) error {
 			var taskID, chipID int64
@@ -415,7 +423,7 @@ func (s *Store) queryTasks(ctx context.Context, only int64) ([]domain.Task, erro
 
 // eachRow 는 조회 결과의 줄마다 fn 을 부른다.
 func (s *Store) eachRow(ctx context.Context, query string, args []any, fn func(scan func(...any) error) error) error {
-	rows, err := s.db.QueryContext(ctx, query, args...)
+	rows, err := s.q.QueryContext(ctx, query, args...)
 	if err != nil {
 		return err
 	}

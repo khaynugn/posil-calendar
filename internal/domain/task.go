@@ -114,6 +114,7 @@ func (in TaskInput) Normalized() TaskInput {
 		in.Time, in.DueTime = "", ""
 	}
 	in.DueTime = sameDayDueTime(in.Start, in.Due, in.Time, in.DueTime)
+	in.ChipIDs = uniqueIDs(in.ChipIDs) // 같은 칩이 두 번 오면 task_chips 기본 키에 걸린다
 	return in
 }
 

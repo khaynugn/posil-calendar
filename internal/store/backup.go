@@ -8,10 +8,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
-	"path"
 	"path/filepath"
-	"strconv"
-	"strings"
 )
 
 // dataTables 는 업무 데이터가 들어 있는 표다 (부모 → 자식 순서).
@@ -139,19 +136,11 @@ func schemaVersionOf(ctx context.Context, file string) (int, error) {
 
 // latestSchemaVersion 은 이 프로그램이 아는 가장 높은 스키마 판 번호다.
 func latestSchemaVersion() (int, error) {
-	names, err := fs.Glob(migrationFiles, "migrations/*.sql")
-	if err != nil {
-		return 0, fmt.Errorf("스키마 파일 찾기: %w", err)
+	list, err := migrations()
+	if err != nil || len(list) == 0 {
+		return 0, err
 	}
-	latest := 0
-	for _, name := range names {
-		version, err := strconv.Atoi(strings.SplitN(path.Base(name), "_", 2)[0])
-		if err != nil {
-			return 0, fmt.Errorf("스키마 파일 이름은 번호로 시작해야 합니다: %s", name)
-		}
-		latest = max(latest, version)
-	}
-	return latest, nil
+	return list[len(list)-1].version, nil
 }
 
 // copyToTemp 는 file 을 dir 안의 임시 파일로 복사하고 그 경로를 돌려준다.

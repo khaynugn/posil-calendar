@@ -24,7 +24,7 @@ main.go                   각 층을 만들어 연결 (로직 없음)
 internal/
   shell/                  본 창, 빠른 입력 창, 트레이, 전역 단축키, 파일 대화상자, Windows 알림, 시작 프로그램 등록
   service/                화면이 부르는 API(업무 · 칩 · 설정 · 백업 · 내보내기 · 공휴일), 변경 알림 이벤트
-    maintenance.go        때가 되면 하는 일: 반복 업무의 다음 건, 09:00 기한 알림, 18:00 자동 백업
+    maintenance.go        때가 되면 하는 일: 09:00 기한 알림, 18:00 자동 백업
   store/                  SQLite 읽기 · 쓰기 (SQL 은 여기에만), 백업 · 복원
     migrations/           스키마. 번호순으로 한 번씩 적용
   domain/                 업무 · 칩 · 설정 타입과 값 검증, 반복 규칙, 공휴일 표
@@ -59,7 +59,7 @@ frontend/src/
 - 데이터를 바꾸는 호출은 화면 조각이 `lib/api` 를 직접 부르지 않고 `lib/state/actions` 를 거친다. 실패 알림과 뒷정리가 거기에 모여 있다. 창을 다루는 호출(`api.windows`)만 창 화면(`windows/`)이 직접 부른다.
 - 화면 조각끼리 직접 말하지 않는다. 선택 상태는 `lib/state/ui`, 끌기 상태는 `lib/state/drag` 를 읽고 바꾼다.
 - 서비스는 창 · 대화상자 · 레지스트리를 직접 다루지 않고 `service.System` 으로 부탁한다 (`internal/shell` 이 구현). 그래서 서비스 테스트는 Windows 없이 돈다.
-- 반복 규칙은 하나다: 반복이 켜진 건이 그 반복의 "지금 건"이고, 그 건을 끝내거나 기한이 지나면 다음 건이 생기며 반복 표시가 넘어간다 (`internal/domain/repeat.go`). 앞으로 올 건은 저장하지 않고 화면에서 계산해 달력과 날짜 목록에 흐리게 보여 준다 (`frontend/src/lib/core/repeat.ts`, 규칙 사례는 `internal/domain/testdata/repeat_cases.json` 을 두 쪽 테스트가 함께 읽는다). 주기는 매일 · 매주 · 매월 · 매년. 알려진 한계: 매월 반복은 그 달의 마지막 날에 놓이면 다음 달부터 말일을 따라간다 (11/30 → 12/31).
+- 반복은 원본(규칙) 한 줄과, 열거나 고친 날짜마다 생기는 예외 건으로 저장한다 (`internal/domain/repeat.go`, `internal/store/tasks.go` StartSeries). 원본의 시작일은 처음 등록한 날짜에 머문다. 나머지 날짜는 저장하지 않고 화면에서 계산해 달력과 날짜 목록에 흐리게 보여 준다 (`frontend/src/lib/core/repeat.ts`, 규칙 사례는 `internal/domain/testdata/repeat_cases.json` 을 두 쪽 테스트가 함께 읽는다). 주기는 매일 · 매주 · 매월 · 매년. 알려진 한계: 매월 반복은 그 달의 마지막 날에 놓이면 다음 달부터 말일을 따라간다 (11/30 → 12/31).
 - 공휴일 표는 Go(`internal/domain/holidays.go`)가 기준이고 화면은 받아서 쓴다. 우주항공청이 매년 6월 말 다음 해 월력요항을 발표하면 `movingHolidays` 에 그해를 더한다. 지금은 2026 · 2027년이 들어 있고, 표가 없는 해는 날짜가 고정된 공휴일만 표시된다.
 - 하루에 한 번만 해야 하는 일의 표시(`state.*`)는 설정 표에 두지만 사용자 설정이 아니다. 사용자 설정은 `settings` 한 줄에 JSON 으로 들어 있다.
 - 데이터를 바꾸는 서비스 메서드는 저장 뒤 이벤트(`tasks:changed` 등)를 낸다. 화면은 그 이벤트를 받아 목록을 다시 읽는다. 창끼리 직접 값을 주고받지 않는다.

@@ -76,7 +76,7 @@ func (b *BackupService) BackupNow(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return b.backupAs(ctx, dir, manualPrefix)
+	return b.backupAs(ctx, dir, manualPrefix, "")
 }
 
 // OpenFolder 는 백업 폴더를 탐색기로 연다. 아직 없으면 만든다.
@@ -132,7 +132,7 @@ func (b *BackupService) Restore(ctx context.Context) (bool, error) {
 	if !b.system.Confirm("복원", message, "복원") {
 		return false, nil
 	}
-	if _, err := b.backupAs(ctx, dir, beforeRestorePrefix); err != nil {
+	if _, err := b.backupAs(ctx, dir, beforeRestorePrefix, ""); err != nil {
 		return false, fmt.Errorf("복원 전 데이터를 저장하지 못해 복원하지 않았습니다: %w", err)
 	}
 	if err := b.store.RestoreFrom(ctx, file); err != nil {
@@ -162,7 +162,7 @@ func (b *BackupService) autoBackup(ctx context.Context) (bool, error) {
 	if current == backedUp {
 		return false, nil
 	}
-	if _, err := b.backupAs(ctx, dir, autoPrefix); err != nil {
+	if _, err := b.backupAs(ctx, dir, autoPrefix, current); err != nil {
 		return false, err
 	}
 	return true, pruneAutoBackups(dir)
@@ -170,7 +170,8 @@ func (b *BackupService) autoBackup(ctx context.Context) (bool, error) {
 
 // backupAs 는 dir 에 "<앞머리><YYMMDD_HHmm>.db" 로 백업을 만든다.
 // 같은 분에 또 만들면 초까지 붙이고, 같은 초에 또 만들면 뒤에 번호를 붙인다.
-func (b *BackupService) backupAs(ctx context.Context, dir, prefix string) (string, error) {
+// fingerprint 는 지금 데이터의 지문이다. 이미 계산했으면 넘기고, 비어 있으면 여기서 계산한다.
+func (b *BackupService) backupAs(ctx context.Context, dir, prefix, fingerprint string) (string, error) {
 	now := b.now()
 	taken := func(name string) bool {
 		_, err := os.Stat(filepath.Join(dir, name))
@@ -183,9 +184,11 @@ func (b *BackupService) backupAs(ctx context.Context, dir, prefix string) (strin
 	for n := 2; taken(name) && n <= sameSecondBackups; n++ {
 		name = fmt.Sprintf("%s%s_%d%s", prefix, now.Format("060102_150405"), n, backupExt)
 	}
-	fingerprint, err := b.fingerprint(ctx)
-	if err != nil {
-		return "", err
+	if fingerprint == "" {
+		var err error
+		if fingerprint, err = b.fingerprint(ctx); err != nil {
+			return "", err
+		}
 	}
 	if err := b.store.BackupTo(ctx, filepath.Join(dir, name)); err != nil {
 		return "", err

@@ -35,6 +35,9 @@ func TestTaskInputNormalizedAndValidate(t *testing.T) {
 	if got := (TaskInput{Title: "a", Start: "2026-12-04", Time: "08:00", DueTime: "08:00"}).Normalized(); got.DueTime != "08:00" {
 		t.Fatalf("시작과 같은 종료 시각이 지워졌다: %+v", got)
 	}
+	if got := (TaskInput{Title: "a", ChipIDs: []int64{3, 1, 3}}).Normalized(); len(got.ChipIDs) != 2 || got.ChipIDs[0] != 3 {
+		t.Fatalf("겹친 칩이 남았다: %+v", got.ChipIDs)
+	}
 }
 
 func TestChipKey(t *testing.T) {
