@@ -181,18 +181,20 @@
     </div>
   {/if}
 
-  <!-- 설정 화면. 백업이 없거나 오래됐으면 톱니바퀴에 주황 점을 띄운다 -->
-  <button
-    type="button"
-    class="item settings"
-    class:current={ui.screen === "settings"}
-    aria-current={ui.screen === "settings"}
-    title={settingsTitle}
-    aria-label={backupWarning ? `설정, ${backupWarning}` : "설정"}
-    onclick={() => (ui.screen = "settings")}
-  >
-    <span class="kind-icon"><Icon name="settings" size={18} />{#if backupWarning}<i class="alert"></i>{/if}</span><span class="name">설정</span>
-  </button>
+  <!-- 설정 화면. 백업이 없거나 오래됐으면 톱니바퀴에 주황 점을 띄운다. 감싼 상자는 좁혔을 때 위에 구분선을 긋는다 -->
+  <div class="foot">
+    <button
+      type="button"
+      class="item settings"
+      class:current={ui.screen === "settings"}
+      aria-current={ui.screen === "settings"}
+      title={settingsTitle}
+      aria-label={backupWarning ? `설정, ${backupWarning}` : "설정"}
+      onclick={() => (ui.screen = "settings")}
+    >
+      <span class="kind-icon"><Icon name="settings" size={18} />{#if backupWarning}<i class="alert"></i>{/if}</span><span class="name">설정</span>
+    </button>
+  </div>
 </nav>
 
 <style>
@@ -212,15 +214,22 @@
     display: flex;
     margin-left: -1px;
     padding: 0 0 4px;
-    transition: padding var(--slide);
-  }
-  .compact .side-head {
-    padding-left: 7px;
+    transition:
+      padding var(--slide),
+      margin var(--slide);
   }
 
-  /* 좁힌 아이콘 줄(56px): 버튼은 42px 정사각형이 되고 아이콘(26px)이 가운데 온다 */
+  /* 좁힌 아이콘 줄(56px): 버튼은 42px 정사각형이 되고 아이콘(26px)이 가운데 온다.
+     묶음 사이(접기 버튼 · 화면 · 분류 · 태그 · 설정)는 가는 선으로 나눈다. 선은 줄 양쪽에서 8px 씩 들여 놓고(26px),
+     위 묶음과 18px · 아래 묶음과 10px 띄운다. 스크롤바가 생겨 폭이 줄면 세 가지 선이 함께 줄어든다 */
   .compact {
+    --divider: rgb(40 40 90 / 0.14);
     padding: 6px 7px 0;
+  }
+  .compact .side-head {
+    padding: 0 0 19px 7px;
+    margin-bottom: 6px;
+    background: linear-gradient(var(--divider), var(--divider)) left 9px bottom / calc(100% - 17px) 1px no-repeat;
   }
   .compact .item {
     padding: 0 8px;
@@ -232,7 +241,7 @@
   .compact .label {
     height: 1px;
     margin: 14px 8px 6px;
-    background: var(--line);
+    background: var(--divider);
     font-size: 0;
   }
   .compact .label > :global(*) {
@@ -401,8 +410,14 @@
   }
 
   /* 설정 버튼은 메뉴 맨 아래에 붙인다 (목록이 길면 스크롤 끝에) */
-  .settings {
-    margin: auto 0 8px;
+  .foot {
+    flex: none;
+    margin-top: auto;
+    padding-bottom: 8px;
+  }
+  .compact .foot {
+    padding-top: 25px;
+    background: linear-gradient(var(--divider), var(--divider)) left 8px top 14px / calc(100% - 16px) 1px no-repeat;
   }
   .settings .kind-icon {
     position: relative;
