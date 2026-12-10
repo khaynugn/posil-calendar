@@ -63,8 +63,8 @@
   {:else}
     <StatusButton status={task.status} size={16} onclick={() => actions.cycleStatus(task)} />
   {/if}
-  {#if showFlag}<span class="flag" title="중요"><ImportantMark /></span>{/if}
   <span class="title">{#if task.time}<span class="time">{task.time}</span>{/if}{task.title}</span>
+  {#if showFlag}<span class="flag" title="중요"><ImportantMark /></span>{/if}
   {#if note.text}<span class="note" class:late={note.late}>{note.text}</span>{/if}
 </div>
 
@@ -124,11 +124,9 @@
   .task-done .time {
     opacity: 1;
   }
-  /* 상태 단추 상자(24px)의 안쪽 여백 4px 만큼 당겨, 동그라미 · 중요 표시 · 제목 사이를 모두 8px 로 맞춘다 */
   .flag {
     flex: none;
     display: grid;
-    margin-left: -4px;
   }
   /* 오른쪽 글(~12/12 · 체크 수 · N일 지남)은 작은 알약. 바탕은 줄 색 위에 반투명 흰색, 기한 지남만 옅은 빨강 */
   .note {

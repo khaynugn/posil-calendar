@@ -110,11 +110,11 @@
   {:else}
     <span class="lead" title={STATUS_LABEL[task.status]}><StatusIcon status={task.status} size={14} /></span>
   {/if}
-  {#if showFlag}<span class="flag" title="중요"><ImportantMark /></span>{/if}
   <span class="title">
     <!-- 제목은 주마다 다시 적지만, 시작 시각은 시작일이 든 주에만 적는다 -->
     {#if piece.startsHere && task.time}<span class="time">{task.time}</span>{/if}{task.title}
   </span>
+  {#if showFlag}<span class="flag" title="중요"><ImportantMark /></span>{/if}
   {#if showDueTime}<span class="due-time" title="마감 시각">~{task.dueTime}</span>{/if}
   {#if piece.endsHere && !planned}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -176,8 +176,7 @@
     margin: 0 -1px 0 6px;
     opacity: 0.7;
   }
-  .lead + .title,
-  .flag + .title {
+  .lead + .title {
     padding-left: 2px;
   }
   .time {

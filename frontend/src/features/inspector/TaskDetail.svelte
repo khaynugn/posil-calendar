@@ -1,8 +1,9 @@
 <!--
   업무 한 건의 상세. 칸을 고치면 바로 저장된다 (글 칸은 Enter 를 누르거나 칸을 벗어날 때).
   맨 위의 두 단추로 분류(업무 · 일정)를 고른다. 상태는 업무에만 있어서 일정이면 「상태」 줄을 감춘다.
-  속성은 값마다 알약 하나로 놓는다 (상태 · 중요 / 날짜 / 반복 · 태그 세 묶음). 값이 없는 속성은 점선 알약이고 누르면 정한다.
-  ▾ 가 붙은 알약은 목록에서 고르고, 중요는 누를 때마다 켜고 끈다.
+  중요는 제목 칸 오른쪽 끝의 단추로, 누를 때마다 켜고 끈다 (달력 막대 · 목록 줄처럼 제목 뒤).
+  속성은 값마다 알약 하나로 놓는다 (상태 / 날짜 / 반복 · 태그 세 묶음). 값이 없는 속성은 점선 알약이고 누르면 정한다.
+  ▾ 가 붙은 알약은 목록에서 고른다.
   목록 · 시간 목록은 알약이 줄바꿈되어 오른쪽 끝에 있어도 칸 밖으로 잘리지 않게 알약이 아니라 묶음 아래에 띄운다.
   날짜 달력은 칸 너비를 거의 다 써서 날짜 묶음 아래에 펼친다.
 -->
@@ -217,20 +218,26 @@
     {/each}
   </div>
 
-  <input
-    class="title"
-    bind:this={titleInput}
-    value={task.title}
-    placeholder="제목"
-    autocomplete="off"
-    spellcheck="false"
-    onkeydown={blurOnEnter}
-    onchange={(e) => save(e.currentTarget, { title: e.currentTarget.value }, task.title)}
-  />
+  <div class="title-row">
+    <input
+      class="title"
+      bind:this={titleInput}
+      value={task.title}
+      placeholder="제목"
+      autocomplete="off"
+      spellcheck="false"
+      onkeydown={blurOnEnter}
+      onchange={(e) => save(e.currentTarget, { title: e.currentTarget.value }, task.title)}
+    />
+    <!-- 중요: 켜면 빨간 동그라미, 꺼져 있으면 회색 테두리 -->
+    <button type="button" class="imp" title="중요" role="switch" aria-checked={task.important} onclick={() => actions.update(task.id, { important: !task.important })}>
+      <ImportantMark on={task.important} size={18} />
+    </button>
+  </div>
 
-  <!-- 상태(업무에만) · 중요 -->
-  <div class="pills">
-    {#if !isEvent(task)}
+  <!-- 상태(업무에만) -->
+  {#if !isEvent(task)}
+    <div class="pills">
       <span class="anchor" data-popover-anchor>
         <button type="button" class="pill" title="상태" class:open={open === "status"} aria-expanded={open === "status"} onclick={() => toggle("status")}>
           <StatusIcon status={task.status} size={15} />{STATUS_LABEL[task.status]}<span class="chev"><Icon name="chevronDown" size={13} /></span>
@@ -241,11 +248,8 @@
           </ListMenu>
         {/if}
       </span>
-    {/if}
-    <button type="button" class="pill" class:add={!task.important} class:important={task.important} role="switch" aria-checked={task.important} onclick={() => actions.update(task.id, { important: !task.important })}>
-      <ImportantMark on={task.important} size={16} />중요
-    </button>
-  </div>
+    </div>
+  {/if}
   {#if !isEvent(task) && task.status === Status.StatusHold}
     <label class="reason">
       <span>사유</span>
@@ -431,12 +435,19 @@
     outline-offset: 1px;
   }
   /*
-    제목: 평소엔 글자만, 마우스를 올리면 옅은 바탕, 고치는 중이면 테두리로 입력 칸임을 보여 준다.
-    안쪽 여백만큼 바깥 여백을 당겨서 글자 자리는 예전과 같다 (위 2px · 아래 12px).
+    제목 칸 + 중요 단추. 제목 칸의 안쪽 여백만큼 바깥 여백을 당겨서 글자 자리는 예전과 같다 (위 2px · 아래 12px).
+    오른쪽은 단추 안쪽 여백(7px)만큼 내밀어 동그라미 끝이 아래 알약 줄 끝과 맞는다.
   */
+  .title-row {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    margin: -4px -7px 6px -10px;
+  }
+  /* 제목: 평소엔 글자만, 마우스를 올리면 옅은 바탕, 고치는 중이면 테두리로 입력 칸임을 보여 준다 */
   .title {
-    width: calc(100% + 20px);
-    margin: -4px -10px 6px;
+    flex: 1;
+    min-width: 0;
     padding: 6px 10px;
     border: 0;
     border-radius: 10px;
@@ -515,15 +526,22 @@
     margin-right: -2px;
     color: var(--tx-3);
   }
-  /* 켜진 중요: 옅은 빨강 바탕 */
-  .pill.important {
-    border-color: oklch(0.88 0.08 22);
-    background: oklch(0.955 0.035 22);
-    color: oklch(0.45 0.15 22);
-    font-weight: 600;
+  .imp {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    color: var(--tx-3);
+    transition: background-color 0.12s;
   }
-  .pill.important:hover {
-    background: oklch(0.93 0.05 22);
+  .imp:hover {
+    background: var(--fill);
+  }
+  .imp:focus-visible {
+    outline: 2px solid var(--ac);
+    outline-offset: 1px;
   }
   /* 시간 목록은 묶음 가운데 아래 (기본값은 기준 칸 아래 12px) */
   .pills :global(.time-picker) {
