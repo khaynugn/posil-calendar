@@ -202,6 +202,20 @@ func (s *TaskService) Duplicate(ctx context.Context, id int64) (domain.Task, err
 	return task, nil
 }
 
+// DuplicateTo 는 업무의 사본을 start ~ due 기간에 만든다 (달력에 끌어 놓고 「복사」를 고른 것).
+// 사본 만들기와 기간 바꾸기를 한 트랜잭션으로 해서, 사본이 원래 날짜에 잠깐 나타났다 옮겨 가지 않게 한다.
+// 반복 원본의 id 를 받으면 반복 없는 평범한 사본이 생기고 반복은 그대로다 (store.DuplicateTask).
+func (s *TaskService) DuplicateTo(ctx context.Context, id int64, start, due string) error {
+	now := s.now()
+	return s.changed(s.store.InTx(ctx, func(st *store.Store) error {
+		copied, err := st.DuplicateTask(ctx, id, now)
+		if err != nil {
+			return err
+		}
+		return apply(ctx, st, copied, domain.TaskPatch{Start: &start, Due: &due}, now)
+	}))
+}
+
 // Delete 는 업무를 딸린 체크리스트 · 메모와 함께 지운다.
 func (s *TaskService) Delete(ctx context.Context, id int64) error {
 	return s.changed(s.store.DeleteTask(ctx, id))

@@ -31,8 +31,11 @@
   const sunk = (d: ISODate) => (Number(d.slice(5, 7)) - Number(raised.slice(5, 7))) % 2 !== 0;
   // n 칸 떨어진 날이 다른 달이면 그쪽이 경계다 (위 -7, 아래 +7, 왼쪽 -1, 오른쪽 +1).
   const crosses = (d: ISODate, n: number) => addDays(d, n).slice(5, 7) !== d.slice(5, 7);
-  /** 끌고 있는 업무를 지금 놓으면 이 날짜에 걸치는지 */
-  const isDropTarget = (d: ISODate) => drag.target !== null && d >= drag.target.start && d <= drag.target.due;
+  /** 끌고 있는 업무를 지금 놓으면(놓고 이동 · 복사를 고르는 중이면 놓은 자리가) 이 날짜에 걸치는지 */
+  const isDropTarget = (d: ISODate) => {
+    const range = drag.preview;
+    return range !== null && d >= range.start && d <= range.due;
+  };
 
   /*
     날짜 칸을 두 번 누르면 그 날짜에 새 업무를 만든다. 브라우저 dblclick 은 Windows 더블클릭 속도(기본 0.5초)를 따라

@@ -317,7 +317,10 @@
     if (!moving) return;
     e.preventDefault();
     drag.endMove();
-    if (target) actions.moveTo(moving.task, target);
+    // 바로 옮기지 않고 놓은 자리에 이동 · 복사를 묻는다 (DropMenu). 제자리에 놓았으면 아무것도 하지 않는다.
+    if (target && (target.start !== moving.task.start || target.due !== moving.task.due)) {
+      drag.dropped = { task: moving.task, range: target, x: e.clientX, y: e.clientY };
+    }
   }
 
   /* 기간 조절: 막대 끝을 누른 채 움직인다 (누르는 것은 TaskBar, 움직임과 놓기는 창 전체에서 받는다) */

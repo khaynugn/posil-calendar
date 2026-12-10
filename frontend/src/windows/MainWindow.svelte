@@ -17,7 +17,9 @@
   import SettingsView from "$features/settings/SettingsView.svelte";
   import DeleteDialog from "$lib/ui/DeleteDialog.svelte";
   import { deleteAsk } from "$lib/state/deleteAsk.svelte";
+  import { drag } from "$lib/state/drag.svelte";
   import TaskMenu from "$features/taskmenu/TaskMenu.svelte";
+  import DropMenu from "$features/calendar/DropMenu.svelte";
   import Sidebar from "./Sidebar.svelte";
   import TitleBar from "./TitleBar.svelte";
 
@@ -94,7 +96,7 @@
       return;
     }
     // Mac 노트북 자판의 delete 는 Backspace 로 들어온다
-    if ((e.key === "Delete" || (isMac && e.key === "Backspace")) && !e.defaultPrevented && ui.screen === "calendar" && ui.task && !isTyping(e.target) && !ui.menu) {
+    if ((e.key === "Delete" || (isMac && e.key === "Backspace")) && !e.defaultPrevented && ui.screen === "calendar" && ui.task && !isTyping(e.target) && !ui.menu && !drag.dropped) {
       e.preventDefault();
       deleteAsk.task(ui.task);
       return;
@@ -139,6 +141,11 @@
 {#if ui.menu}
   {#key ui.menu}
     <TaskMenu menu={ui.menu} />
+  {/key}
+{/if}
+{#if drag.dropped}
+  {#key drag.dropped}
+    <DropMenu dropped={drag.dropped} />
   {/key}
 {/if}
 {#if deleteAsk.current}

@@ -61,6 +61,8 @@ export const api = {
     deleteOccurrence: (id: number, scope: DeleteScope): Promise<void> => TaskService.DeleteOccurrence(id, scope),
     /** 사본을 만들어 돌려준다. 상태는 대기로 돌아가고 반복은 꺼진다. */
     duplicate: async (id: number): Promise<Task> => clean(await TaskService.Duplicate(id)),
+    /** 사본을 start ~ due 기간에 만든다. 반복 원본의 id 면 반복 없는 평범한 사본이 생긴다. */
+    duplicateTo: (id: number, start: string, due: string): Promise<void> => TaskService.DuplicateTo(id, start, due),
     delete: (id: number): Promise<void> => TaskService.Delete(id),
     addCheck: (taskId: number, text: string): Promise<void> => TaskService.AddCheck(taskId, text),
     setCheckDone: (checkId: number, done: boolean): Promise<void> => TaskService.SetCheckDone(checkId, done),

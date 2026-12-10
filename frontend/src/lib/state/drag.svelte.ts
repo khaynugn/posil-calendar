@@ -1,6 +1,9 @@
 import type { Task } from "$lib/api";
 import type { DateRange } from "$lib/core/tasks";
 
+/** 달력에 놓은 뒤 「이동 · 복사」 고르기를 기다리는 업무. x · y 는 놓은 마우스 자리 (DropMenu 가 그 자리에 뜬다) */
+export type Dropped = { task: Task; range: DateRange; x: number; y: number };
+
 /**
  * 끌어서 옮기기 · 기간 조절이 진행 중인 동안의 상태.
  * 달력(막대, 날짜 칸)과 오른쪽 칸(목록, 날짜 미정 놓는 자리)이 함께 본다.
@@ -14,6 +17,13 @@ class DragState {
   overInbox = $state(false);
   /** 막대 끝을 끌어 기간을 조절하는 중인 업무와, 지금까지 끈 기간 */
   resizing = $state<({ id: number; edge: "start" | "due" } & DateRange) | null>(null);
+  /** 달력에 놓고 이동 · 복사를 고르는 중인 것 */
+  dropped = $state<Dropped | null>(null);
+
+  /** 달력이 칠해 보여 줄 기간: 끄는 중이면 지금 놓을 자리, 놓고 고르는 중이면 놓은 자리 */
+  get preview(): DateRange | null {
+    return this.target ?? this.dropped?.range ?? null;
+  }
 
   startMove(task: Task, grab: number) {
     this.moving = { task, grab };

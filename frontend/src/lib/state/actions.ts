@@ -150,6 +150,12 @@ export const actions = {
     if (real) await actions.setRange(real.id, range);
   },
 
+  /**
+   * 끌어 놓은 기간에 사본을 만든다. 반복 날짜는 예외 건으로 바꾸지 않는다:
+   * 그 id 가 반복 원본이라 원본에서 그날 모양의 평범한 업무를 만들고, 반복은 그대로 둔다.
+   */
+  copyTo: (task: Task, range: DateRange) => ok(api.tasks.duplicateTo(task.id, range.start, range.due)),
+
   /** 분류(업무 · 일정)를 바꾼다. 일정이 되면 상태가 대기로 돌아간다 (Go 의 Task.Apply). */
   setKind: (task: Task, kind: Kind) => (kind === task.kind ? Promise.resolve(true) : actions.update(task.id, { kind })),
 
