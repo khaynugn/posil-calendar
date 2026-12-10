@@ -22,6 +22,8 @@ type Settings struct {
 	CloseToTray bool `json:"closeToTray"`
 	// Windows 를 켤 때 함께 실행한다
 	AutoStart bool `json:"autoStart"`
+	// 함께 실행될 때(--hidden) 창 없이 트레이에서 시작한다. 끄면 창을 띄운다
+	StartHidden bool `json:"startHidden"`
 	// 매일 18:00 에 자동으로 백업한다
 	AutoBackup bool `json:"autoBackup"`
 	// 아침 요약: 05:00 뒤 사용자가 자리에 있는 첫 순간(그날 처음 켤 때 · 깨울 때 · 처음 만질 때) 오늘 할 일 · 일정과 기한 지난 업무를 알린다.
@@ -45,6 +47,7 @@ func DefaultSettings() Settings {
 		Hotkey:      DefaultHotkey,
 		CloseToTray: true,
 		AutoStart:   false,
+		StartHidden: true,
 		AutoBackup:  true,
 		DueReminder: true,
 	}

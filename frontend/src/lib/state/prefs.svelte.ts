@@ -15,6 +15,7 @@ const BEFORE_LOAD: Settings = {
   hotkey: "Alt+`",
   closeToTray: true,
   autoStart: false,
+  startHidden: true,
   autoBackup: true,
   dueReminder: true,
   backupDir: "",

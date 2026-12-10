@@ -125,7 +125,7 @@ func TestRepeatNeedsDate(t *testing.T) {
 
 func TestSettings(t *testing.T) {
 	s := DefaultSettings()
-	if err := s.Validate(); err != nil || s.AutoStart || !s.CloseToTray || s.Hotkey != DefaultHotkey {
+	if err := s.Validate(); err != nil || s.AutoStart || !s.StartHidden || !s.CloseToTray || s.Hotkey != DefaultHotkey {
 		t.Fatalf("기본 설정 = %+v, %v", s, err)
 	}
 	s.WeekFirst = 3

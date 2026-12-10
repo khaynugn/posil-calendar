@@ -21,7 +21,7 @@ import (
 var _ service.System = (*Shell)(nil)
 
 const (
-	// HiddenFlag 는 시작 프로그램으로 실행될 때 붙는 인자다. 창을 띄우지 않고 트레이에서 시작한다.
+	// HiddenFlag 는 시작 프로그램(Windows 시작 · Mac 로그인)으로 실행될 때 붙는 인자다. 「트레이에서 실행」이 켜져 있으면 창을 띄우지 않고 트레이에서 시작한다 (main.go).
 	HiddenFlag = "--hidden"
 
 	cancelLabel = "취소"

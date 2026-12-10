@@ -112,8 +112,8 @@ func run() error {
 	err = sh.Start(app, appIcon, shell.StartOptions{
 		Hotkey:      current.Hotkey,
 		CloseToTray: current.CloseToTray,
-		// Windows 가 켜지면서 실행한 경우: 창을 띄우지 않고 트레이에서 기다린다.
-		Hidden: slices.Contains(os.Args[1:], shell.HiddenFlag),
+		// 시작 프로그램(Windows 시작 · Mac 로그인)으로 실행한 경우: 「트레이에서 실행」이 켜져 있으면 창을 띄우지 않고 트레이에서 기다린다.
+		Hidden: slices.Contains(os.Args[1:], shell.HiddenFlag) && current.StartHidden,
 	})
 	if err != nil {
 		// 단축키 표기가 잘못된 경우다. 프로그램은 쓸 수 있으므로 기록만 남기고 계속한다.

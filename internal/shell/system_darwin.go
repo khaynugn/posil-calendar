@@ -34,7 +34,7 @@ func (s *Shell) IdleTime() time.Duration {
 // launchAgentID 는 로그인할 때 실행할 프로그램을 적는 파일(~/Library/LaunchAgents/<이름>.plist)의 이름이다.
 const launchAgentID = "com.posilcalendar.app"
 
-// launchAgent 는 로그인할 때 이 프로그램을 창 없이(HiddenFlag) 실행하게 하는 설정 파일 내용이다.
+// launchAgent 는 로그인할 때 이 프로그램을 HiddenFlag 를 붙여 실행하게 하는 설정 파일 내용이다. 창을 숨길지는 「메뉴 막대에서 실행」 설정이 정한다.
 const launchAgent = `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
