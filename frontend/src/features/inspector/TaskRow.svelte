@@ -73,9 +73,9 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    height: 38px;
+    height: 36px;
     /* 줄마다 바탕이 있어서 서로 붙지 않게 띄운다 */
-    margin-block: 3px;
+    margin-block: 4px;
     padding: 0 9px 0 7px;
     border-radius: 10px;
     /* 달력 막대와 같은 그림자. 칩이 있든 없든 같다 */
@@ -102,7 +102,7 @@
   .title {
     flex: 1;
     min-width: 0;
-    /* 정수 줄 높이라야 38px 줄 안에서 글자가 위아래 가운데에 온다 */
+    /* 정수 줄 높이라야 36px 줄 안에서 글자가 위아래 가운데에 온다 */
     line-height: 20px;
     overflow: hidden;
     text-overflow: ellipsis;
