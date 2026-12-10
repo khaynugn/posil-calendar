@@ -197,6 +197,8 @@
   h3 {
     margin: 34px 8px 10px;
     font-size: 12.5px;
+    /* 정수 줄 높이: 물려받은 1.55 면 19.375px 이 되어 아래 줄들이 모두 소수 자리에 놓여 글자가 0.5 ~ 1px 흔들린다 */
+    line-height: 19px;
     font-weight: 600;
     color: var(--tx-3);
   }
@@ -207,17 +209,26 @@
     border-radius: var(--r-lg);
     box-shadow: inset 0 0 0 1px var(--line);
   }
-  /* 한 줄: 왼쪽에 이름, 오른쪽 끝에 값과 버튼 */
+  /*
+    한 줄: 왼쪽에 이름, 오른쪽 끝에 값과 버튼.
+    선 사이에 보이는 자리가 58px(짝수)이어야 12px 높이의 한글이 위아래 같은 여백으로 가운데에 온다.
+    첫 줄 위 · 마지막 줄 아래 1px 은 .box 테두리가 덮으므로 투명한 선으로 그만큼 비워 둔다 (마지막 줄은 위아래 선이 둘이라 1px 더 높다).
+  */
   .row {
     display: flex;
     align-items: center;
     gap: 8px;
-    min-height: 58px;
+    min-height: 59px;
     padding: 0 16px 0 22px;
     border-top: 1px solid var(--line);
+    line-height: 20px;
   }
   .row:first-child {
-    border-top: 0;
+    border-top-color: transparent;
+  }
+  .row:last-child {
+    min-height: 60px;
+    border-bottom: 1px solid transparent;
   }
   /* 바로 위 줄에 딸린 설정: 이름을 들여 쓴다 */
   .row.sub {
