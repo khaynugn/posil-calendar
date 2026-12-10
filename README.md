@@ -10,6 +10,10 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/khaynugn/posil-calendar/releases/latest"><img src="https://img.shields.io/github/v/release/khaynugn/posil-calendar?label=%EC%B5%9C%EC%8B%A0%20%EB%B2%84%EC%A0%84&color=7968eb" alt="최신 버전"></a>
+</p>
+
+<p align="center">
   <a href="https://github.com/khaynugn/posil-calendar/releases/latest/download/posil-calendar.exe"><b>Windows 다운로드</b></a>
   &nbsp;·&nbsp;
   <a href="https://github.com/khaynugn/posil-calendar/releases/latest/download/posil-calendar-mac.zip"><b>Mac 다운로드</b></a>
