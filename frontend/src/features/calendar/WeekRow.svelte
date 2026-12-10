@@ -33,6 +33,18 @@
   const crosses = (d: ISODate, n: number) => addDays(d, n).slice(5, 7) !== d.slice(5, 7);
   /** 끌고 있는 업무를 지금 놓으면 이 날짜에 걸치는지 */
   const isDropTarget = (d: ISODate) => drag.target !== null && d >= drag.target.start && d <= drag.target.due;
+
+  /*
+    날짜 칸을 두 번 누르면 그 날짜에 새 업무를 만든다. 브라우저 dblclick 은 Windows 더블클릭 속도(기본 0.5초)를 따라
+    천천히 두 번 누른 것도 잡히므로, 두 누름의 간격을 직접 재서 이보다 짧을 때만 만든다. 그보다 느리면 날짜 고르기로만 본다.
+  */
+  const DOUBLE_CLICK_MS = 300;
+  let firstClickAt = 0;
+  function onDayClick(e: MouseEvent, date: ISODate) {
+    if (e.detail === 1) firstClickAt = e.timeStamp;
+    ui.toggleDay(date);
+    if (e.detail === 2 && e.timeStamp - firstClickAt <= DOUBLE_CLICK_MS) actions.createAt(date);
+  }
 </script>
 
 <!-- data-ws 는 화면 점검 스크립트가 주를 찾을 때 읽는다 -->
@@ -58,8 +70,7 @@
         class:sat={weekday(day.date) === 6}
         class:sun={weekday(day.date) === 0 || holiday !== ""}
         aria-pressed={picked}
-        onclick={() => ui.toggleDay(day.date)}
-        ondblclick={() => actions.createAt(day.date)}
+        onclick={(e) => onDayClick(e, day.date)}
       >
         <span class="num"><span class="digits">{dayLabel(day.date)}</span></span>
         {#if holiday}<span class="holiday" title={holiday}>{holiday}</span>{/if}
