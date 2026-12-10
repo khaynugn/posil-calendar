@@ -43,10 +43,10 @@
   // 가리킴 · 선택은 따로 계산해 두어, 마우스가 옮겨 갈 때 모든 막대가 아니라 바뀐 막대만 다시 그려지게 한다.
   const hovered = $derived(hover.id === task.id);
   const selected = $derived(ui.taskId === task.id);
-  /** 기한이 지난 날 수. 마감일이 든 주의 막대 끝에 「N일 지남」으로 적고, 그때는 마감 시각 대신 적는다 */
-  const late = $derived(piece.endsHere ? lateDays(task, clock.today) : 0);
+  /** 기한이 지난 날 수. 막대 글자를 빨갛게 하고 날 수는 말풍선에만 적는다 (글자로 적으면 하루짜리 막대에서 제목이 가려진다) */
+  const late = $derived(lateDays(task, clock.today));
   // 여러 날 업무는 끝나는 막대의 오른쪽 끝에 마감 시각을 적는다 (하루짜리는 막대가 짧아 시작 시각만).
-  const showDueTime = $derived(!late && piece.endsHere && task.dueTime !== "" && task.start !== task.due);
+  const showDueTime = $derived(piece.endsHere && task.dueTime !== "" && task.start !== task.due);
 
   const open = () => actions.open(task);
 
@@ -79,6 +79,7 @@
   class:hue-soft={hue !== undefined}
   class:task-plain={hue === undefined}
   class:task-done={isDone}
+  class:overdue={late > 0}
   class:selected
   class:hovered
   class:flat-left={piece.flatLeft}
@@ -86,7 +87,7 @@
   style:grid-column="{piece.col + 1} / span {piece.len}"
   style:grid-row={piece.lane + 1}
   style:--h={hue}
-  title={task.title}
+  title={late ? `${task.title} · ${late}일 지남` : task.title}
   role="button"
   tabindex="0"
   draggable="true"
@@ -109,13 +110,12 @@
   {:else}
     <span class="lead" title={STATUS_LABEL[task.status]}><StatusIcon status={task.status} size={14} /></span>
   {/if}
+  {#if showFlag}<span class="flag" title="중요"><ImportantMark /></span>{/if}
   <span class="title">
     <!-- 제목은 주마다 다시 적지만, 시작 시각은 시작일이 든 주에만 적는다 -->
     {#if piece.startsHere && task.time}<span class="time">{task.time}</span>{/if}{task.title}
   </span>
-  {#if showFlag}<span class="flag" title="중요"><ImportantMark /></span>{/if}
   {#if showDueTime}<span class="due-time" title="마감 시각">~{task.dueTime}</span>{/if}
-  {#if late}<span class="late" title="기한 지남">{late}일 지남</span>{/if}
   {#if piece.endsHere && !planned}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <i class="grip right" onpointerdown={(e) => startResize(e, "due")}></i>
@@ -176,7 +176,8 @@
     margin: 0 -1px 0 6px;
     opacity: 0.7;
   }
-  .lead + .title {
+  .lead + .title,
+  .flag + .title {
     padding-left: 2px;
   }
   .time {
@@ -195,15 +196,6 @@
     font-size: 11.5px;
     font-variant-numeric: tabular-nums;
     opacity: 0.65;
-  }
-
-  .late {
-    flex: none;
-    margin-left: 4px;
-    font-size: 11.5px;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    color: var(--red);
   }
 
   /* 양 끝의 손잡이: 좌우로 끌어 기간을 조절한다 */
@@ -237,6 +229,10 @@
     border-bottom-right-radius: 0;
   }
 
+  /* 기한이 지난 업무는 글자(제목 · 시각 · 대기 동그라미 테두리)를 빨갛게 */
+  .overdue {
+    color: var(--red-tx);
+  }
   .task-done .title {
     text-decoration: line-through;
   }
