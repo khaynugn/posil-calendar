@@ -132,7 +132,7 @@ func run() error {
 		if !sh.HotkeyActive(current.Hotkey) {
 			slog.Warn("전역 단축키를 잡지 못했습니다", "hotkey", current.Hotkey)
 			message := current.Hotkey + " 는 다른 프로그램이 쓰고 있습니다. 설정에서 다른 조합으로 바꿔 주세요."
-			if err := sh.Notify("빠른 입력 단축키를 쓸 수 없습니다", message); err != nil {
+			if err := sh.Notify(service.Notice{Title: "빠른 입력 단축키를 쓸 수 없습니다", Body: message}); err != nil {
 				slog.Warn("단축키 문제를 알리지 못했습니다", "error", err)
 			}
 		}

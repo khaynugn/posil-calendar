@@ -17,6 +17,14 @@ type Notifier interface {
 	Emit(event string)
 }
 
+// Notice 는 운영체제 알림 하나다.
+type Notice struct {
+	Title, Body string
+	// 누르면 열 업무와 그 건의 시작일(반복 원본이면 반복 날짜). TaskID 가 0 이면 누를 때 오늘 달력을 연다.
+	TaskID int64
+	Date   string
+}
+
 // System 은 운영체제에 부탁하는 일이다 (internal/shell 이 구현한다).
 // 서비스는 창 · 대화상자 · 레지스트리를 직접 다루지 않고 이 통로로만 부탁한다. 그래서 서비스를 창 없이 테스트할 수 있다.
 type System interface {
@@ -37,7 +45,7 @@ type System interface {
 	// OpenFolder 는 탐색기로 폴더를 연다.
 	OpenFolder(dir string) error
 	// Notify 는 운영체제 알림을 띄운다.
-	Notify(title, body string) error
+	Notify(n Notice) error
 	// IdleTime 은 마지막 키보드 · 마우스 입력 뒤로 지난 시간이다. 알 수 없으면 0 이다 (자리에 있다고 본다).
 	IdleTime() time.Duration
 }

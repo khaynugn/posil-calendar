@@ -18,8 +18,15 @@ const (
 	EventQuickFocus = "quick:focus" // 본 창에게: 빠른 입력을 받아라 (달력 화면이면 위쪽 입력 칸, 아니면 빠른 입력 창)
 	EventQuickShown = "quick:shown" // 빠른 입력 창에게: 방금 화면에 나타났다
 	EventQuickAgain = "quick:again" // 빠른 입력 창에게: 이미 떠 있는데 또 불렸다 (단축키를 한 번 더 누름)
-	EventShowToday  = "show:today"  // 본 창에게: 달력의 오늘을 보여라 (알림을 눌렀을 때)
+	EventShowToday  = "show:today"  // 본 창에게: 달력의 오늘을 보여라 (아침 요약 등 업무가 없는 알림을 눌렀을 때)
+	EventShowTask   = "show:task"   // 본 창에게: 이 업무를 보여라 (항목 알림을 눌렀을 때). 값은 ShowTask
 )
+
+// ShowTask 는 EventShowTask 에 싣는 값이다. Date 는 그 건의 시작일(반복 원본이면 반복 날짜)이다.
+type ShowTask struct {
+	ID   int64  `json:"id"`
+	Date string `json:"date"`
+}
 
 // isMac 은 Mac 에서 도는지다. Mac 은 창 버튼을 운영체제 것(왼쪽 위 신호등)으로 쓴다.
 const isMac = runtime.GOOS == "darwin"
@@ -65,7 +72,7 @@ type Shell struct {
 // (서비스 목록을 application.New 에 넘겨야 해서, 앱이 생기기 전에 Shell 이 먼저 있어야 한다.)
 func New() *Shell {
 	s := &Shell{}
-	s.notices = &Notices{inner: notifications.New(), onClick: s.showToday}
+	s.notices = &Notices{inner: notifications.New(), onClick: s.openNotice}
 	return s
 }
 
@@ -194,10 +201,14 @@ func (s *Shell) ShowMain() {
 	s.main.Focus()
 }
 
-// showToday 는 본 창을 앞으로 가져와 달력의 오늘을 보여 준다 (알림을 눌렀을 때).
-func (s *Shell) showToday() {
+// openNotice 는 알림을 눌렀을 때 본 창을 앞으로 가져와, 알림에 실린 업무를 보여 준다. 업무가 없으면 달력의 오늘을 보여 준다.
+func (s *Shell) openNotice(target ShowTask) {
 	s.ShowMain()
-	s.main.EmitEvent(EventShowToday)
+	if target.ID == 0 {
+		s.main.EmitEvent(EventShowToday)
+		return
+	}
+	s.main.EmitEvent(EventShowTask, target)
 }
 
 // ShowQuick 은 빠른 입력 창을 화면 위쪽 가운데에 띄운다.

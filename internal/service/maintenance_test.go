@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
 	"reflect"
 	"slices"
 	"strings"
@@ -337,6 +338,11 @@ func TestItemAlarms(t *testing.T) {
 	// 반복은 반복 날짜마다 알린다 (하루 전).
 	step(6, 10, 0, "주간 회의 | 내일 10:00 시작 · 1일 뒤")
 	step(13, 10, 0, "주간 회의 | 내일 10:00 시작 · 1일 뒤")
+	// 누르면 열 것: 예외 건은 그 번호, 반복 원본은 원본 번호와 반복 날짜
+	series, _ := w.store.GetTask(ctx, weekly.ID)
+	if got := w.system.targets[len(w.system.targets)-2:]; got[0] != fmt.Sprintf("%d@2026-12-07", weekly.ID) || got[1] != fmt.Sprintf("%d@2026-12-14", series.SeriesID) {
+		t.Fatalf("누르면 열 것 = %v", got)
+	}
 }
 
 func TestUntilWord(t *testing.T) {

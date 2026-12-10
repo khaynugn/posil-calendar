@@ -113,6 +113,24 @@ export const actions = {
     }
   },
 
+  /**
+   * 알림을 눌렀을 때: 그 업무를 달력에서 보여 주고 상세를 연다. 반복 원본이면 date 의 반복 날짜를 예외 건으로 바꿔서 연다.
+   * 그 사이 지워졌으면 그 날짜만 보여 준다.
+   */
+  async reveal(id: number, date: ISODate) {
+    let task = data.tasks.find((t) => t.id === id);
+    if (!task && data.series.some((s) => s.id === id)) {
+      try {
+        task = await api.tasks.occurrence(id, date);
+        await data.whenListed(has(task.id));
+      } catch (e) {
+        toast.error(e);
+      }
+    }
+    ui.showDay(task?.start || date);
+    if (task) ui.openTask(task.id);
+  },
+
   /** 상세를 연다 (반복 날짜면 예외 건으로 바꿔서) */
   async open(task: Task) {
     const real = await actions.realize(task);

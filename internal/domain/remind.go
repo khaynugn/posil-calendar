@@ -32,6 +32,7 @@ func validateRemind(minutes int) error {
 // Alarm 은 띄울 항목 알림 하나다.
 type Alarm struct {
 	Task  Task
+	Start string    // 그 건의 시작일 (반복 원본이면 반복 날짜)
 	At    time.Time // 기준 시각 (시작 또는 마감)
 	ByDue bool      // 마감 시각이 기준인지
 }
@@ -64,7 +65,7 @@ func DueAlarms(tasks []Task, after, now time.Time, isOff func(date string) bool)
 		}
 		fire := at.Add(-time.Duration(t.Remind) * time.Minute)
 		if fire.After(after) && !fire.After(now) && now.Before(at.Add(AlarmGrace)) {
-			out = append(out, Alarm{Task: t, At: at, ByDue: byDue})
+			out = append(out, Alarm{Task: t, Start: start, At: at, ByDue: byDue})
 		}
 	}
 	for _, t := range tasks {

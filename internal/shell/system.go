@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"strconv"
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -120,16 +121,21 @@ func (s *Shell) Confirm(title, message, okLabel string) bool {
 	return confirmed
 }
 
-// Notify 는 운영체제 알림을 띄운다. 알림을 누르면 본 창이 오늘 날짜로 열린다.
-func (s *Shell) Notify(title, body string) error {
+// Notify 는 운영체제 알림을 띄운다. 알림을 누르면 본 창이 열려 실린 업무(없으면 오늘 날짜)를 보여 준다.
+// 업무는 알림의 Data 에 글자로 싣는다 (Windows 는 알림 인자에, Mac 은 userInfo 에 넣었다가 누를 때 돌려준다).
+func (s *Shell) Notify(n service.Notice) error {
 	if !s.notices.ready {
 		return errors.New("이 컴퓨터에서는 알림을 쓸 수 없습니다")
 	}
-	err := s.notices.inner.SendNotification(notifications.NotificationOptions{
+	options := notifications.NotificationOptions{
 		ID:    fmt.Sprintf("posil-%d", time.Now().UnixNano()),
-		Title: title,
-		Body:  body,
-	})
+		Title: n.Title,
+		Body:  n.Body,
+	}
+	if n.TaskID != 0 {
+		options.Data = map[string]any{"task": strconv.FormatInt(n.TaskID, 10), "date": n.Date}
+	}
+	err := s.notices.inner.SendNotification(options)
 	if err != nil {
 		return fmt.Errorf("알림: %w", err)
 	}
@@ -141,7 +147,7 @@ func (s *Shell) Notify(title, body string) error {
 type Notices struct {
 	inner   *notifications.NotificationService
 	ready   bool
-	onClick func()
+	onClick func(ShowTask)
 }
 
 // ServiceStartup 은 Wails 가 프로그램을 띄울 때 부른다.
@@ -150,7 +156,7 @@ func (n *Notices) ServiceStartup(ctx context.Context, options application.Servic
 		slog.Warn("알림을 쓸 수 없습니다. 알림 없이 계속합니다", "error", err)
 		return nil
 	}
-	n.inner.OnNotificationResponse(func(notifications.NotificationResult) { n.onClick() })
+	n.inner.OnNotificationResponse(func(r notifications.NotificationResult) { n.onClick(noticeTarget(r.Response.UserInfo)) })
 	n.ready = true
 	if isMac {
 		// Mac 은 사용자가 허락해야 알림을 보낼 수 있다. 처음 한 번만 묻고, 그 뒤로는 정한 답을 돌려준다.
@@ -162,6 +168,17 @@ func (n *Notices) ServiceStartup(ctx context.Context, options application.Servic
 		}()
 	}
 	return nil
+}
+
+// noticeTarget 은 누른 알림의 Data 에서 업무를 꺼낸다. 없거나 읽지 못하면 빈 값(오늘 보기)이다.
+func noticeTarget(data map[string]any) ShowTask {
+	id, _ := data["task"].(string)
+	date, _ := data["date"].(string)
+	n, err := strconv.ParseInt(id, 10, 64)
+	if err != nil {
+		return ShowTask{}
+	}
+	return ShowTask{ID: n, Date: date}
 }
 
 // ServiceShutdown 은 Wails 가 프로그램을 끝낼 때 부른다.

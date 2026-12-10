@@ -2,8 +2,9 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
   import { api } from "$lib/api";
-  import { EVENTS, onEvent } from "$lib/api/events";
+  import { EVENTS, onEvent, type ShowTask } from "$lib/api/events";
   import { isMac, primaryOnly } from "$lib/core/platform";
+  import { actions } from "$lib/state/actions";
   import { data } from "$lib/state/data.svelte";
   import { prefs } from "$lib/state/prefs.svelte";
   import { toast } from "$lib/state/toast.svelte";
@@ -51,7 +52,11 @@
   onMount(() => {
     data.start();
     prefs.start();
-    const stops = [onEvent(EVENTS.quickFocus, quickAdd), onEvent(EVENTS.showToday, () => ui.goToday())];
+    const stops = [
+      onEvent(EVENTS.quickFocus, quickAdd),
+      onEvent(EVENTS.showToday, () => ui.goToday()),
+      onEvent<ShowTask>(EVENTS.showTask, (target) => actions.reveal(target.id, target.date)),
+    ];
     return () => stops.forEach((stop) => stop());
   });
 

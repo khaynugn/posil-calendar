@@ -126,7 +126,8 @@ func (m *Maintenance) alarms(ctx context.Context, now time.Time, isOff func(stri
 		return nil
 	}
 	for _, alarm := range domain.DueAlarms(tasks, after, now, isOff) {
-		if err := m.system.Notify(shorten(alarm.Task.Title, reminderTitleRunes), alarmBody(alarm, now)); err != nil {
+		notice := Notice{Title: shorten(alarm.Task.Title, reminderTitleRunes), Body: alarmBody(alarm, now), TaskID: alarm.Task.ID, Date: alarm.Start}
+		if err := m.system.Notify(notice); err != nil {
 			slog.Error("항목 알림을 띄우지 못했습니다", "task", alarm.Task.ID, "error", err)
 		}
 	}
@@ -205,7 +206,7 @@ func (m *Maintenance) summary(ctx context.Context, now time.Time, isOff func(str
 	if title == "" {
 		return nil
 	}
-	return m.system.Notify(title, body)
+	return m.system.Notify(Notice{Title: title, Body: body})
 }
 
 // summaryItem 은 아침 요약의 한 줄이 될 오늘의 항목이다.
@@ -332,7 +333,7 @@ func (m *Maintenance) runAutoBackup(ctx context.Context, slot string) {
 	if err != nil && m.oncePer(ctx, keyBackupFailedSlot, slot) {
 		slog.Error("자동 백업 실패. 될 때까지 1분마다 다시 해 봅니다", "error", err)
 		// 백업이 안 되는 것은 사용자가 알아야 한다 (NAS 가 끊겼거나 폴더가 사라진 경우).
-		if notifyErr := m.system.Notify("자동 백업을 하지 못했습니다", err.Error()); notifyErr != nil {
+		if notifyErr := m.system.Notify(Notice{Title: "자동 백업을 하지 못했습니다", Body: err.Error()}); notifyErr != nil {
 			slog.Error("자동 백업 실패를 알리지 못했습니다", "error", notifyErr)
 		}
 	}

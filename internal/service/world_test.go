@@ -1,6 +1,7 @@
 package service
 
 import (
+	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -16,6 +17,7 @@ type fakeSystem struct {
 	autoStart   []bool
 	closeToTray []bool
 	notices     []string // Notify 로 띄운 알림 (제목 | 본문)
+	targets     []string // 알림을 누르면 열 것 (업무 번호@날짜, 없으면 빈 글자)
 	opened      []string
 
 	pickFile   string // 대화상자에서 사용자가 고른 것. 비어 있으면 취소한 것으로 본다
@@ -44,8 +46,13 @@ func (f *fakeSystem) PickSaveFile(title, name string, filter FileFilter) (string
 func (f *fakeSystem) Confirm(title, message, okLabel string) bool { return f.confirmYes }
 func (f *fakeSystem) OpenFolder(dir string) error                 { f.opened = append(f.opened, dir); return nil }
 func (f *fakeSystem) IdleTime() time.Duration                     { return f.idle }
-func (f *fakeSystem) Notify(title, body string) error {
-	f.notices = append(f.notices, title+" | "+strings.ReplaceAll(body, "\n", " / "))
+func (f *fakeSystem) Notify(n Notice) error {
+	f.notices = append(f.notices, n.Title+" | "+strings.ReplaceAll(n.Body, "\n", " / "))
+	target := ""
+	if n.TaskID != 0 {
+		target = fmt.Sprintf("%d@%s", n.TaskID, n.Date)
+	}
+	f.targets = append(f.targets, target)
 	return nil
 }
 
