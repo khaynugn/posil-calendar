@@ -192,8 +192,9 @@
   .span :global(.switch:checked) {
     background: var(--ac);
   }
+  /* 켜짐 손잡이는 Switch 처럼 transform 으로 옮긴다 (35px 바탕 - 17px 손잡이 - 양옆 2px = 14px) */
   .span :global(.switch:checked::after) {
-    left: 16px;
+    transform: translateX(14px);
   }
   /*
     시작일 · 마감일 칸. 입력 칸 두 개처럼 나란히 두고, 다음에 누르는 날짜가 들어갈 칸에만 보라 테두리를 친다.

@@ -28,6 +28,8 @@
     border-radius: 99px;
     background: var(--switch-off);
     cursor: pointer;
+    /* 켜고 끌 때 바탕색과 손잡이가 함께 서서히 움직인다 (왼쪽 메뉴 좁히기와 같은 빠르기) */
+    transition: background-color var(--slide);
   }
   .switch::after {
     content: "";
@@ -39,12 +41,13 @@
     border-radius: 50%;
     background: #fff;
     box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+    transition: transform var(--slide);
   }
   .switch:checked {
     background: var(--green);
   }
   .switch:checked::after {
-    left: 18px;
+    transform: translateX(16px);
   }
   .switch:focus-visible {
     outline: 2px solid var(--ac);

@@ -287,6 +287,11 @@
     box-shadow: inset 0 0 0 1px var(--line);
     font-size: 13px;
     color: var(--tx-2);
+    /* 누르고 풀 때 색이 서서히 바뀐다 (스위치와 같은 빠르기) */
+    transition:
+      background-color var(--slide),
+      box-shadow var(--slide),
+      color var(--slide);
   }
   .day:hover {
     background: var(--fill);
