@@ -1,5 +1,6 @@
 <!-- 설정. 값을 바꾸면 바로 저장된다. 맨 아래에 앱 버전과 저장소 링크를 둔다 -->
 <script lang="ts">
+  import { cubicOut } from "svelte/easing";
   import { api } from "$lib/api";
   import { dayAndTime, weekdayOrder, WEEKDAYS } from "$lib/core/dates";
   import { hotkeyFromEvent, hotkeyKeys } from "$lib/core/hotkey";
@@ -22,6 +23,15 @@
   const CLOSE_TO_TRAY = isMac ? "창을 닫으면 메뉴 막대로" : "창을 닫으면 트레이로";
   const AUTO_START = isMac ? "로그인 시 실행" : "Windows 시작 시 실행";
   const START_HIDDEN = isMac ? "메뉴 막대에서 실행" : "트레이에서 실행";
+
+  /**
+   * 딸린 설정 줄이 서서히 펼쳐지고 접힌다 (왼쪽 메뉴 좁히기와 같은 0.24초).
+   * 줄에 min-height 가 있어 svelte 의 slide 로는 0 까지 줄지 않으므로 min-height 를 풀고 높이를 직접 바꾼다.
+   */
+  function unfold(node: HTMLElement) {
+    const height = node.offsetHeight;
+    return { duration: 240, easing: cubicOut, css: (t: number) => `min-height: 0; height: ${t * height}px; overflow: hidden; opacity: ${t};` };
+  }
 
   const offWeekdays = $derived(prefs.settings.offWeekdays ?? []);
   const lastBackup = $derived(dayAndTime(prefs.backup.lastAt, clock.today));
@@ -113,9 +123,9 @@
             <Switch label={AUTO_START} checked={prefs.settings.autoStart} onchange={(autoStart) => prefs.update({ autoStart })} />
           </span>
         </div>
-        <!-- 함께 실행될 때 창 없이 시작할지. 자동 실행을 켰을 때만 뜻이 있어서 그때만 보인다 -->
+        <!-- 함께 실행될 때 창 없이 시작할지. 자동 실행을 켰을 때만 뜻이 있어서 그때만 펼쳐 보인다 -->
         {#if prefs.settings.autoStart}
-          <div class="row sub">
+          <div class="row" transition:unfold>
             <span>{START_HIDDEN}</span>
             <span class="push">
               <Switch label={START_HIDDEN} checked={prefs.settings.startHidden} onchange={(startHidden) => prefs.update({ startHidden })} />
@@ -229,10 +239,6 @@
   .row:last-child {
     min-height: 60px;
     border-bottom: 1px solid transparent;
-  }
-  /* 바로 위 줄에 딸린 설정: 이름을 들여 쓴다 */
-  .row.sub {
-    padding-left: 42px;
   }
   .row > :first-child {
     flex: none;
