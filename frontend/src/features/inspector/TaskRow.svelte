@@ -61,7 +61,7 @@
   {#if isEvent(task)}
     <span class="lead"><Icon name="event" size={16} /></span>
   {:else}
-    <StatusButton status={task.status} onclick={() => actions.cycleStatus(task)} />
+    <StatusButton status={task.status} size={16} onclick={() => actions.cycleStatus(task)} />
   {/if}
   <span class="title">{#if task.time}<span class="time">{task.time}</span>{/if}{task.title}</span>
   {#if showFlag}<span class="flag" title="중요"><ImportantMark /></span>{/if}
@@ -72,16 +72,15 @@
   .row {
     display: flex;
     align-items: center;
-    gap: 10px;
-    /* 달력 막대(24px)와 같은 비율로 맞춘 높이 */
-    height: 42px;
+    gap: 8px;
+    height: 38px;
     /* 줄마다 바탕이 있어서 서로 붙지 않게 띄운다 */
-    margin-block: 4px;
-    padding: 0 14px 0 8px;
-    border-radius: var(--r-md);
+    margin-block: 3px;
+    padding: 0 9px 0 7px;
+    border-radius: 10px;
     /* 달력 막대와 같은 그림자. 칩이 있든 없든 같다 */
     box-shadow: var(--task-shadow);
-    font-size: 14.5px;
+    font-size: 14px;
     cursor: pointer;
   }
   .row:hover {
@@ -91,42 +90,62 @@
     outline: 2px solid var(--ac);
     outline-offset: -2px;
   }
+  /* 일정 아이콘. 업무의 상태 단추(16px 동그라미 + 여백 = 24px)와 같은 자리를 차지한다 */
   .lead {
     flex: none;
     display: grid;
     place-items: center;
-    width: 26px;
-    height: 26px;
+    width: 24px;
+    height: 24px;
+    opacity: 0.8;
   }
   .title {
     flex: 1;
     min-width: 0;
+    /* 정수 줄 높이라야 38px 줄 안에서 글자가 위아래 가운데에 온다 */
+    line-height: 20px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
   .time {
     margin-right: 7px;
-    font-size: 13px;
+    font-size: 12.5px;
     font-variant-numeric: tabular-nums;
-    opacity: 0.65;
+    opacity: 0.55;
   }
+  /* 완료는 바탕색은 그대로 두고 제목만 옅게 긋는다 */
   .task-done .title {
+    opacity: 0.5;
     text-decoration: line-through;
+    text-decoration-thickness: 1px;
+  }
+  /* 시각은 제목 안에 있어 투명도가 곱해지므로 완료 줄에서는 제목의 옅기만 따른다 */
+  .task-done .time {
+    opacity: 1;
   }
   .flag {
     flex: none;
     display: grid;
   }
+  /* 오른쪽 글(~12/12 · 체크 수 · N일 지남)은 작은 알약. 바탕은 줄 색 위에 반투명 흰색, 기한 지남만 옅은 빨강 */
   .note {
     flex: none;
-    font-size: 13px;
-    opacity: 0.7;
+    display: inline-grid;
+    place-items: center;
+    /* 높이 · 줄 높이 20px: 숫자가 위아래 가운데에 온다 (「일 지남」의 한글은 숫자보다 키가 커서 0.5px 위) */
+    height: 20px;
+    line-height: 20px;
+    padding: 0 8px;
+    border-radius: 10px;
+    background: var(--glass);
+    font-size: 12px;
+    font-weight: 600;
+    color: color-mix(in srgb, currentColor 75%, transparent);
     white-space: nowrap;
   }
   .note.late {
-    opacity: 1;
-    color: var(--red);
-    font-weight: 600;
+    background: var(--red-soft);
+    color: var(--red-tx);
   }
 </style>

@@ -16,8 +16,8 @@
     칩 색(palette.ts)과 잘 구분된다.
   */
   --plain-bar: #f9f9f9;
-  /* 업무 막대 · 목록 줄의 그림자. 칩이 있든 없든 모두 같은 그림자로 살짝 띄운다 (Todoist · Things 방식) */
-  --task-shadow: 0 0 0 1px rgb(0 0 0 / 0.05), 0 1px 3px rgb(30 30 60 / 0.12);
+  /* 업무 막대 · 목록 줄의 그림자. 칩이 있든 없든 모두 같은 그림자로 아주 살짝 띄운다 (Todoist · Things 방식) */
+  --task-shadow: 0 0 0 1px rgb(0 0 0 / 0.03), 0 1px 2px rgb(30 30 60 / 0.07);
   --plain-tx: oklch(0.32 0.012 285);
   --switch-off: #d6dae1;
   /* 색 바탕(메뉴 · 제목 줄) 위에 올리는 반투명 흰색 */
@@ -51,6 +51,8 @@
   --green: oklch(0.72 0.15 155);
   --amber: oklch(0.79 0.14 75);
   --red: oklch(0.66 0.19 22);
+  --red-soft: oklch(0.95 0.035 22);
+  --red-tx: oklch(0.55 0.19 22);
   --green-tx: oklch(0.58 0.14 155);
   --yellow-soft: oklch(0.94 0.085 97);
   --yellow-tx: oklch(0.46 0.1 80);
@@ -79,6 +81,18 @@
 }
 .hue-dot {
   background: oklch(0.76 0.13 var(--h));
+}
+/* 업무 막대 · 목록 줄 안의 대기 동그라미 테두리는 회색 대신 그 막대 · 줄의 글자색을 옅게 써서 바탕색과 어울리게 한다 (StatusIcon) */
+.hue-soft,
+.task-plain {
+  --todo-ring-w: 1.5px;
+}
+/* color-mix 가 없는 WebView(macOS 12 의 Safari 16.2 미만)에서는 회색 테두리(--dot-plain)를 그대로 쓴다 */
+@supports (color: color-mix(in srgb, red 50%, transparent)) {
+  .hue-soft,
+  .task-plain {
+    --todo-ring: color-mix(in srgb, currentColor 36%, transparent);
+  }
 }
 /* 업무 막대 · 목록 줄의 바탕. 칩이 없으면 plain. 완료해도 색은 그대로 두고 취소선 · 체크로만 표시한다 */
 .task-plain {

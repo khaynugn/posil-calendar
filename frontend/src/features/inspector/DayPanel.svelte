@@ -73,6 +73,8 @@
     gap: 8px;
     margin: 22px 12px 6px;
     font-size: 12.5px;
+    /* 줄 높이를 정수로 둔다. 물려받은 1.55배(19.375px)면 아래 카드들이 소수 자리에 놓여 제목이 1px 위로 뜬다 */
+    line-height: 19px;
     font-weight: 600;
     color: var(--tx-3);
   }
