@@ -276,6 +276,8 @@
     aspect-ratio: 1;
     border-radius: 50%;
     font-size: 13.5px;
+    /* 동그라미 가운데에 두는 숫자라 제 폭 숫자로 쓴다. 표 맞춤 숫자는 「1」의 왼쪽이 비어 11 · 13 · 14일 등이 1px 밀린다 */
+    font-variant-numeric: proportional-nums;
   }
   /* 고른 날은 올려도 고른 모양 그대로 둔다 (.selected:hover) */
   .grid button:hover:not(:disabled, .selected) {

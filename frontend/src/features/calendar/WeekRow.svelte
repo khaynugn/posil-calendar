@@ -200,8 +200,12 @@
     margin-left: 3px;
   }
   .today .num {
-    /* 오늘은 동그라미가 보이므로 숫자를 그 가운데에 둔다 */
+    /*
+      오늘은 동그라미가 보이므로 숫자를 그 가운데에 둔다.
+      표 맞춤 숫자(tabular-nums)는 「1」의 왼쪽이 비어 있어 10 ~ 19일이 1px 오른쪽으로 밀린다. 가운데에 두는 숫자는 제 폭 숫자로 쓴다.
+    */
     justify-items: center;
+    font-variant-numeric: proportional-nums;
     background: var(--ac);
     color: #fff;
     font-weight: 700;
