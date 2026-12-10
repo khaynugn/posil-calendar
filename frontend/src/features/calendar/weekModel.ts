@@ -2,8 +2,11 @@
 import { addDays, monthStart, type ISODate } from "$lib/core/dates";
 import { layoutWeek, type Span } from "$lib/core/layout";
 
-/** 막대 치수(px). more 는 칸 맨 아래 "+N개" 줄의 높이다. CSS 에는 MonthGrid 가 변수로 넘겨준다. */
-export const BAR = { top: 40, height: 24, gap: 3, more: 20 } as const;
+/**
+ * 막대 치수(px). more 는 칸 맨 아래 "+N개" 줄의 높이다. CSS 에는 MonthGrid 가 변수로 넘겨준다.
+ * 막대 높이는 홀수다: 13px 제목 글자의 잉크(11줄)가 위아래 같은 여백으로 가운데에 온다 (짝수면 0.5px 뜬다).
+ */
+export const BAR = { top: 40, height: 25, gap: 3, more: 20 } as const;
 
 /** 날짜 숫자 줄 아래에 막대가 n 줄 들어가는 주 한 줄의 높이 */
 const heightFor = (lanes: number): number => BAR.top + 4 + lanes * (BAR.height + BAR.gap);

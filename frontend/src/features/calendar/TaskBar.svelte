@@ -1,6 +1,6 @@
 <!--
   달력의 한 주 안에 그리는 막대 하나. 누르면 상세가 열리고, 다른 날짜에 끌어 놓으면 이동 · 복사를 고르고(DropMenu), 양 끝을 끌면 기간이 바뀐다.
-  업무 막대는 맨 앞에 상태 동그라미(목록 줄과 같은 StatusIcon)를, 일정 막대는 같은 크기의 일정 아이콘을 둔다. 그래서 제목이 같은 자리에서 시작한다.
+  업무 막대는 맨 앞에 상태 동그라미(목록 줄과 같은 StatusIcon)를, 일정 막대는 같은 폭을 차지하는 일정 아이콘을 둔다. 그래서 제목이 같은 자리에서 시작한다.
   오른쪽 단추로 누르면 메뉴(상태 · 복제 · 삭제)가 뜬다.
   상태는 맨 앞 동그라미로만 보인다 (완료는 취소선도 긋는다). 중요한 업무는 제목을 굵게 쓴다 (완료하면 평소대로). 테두리는 고른 막대에만 그린다.
   상태를 바꾸는 것은 오른쪽 단추 메뉴, 오른쪽 칸, 상세에서 한다.
@@ -106,9 +106,9 @@
   {/if}
   <!-- 맨 앞 아이콘: 업무는 상태 동그라미, 일정은 일정 아이콘 -->
   {#if isEvent(task)}
-    <span class="lead event" title="일정"><Icon name="event" size={16} /></span>
+    <span class="lead event" title="일정"><Icon name="event" size={17} /></span>
   {:else}
-    <span class="lead" title={STATUS_LABEL[task.status]}><StatusIcon status={task.status} size={14} /></span>
+    <span class="lead" title={STATUS_LABEL[task.status]}><StatusIcon status={task.status} size={15} /></span>
   {/if}
   <span class="title">
     <!-- 제목은 주마다 다시 적지만, 시작 시각은 시작일이 든 주에만 적는다 -->
@@ -168,7 +168,8 @@
     margin-left: 7px;
   }
   /*
-    일정 아이콘은 그림 안 여백 때문에 14px 로 그리면 꽉 찬 상태 동그라미(14px)보다 작아 보여서 16px 로 그린다 (16px 이면 가운데도 맞는다).
+    막대(25px)가 홀수라서 상태 동그라미(15px) · 일정 아이콘(17px)도 홀수로 그려야 정수 자리에서 가운데에 온다.
+    일정 아이콘은 그림 안 여백 때문에 동그라미와 같은 크기로 그리면 작아 보여서 2px 크게 그린다.
     넓어진 2px 는 양옆 여백에서 1px 씩 빼서 제목이 업무 막대와 같은 자리에서 시작하게 한다.
   */
   .lead.event {
