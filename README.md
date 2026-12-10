@@ -32,7 +32,7 @@ WebView2 는 Windows 11 과 최신 Windows 10 에 이미 들어 있습니다.
 
 ### Mac
 
-Mac 판(macOS 12 이상, Apple 칩 · Intel 겸용)은 지금 확인 중이며, 확인이 끝나면 릴리스에 `posil-calendar-mac.zip` 으로 올립니다.
+Mac 판(macOS 12 이상, Apple 칩 · Intel 겸용)은 [`posil-calendar-mac.zip`](https://github.com/khaynugn/posil-calendar/releases/latest/download/posil-calendar-mac.zip) 을 받아서 씁니다.
 
 1. zip 을 풀고 `posil-calendar.app` 을 「응용 프로그램」 폴더로 옮깁니다.
 2. Apple 개발자 서명이 없는 개인 프로그램이라 처음에는 열 수 없다는 창이 뜹니다.
