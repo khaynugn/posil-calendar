@@ -49,6 +49,7 @@
     border-radius: var(--r-md);
     background: var(--surface);
     box-shadow: var(--shadow-pop);
+    animation: float-in 0.24s cubic-bezier(0.2, 0.9, 0.3, 1) both;
   }
   button {
     flex: none;

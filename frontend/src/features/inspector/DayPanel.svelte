@@ -1,5 +1,7 @@
 <!-- 고른 날짜의 정리: 일정, 기한 지남(오늘만), 할 일, 완료. 반복은 원본을 그 날짜로 펼쳐 함께 넣는다 -->
 <script lang="ts">
+  import { flip } from "svelte/animate";
+  import { fade } from "svelte/transition";
   import { addDays, toDate, weekdayName, weekStart, type ISODate } from "$lib/core/dates";
   import { laneOrder } from "$lib/core/layout";
   import { expandSeries, itemKey } from "$lib/core/repeat";
@@ -40,6 +42,12 @@
       { name: "완료", tone: "finished", tasks: [...summary.done].sort(order) },
     ].filter((g) => g.tasks.length > 0),
   );
+  // 묶음 이름과 줄을 한 목록으로 편다. 한 목록이라야 완료한 줄이 「완료」 묶음으로 옮겨 갈 때 그 자리까지 미끄러져 간다 (animate:flip).
+  // 새로 생기는 이름 · 줄은 흐린 데서 또렷해지고 빠지는 것은 흐려진다. 「할 일」이 「완료」로 바뀌는 자리에서 두 이름이 겹쳐 보이지 않게 한다.
+  // 이름 칸(task 가 null)과 줄의 key 는 겹치지 않는다. 한 업무는 묶음 하나에만 든다 (summarizeDay).
+  const items = $derived(
+    groups.flatMap((group) => [{ key: `#${group.name}`, group, task: null }, ...group.tasks.map((task) => ({ key: itemKey(task), group, task }))]),
+  );
 </script>
 
 <header class="panel-head">
@@ -51,14 +59,16 @@
 </header>
 
 <div class="panel-list">
-  {#each groups as group (group.name)}
-    <div class="label {group.tone}">{group.name}<i>{group.tasks.length}</i></div>
-    {#each group.tasks as task (itemKey(task))}
-      <TaskRow {task} />
+  <!-- 날짜를 바꾸면 목록을 새로 그린다. 두 날짜에 걸친 줄이 새 자리로 미끄러지지 않게 한다 -->
+  {#key day}
+    {#each items as item, i (item.key)}
+      <div class={item.task ? "panel-item" : `label ${item.group.tone}`} class:first={i === 0} animate:flip={{ duration: 240 }} in:fade={{ duration: 240 }} out:fade={{ duration: 160 }}>
+        {#if item.task}<TaskRow task={item.task} />{:else}{item.group.name}<i>{item.group.tasks.length}</i>{/if}
+      </div>
+    {:else}
+      <div class="panel-empty">비어 있는 날</div>
     {/each}
-  {:else}
-    <div class="panel-empty">비어 있는 날</div>
-  {/each}
+  {/key}
 </div>
 
 <!-- 날짜가 있는 업무를 끄는 동안에만 나타난다 -->
@@ -78,7 +88,8 @@
     font-weight: 600;
     color: var(--tx-3);
   }
-  .label:first-child {
+  /* 맨 위 이름. :first-child 로 두면 지워져 흐려지는 이름이 끝날 때까지 맨 앞을 차지해서, 다음 이름이 사라진 뒤에야 위로 튄다 */
+  .label.first {
     margin-top: 4px;
   }
   .label i {

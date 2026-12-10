@@ -74,8 +74,7 @@
     align-items: center;
     gap: 8px;
     height: 36px;
-    /* 줄마다 바탕이 있어서 서로 붙지 않게 띄운다 */
-    margin-block: 4px;
+    /* 줄 사이 띄움은 감싸는 칸(.panel-item, Inspector)이 맡는다 */
     padding: 0 9px 0 7px;
     border-radius: 10px;
     /* 달력 막대와 같은 그림자. 칩이 있든 없든 같다 */

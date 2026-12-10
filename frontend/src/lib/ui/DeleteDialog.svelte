@@ -57,9 +57,16 @@
     background: var(--surface);
     box-shadow: var(--shadow-pop);
     color: var(--tx);
+    animation: float-in 0.24s cubic-bezier(0.2, 0.9, 0.3, 1) both;
   }
   .delete-dialog::backdrop {
     background: rgb(20 20 40 / 0.28);
+    animation: backdrop-in 0.24s ease both;
+  }
+  @keyframes backdrop-in {
+    from {
+      opacity: 0;
+    }
   }
   .box {
     padding: 22px 22px 18px;

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fade } from "svelte/transition";
   import { toast } from "$lib/state/toast.svelte";
   import Icon from "./Icon.svelte";
 
@@ -9,8 +10,9 @@
   let { center = false }: Props = $props();
 </script>
 
+<!-- 빠른 입력 창(center)은 알림을 걷자마자 창을 숨긴다. 흐려지는 도중에 숨으면 다음에 열 때 지난 알림이 보이므로 바로 지운다 -->
 {#if toast.message}
-  <div class="toast" class:center class:error={toast.isError} role="status">
+  <div class="toast" class:center class:error={toast.isError} role="status" out:fade={{ duration: center ? 0 : 160 }}>
     {#if center && !toast.isError}<Icon name="checkCircle" size={16} />{/if}{toast.message}
   </div>
 {/if}
@@ -29,6 +31,14 @@
     color: #fff;
     font-size: 14px;
     box-shadow: 0 8px 24px rgb(0 0 0 / 0.2);
+    animation: rise 0.24s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+  }
+  /* 아래에서 떠오른다. 가로 가운데 맞춤에 transform 을 쓰고 있어서 겹치지 않게 translate 속성으로 움직인다 */
+  @keyframes rise {
+    from {
+      opacity: 0;
+      translate: 0 12px;
+    }
   }
   /* 가로 가운데 맞춤에 transform 을 쓰고 있어서, 세로는 위아래 0 + margin auto 로 맞춘다 */
   .center {

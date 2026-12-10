@@ -5,6 +5,7 @@
   최소 너비보다 좁게 끌면 칸이 마우스를 따라 밀려 나가고, 절반 넘게 밀어 낸 채 놓으면 접힌다. 다시 펴는 버튼은 달력 머리 줄에 있다.
 -->
 <script lang="ts">
+  import { fly } from "svelte/transition";
   import { CALENDAR_MIN_PX, PANEL_WIDTH, ui } from "$lib/state/ui.svelte";
   import DayPanel from "./DayPanel.svelte";
   import InboxPanel from "./InboxPanel.svelte";
@@ -69,15 +70,22 @@
     ondblclick={() => ui.setPanelWidth(PANEL_WIDTH.initial)}
     onkeydown={resizeByKey}
   ></div>
+  <!-- 목록에서 상세로 가면 상세가 오른쪽에서, 돌아오면 목록이 왼쪽에서 들어온다. 업무끼리, 그날 정리와 날짜 미정끼리는 바로 바뀐다 -->
   {#if ui.task}
-    <!-- 다른 업무로 바뀌면 칸을 새로 만든다. 고치던 글이 다음 업무로 넘어가지 않게 한다 -->
-    {#key ui.task.id}
-      <TaskDetail task={ui.task} />
-    {/key}
-  {:else if ui.day}
-    <DayPanel day={ui.day} />
+    <div class="pane" in:fly={{ x: 16, duration: 240 }}>
+      <!-- 다른 업무로 바뀌면 칸을 새로 만든다. 고치던 글이 다음 업무로 넘어가지 않게 한다 -->
+      {#key ui.task.id}
+        <TaskDetail task={ui.task} />
+      {/key}
+    </div>
   {:else}
-    <InboxPanel />
+    <div class="pane" in:fly={{ x: -16, duration: 240 }}>
+      {#if ui.day}
+        <DayPanel day={ui.day} />
+      {:else}
+        <InboxPanel />
+      {/if}
+    </div>
   {/if}
 </aside>
 
@@ -125,7 +133,15 @@
     outline: 0;
   }
 
-  /* 세 화면이 함께 쓰는 틀: 머리 줄, 스크롤되는 목록, 비었을 때의 글 */
+  /* 세 화면을 감싸는 칸. 들어올 때 미끄러지는 것은 이 칸이고, 높이는 칸 전체를 그대로 물려준다 */
+  .pane {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  /* 세 화면이 함께 쓰는 틀: 머리 줄, 스크롤되는 목록, 목록의 한 줄, 비었을 때의 글 */
   .inspector :global(.panel-head) {
     flex: none;
     display: flex;
@@ -149,11 +165,18 @@
   .inspector :global(.panel-head .spacer) {
     margin-left: auto;
   }
+  /* position: 지워져 흐려지는 줄은 제자리에 떠 있는 동안(position: absolute) 이 목록 안에서 스크롤되고 잘려야 머리 줄 위로 올라오지 않는다 */
   .inspector :global(.panel-list) {
+    position: relative;
     flex: 1;
     min-height: 0;
     overflow: auto;
     padding: 0 14px 18px;
+  }
+  /* 줄(TaskRow)을 감싸 움직이는 칸. 줄마다 바탕이 있어서 서로 붙지 않게 띄운다.
+     띄움을 줄 대신 이 칸에 두어야 지워져 흐려지는 동안(제자리에 떠 있는 동안)에도 줄이 밀리지 않는다 */
+  .inspector :global(.panel-item) {
+    margin-block: 4px;
   }
   .inspector :global(.panel-empty) {
     padding: 36px 12px;

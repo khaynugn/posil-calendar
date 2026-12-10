@@ -50,7 +50,7 @@ button {
   display: none !important;
 }
 
-/* 단추 아래로 떠서 펼쳐지는 판(날짜 · 시각 · 달 고르기)이 나타나는 움직임.
+/* 떠서 펼쳐지는 판(날짜 · 시각 · 달 고르기, 메뉴, 삭제 확인)이 나타나는 움직임.
    놓는 쪽이 transform 으로 자리를 잡아도 겹치지 않게 translate · scale 속성으로 움직인다. */
 @keyframes float-in {
   from {

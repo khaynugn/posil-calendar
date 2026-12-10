@@ -31,9 +31,9 @@
 
   /** 누른 자리에 놓되 창 밖으로 나가지 않게 당기고, 키보드가 메뉴에서 시작되게 커서를 둔다. */
   function place(node: HTMLElement) {
-    const box = node.getBoundingClientRect();
-    node.style.left = `${Math.max(EDGE, Math.min(menu.x, window.innerWidth - box.width - EDGE))}px`;
-    node.style.top = `${Math.max(EDGE, Math.min(menu.y, window.innerHeight - box.height - EDGE))}px`;
+    // 나타나는 움직임(float-in)이 처음에 0.96배로 줄여 그리므로, 화면에 그려진 크기 대신 본래 크기(offset)로 잰다
+    node.style.left = `${Math.max(EDGE, Math.min(menu.x, window.innerWidth - node.offsetWidth - EDGE))}px`;
+    node.style.top = `${Math.max(EDGE, Math.min(menu.y, window.innerHeight - node.offsetHeight - EDGE))}px`;
     node.focus();
   }
 
@@ -122,6 +122,7 @@
     background: var(--surface);
     box-shadow: var(--shadow-pop);
     outline: 0;
+    animation: float-in 0.24s cubic-bezier(0.2, 0.9, 0.3, 1) both;
   }
   button {
     display: flex;
