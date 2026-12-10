@@ -191,3 +191,32 @@ export function editedRange(t: DateRange, field: "start" | "due", value: ISODate
   const next = { ...t, [field]: value };
   return next.start === "" || next.due === "" || next.start > next.due ? { start: value, due: value } : next;
 }
+
+/** 항목 알림(분): REMIND_OFF 면 알리지 않고, 0 이면 정시, N 이면 N분 전이다. 가장 이른 것은 30일 전이다 (internal/domain/remind.go) */
+export const REMIND_OFF = -1;
+const DAY_MINUTES = 24 * 60;
+export const MAX_REMIND = 30 * DAY_MINUTES;
+/** 알림 목록의 고정 항목 */
+export const REMIND_PRESETS = [REMIND_OFF, 0, 5, 30, 60, DAY_MINUTES];
+/** 알림 직접 설정의 단위(분) */
+export const REMIND_UNITS = [
+  { value: 1, label: "분" },
+  { value: 60, label: "시간" },
+  { value: DAY_MINUTES, label: "일" },
+];
+
+/** 알림 값을 「30분 전」 「2시간 전」 「하루 전」처럼 적는다 */
+export function remindLabel(minutes: number): string {
+  if (minutes < 0) return "안 함";
+  if (minutes === 0) return "정시";
+  if (minutes === DAY_MINUTES) return "하루 전";
+  if (minutes % DAY_MINUTES === 0) return `${minutes / DAY_MINUTES}일 전`;
+  if (minutes % 60 === 0) return `${minutes / 60}시간 전`;
+  return `${minutes}분 전`;
+}
+
+/** 직접 설정한 알림(숫자 × 단위)을 분으로 바꾼다. 1 보다 작거나 정수가 아니거나 30일을 넘으면 null */
+export function customRemind(amount: number | null, unit: number): number | null {
+  if (amount === null || !Number.isInteger(amount) || amount < 1 || amount * unit > MAX_REMIND) return null;
+  return amount * unit;
+}

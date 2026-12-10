@@ -7,8 +7,29 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"time"
 )
+
+// IdleTime 은 마지막 키보드 · 마우스 입력 뒤로 지난 시간이다. 알 수 없으면 0 이다.
+// ponytail: ioreg 를 실행해 읽는다. 아침 요약을 기다리는 동안 1분에 한 번만 부르므로 충분하다.
+func (s *Shell) IdleTime() time.Duration {
+	out, err := exec.Command("ioreg", "-c", "IOHIDSystem").Output()
+	if err != nil {
+		return 0
+	}
+	_, rest, ok := strings.Cut(string(out), `"HIDIdleTime" = `)
+	if !ok {
+		return 0
+	}
+	line, _, _ := strings.Cut(rest, "\n")
+	ns, err := strconv.ParseInt(strings.TrimSpace(line), 10, 64)
+	if err != nil {
+		return 0
+	}
+	return time.Duration(ns)
+}
 
 // launchAgentID 는 로그인할 때 실행할 프로그램을 적는 파일(~/Library/LaunchAgents/<이름>.plist)의 이름이다.
 const launchAgentID = "com.posilcalendar.app"

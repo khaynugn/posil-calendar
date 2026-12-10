@@ -87,7 +87,7 @@ func apply(ctx context.Context, st *store.Store, task domain.Task, patch domain.
 // updateOccurrence 는 반복 날짜의 예외 건(current)을 고친다.
 //   - 반복 끄기: 이 날짜부터 반복을 끊고 이 건과 뒤쪽 예외 건은 평범한 업무로 남긴다. 나머지 값은 이 건에만 적용한다
 //   - 반복 주기 바꾸기: 원본의 주기를 바꾼다
-//   - 종류 · 제목 · 시각 · 중요 · 칩: 원본과, 이 건 · 오늘 이후의 예외 건에 적용한다 (지난 건은 그때의 기록으로 둔다)
+//   - 종류 · 제목 · 시각 · 알림 · 중요 · 칩: 원본과, 이 건 · 오늘 이후의 예외 건에 적용한다 (지난 건은 그때의 기록으로 둔다)
 //   - 날짜 · 상태 · 멈춘 사유: 이 건에만 적용한다
 func updateOccurrence(ctx context.Context, st *store.Store, current domain.Task, patch domain.TaskPatch, now time.Time) error {
 	if patch.Repeat != nil && *patch.Repeat == domain.RepeatNone {

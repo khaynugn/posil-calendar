@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"time"
+	"unsafe"
 
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
@@ -43,6 +45,22 @@ func (s *Shell) SetAutoStart(on bool) error {
 		return fmt.Errorf("시작 프로그램 등록: %w", err)
 	}
 	return nil
+}
+
+var (
+	procGetLastInputInfo = windows.NewLazySystemDLL("user32.dll").NewProc("GetLastInputInfo")
+	procGetTickCount     = windows.NewLazySystemDLL("kernel32.dll").NewProc("GetTickCount")
+)
+
+// IdleTime 은 마지막 키보드 · 마우스 입력 뒤로 지난 시간이다. 알 수 없으면 0 이다.
+// 두 값 모두 부팅 뒤 밀리초(32비트)라 49.7일마다 한 바퀴 돌지만, 뺄셈을 32비트로 하면 그대로 맞다.
+func (s *Shell) IdleTime() time.Duration {
+	info := struct{ size, time uint32 }{size: 8} // LASTINPUTINFO
+	if ok, _, _ := procGetLastInputInfo.Call(uintptr(unsafe.Pointer(&info))); ok == 0 {
+		return 0
+	}
+	tick, _, _ := procGetTickCount.Call()
+	return time.Duration(uint32(tick)-info.time) * time.Millisecond
 }
 
 // OpenFolder 는 탐색기로 폴더를 연다.

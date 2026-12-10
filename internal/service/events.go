@@ -1,6 +1,8 @@
 // Package service 는 화면이 부르는 API 다. 값 검증(domain) → 저장(store) → 변경 알림 순서로 일한다.
 package service
 
+import "time"
+
 // 화면과 약속한 이벤트 이름. 화면 쪽 frontend/src/lib/api/events.ts 와 같은 값이어야 한다.
 const (
 	EventTasksChanged    = "tasks:changed"    // 업무가 바뀜
@@ -36,6 +38,8 @@ type System interface {
 	OpenFolder(dir string) error
 	// Notify 는 운영체제 알림을 띄운다.
 	Notify(title, body string) error
+	// IdleTime 은 마지막 키보드 · 마우스 입력 뒤로 지난 시간이다. 알 수 없으면 0 이다 (자리에 있다고 본다).
+	IdleTime() time.Duration
 }
 
 // FileFilter 는 파일 대화상자에 보여 줄 파일 종류다 (예: {"백업 파일", "*.db"}).

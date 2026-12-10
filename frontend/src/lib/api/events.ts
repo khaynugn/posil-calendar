@@ -16,7 +16,7 @@ export const EVENTS = {
   quickShown: "quick:shown",
   /** 빠른 입력 창에게: 이미 떠 있는데 또 불렸다 (단축키를 한 번 더 누름) */
   quickAgain: "quick:again",
-  /** 본 창에게: 달력의 오늘을 보여라 (기한 알림을 눌렀을 때) */
+  /** 본 창에게: 달력의 오늘을 보여라 (알림을 눌렀을 때) */
   showToday: "show:today",
 } as const;
 

@@ -76,6 +76,9 @@ type Task struct {
 	HoldReason string `json:"holdReason"`
 	Repeat     Repeat `json:"repeat"`
 	DoneAt     string `json:"doneAt"` // 완료한 날짜, 완료가 아니면 빈 글자
+	// 알림: 시작 시각(없으면 마감 시각) 몇 분 전에 알릴지. RemindOff(-1) 면 알리지 않고, 0 이면 정시다 (remind.go).
+	// 새 업무는 늘 RemindOff 로 시작하고 상세에서 켠다.
+	Remind int `json:"remind"`
 	// 반복 (repeat.go). 원본은 RepeatUntil · Skips 를, 예외 건은 SeriesID · SeriesDate 를 쓴다.
 	SeriesID    int64    `json:"seriesId"`    // 예외 건이면 원본 번호, 아니면 0
 	SeriesDate  string   `json:"seriesDate"`  // 예외 건이 원래 있던 반복 날짜
@@ -211,6 +214,7 @@ type TaskPatch struct {
 	Important  *bool   `json:"important"`
 	HoldReason *string `json:"holdReason"`
 	Repeat     *Repeat `json:"repeat"`
+	Remind     *int    `json:"remind"`  // RemindOff(-1) 면 끈다
 	ChipIDs    []int64 `json:"chipIds"` // nil 이면 그대로, 빈 목록이면 모두 뗀다
 }
 
@@ -262,6 +266,12 @@ func (t Task) Apply(p TaskPatch, today string) (next Task, statusLog string, err
 	if p.Important != nil {
 		t.Important = *p.Important
 	}
+	if p.Remind != nil {
+		if err := validateRemind(*p.Remind); err != nil {
+			return Task{}, "", err
+		}
+		t.Remind = *p.Remind
+	}
 	if p.HoldReason != nil {
 		t.HoldReason = strings.TrimSpace(*p.HoldReason)
 	}
@@ -308,14 +318,14 @@ func uniqueIDs(ids []int64) []int64 {
 }
 
 // SplitForSeries 는 반복 날짜 하나를 고치는 patch 를 둘로 나눈다.
-//   - series: 반복 전체에 적용하는 값 (종류 · 제목 · 시각 · 중요 · 칩). 반복 주기(Repeat)는 따로 다룬다
+//   - series: 반복 전체에 적용하는 값 (종류 · 제목 · 시각 · 알림 · 중요 · 칩). 반복 주기(Repeat)는 따로 다룬다
 //   - one: 그 날에만 적용하는 값 (날짜 · 상태 · 멈춘 사유)
 //
 // 비어 있으면(고칠 값이 없으면) 각각 ok 가 false 다.
 func (p TaskPatch) SplitForSeries() (series TaskPatch, seriesOK bool, one TaskPatch, oneOK bool) {
-	series = TaskPatch{Kind: p.Kind, Title: p.Title, Time: p.Time, DueTime: p.DueTime, Important: p.Important, ChipIDs: p.ChipIDs}
+	series = TaskPatch{Kind: p.Kind, Title: p.Title, Time: p.Time, DueTime: p.DueTime, Remind: p.Remind, Important: p.Important, ChipIDs: p.ChipIDs}
 	one = TaskPatch{Start: p.Start, Due: p.Due, Status: p.Status, HoldReason: p.HoldReason}
-	seriesOK = p.Kind != nil || p.Title != nil || p.Time != nil || p.DueTime != nil || p.Important != nil || p.ChipIDs != nil
+	seriesOK = p.Kind != nil || p.Title != nil || p.Time != nil || p.DueTime != nil || p.Remind != nil || p.Important != nil || p.ChipIDs != nil
 	oneOK = p.Start != nil || p.Due != nil || p.Status != nil || p.HoldReason != nil
 	return series, seriesOK, one, oneOK
 }

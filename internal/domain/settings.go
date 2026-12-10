@@ -24,7 +24,8 @@ type Settings struct {
 	AutoStart bool `json:"autoStart"`
 	// 매일 18:00 에 자동으로 백업한다
 	AutoBackup bool `json:"autoBackup"`
-	// 매일 09:00 에 오늘 기한과 기한 지난 업무를 알린다
+	// 아침 요약: 05:00 뒤 사용자가 자리에 있는 첫 순간(그날 처음 켤 때 · 깨울 때 · 처음 만질 때) 오늘 할 일 · 일정과 기한 지난 업무를 알린다.
+	// 저장 이름은 옛 「기한 알림」 그대로다
 	DueReminder bool `json:"dueReminder"`
 	// 백업 폴더. 비어 있으면 실행 파일 옆 backup 폴더를 쓴다
 	BackupDir string `json:"backupDir"`

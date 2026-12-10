@@ -18,7 +18,7 @@ const (
 	EventQuickFocus = "quick:focus" // 본 창에게: 빠른 입력을 받아라 (달력 화면이면 위쪽 입력 칸, 아니면 빠른 입력 창)
 	EventQuickShown = "quick:shown" // 빠른 입력 창에게: 방금 화면에 나타났다
 	EventQuickAgain = "quick:again" // 빠른 입력 창에게: 이미 떠 있는데 또 불렸다 (단축키를 한 번 더 누름)
-	EventShowToday  = "show:today"  // 본 창에게: 달력의 오늘을 보여라 (기한 알림을 눌렀을 때)
+	EventShowToday  = "show:today"  // 본 창에게: 달력의 오늘을 보여라 (알림을 눌렀을 때)
 )
 
 // isMac 은 Mac 에서 도는지다. Mac 은 창 버튼을 운영체제 것(왼쪽 위 신호등)으로 쓴다.
@@ -194,7 +194,7 @@ func (s *Shell) ShowMain() {
 	s.main.Focus()
 }
 
-// showToday 는 본 창을 앞으로 가져와 달력의 오늘을 보여 준다 (기한 알림을 눌렀을 때).
+// showToday 는 본 창을 앞으로 가져와 달력의 오늘을 보여 준다 (알림을 눌렀을 때).
 func (s *Shell) showToday() {
 	s.ShowMain()
 	s.main.EmitEvent(EventShowToday)

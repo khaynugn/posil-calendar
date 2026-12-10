@@ -20,6 +20,7 @@ type fakeSystem struct {
 
 	pickFile   string // 대화상자에서 사용자가 고른 것. 비어 있으면 취소한 것으로 본다
 	confirmYes bool
+	idle       time.Duration // 마지막 입력 뒤로 지난 시간 (IdleTime)
 }
 
 func (f *fakeSystem) SetHotkey(old, new string) error {
@@ -42,6 +43,7 @@ func (f *fakeSystem) PickSaveFile(title, name string, filter FileFilter) (string
 }
 func (f *fakeSystem) Confirm(title, message, okLabel string) bool { return f.confirmYes }
 func (f *fakeSystem) OpenFolder(dir string) error                 { f.opened = append(f.opened, dir); return nil }
+func (f *fakeSystem) IdleTime() time.Duration                     { return f.idle }
 func (f *fakeSystem) Notify(title, body string) error {
 	f.notices = append(f.notices, title+" | "+strings.ReplaceAll(body, "\n", " / "))
 	return nil

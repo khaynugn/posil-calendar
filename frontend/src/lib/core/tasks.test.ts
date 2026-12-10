@@ -2,11 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
   calendarItems,
   checkProgress,
+  customRemind,
   durationLabel,
   editedRange,
   movedRange,
   periodLabel,
   readTime,
+  remindLabel,
   resizedRange,
   rowNote,
   searchTasks,
@@ -195,5 +197,17 @@ describe("shiftedEndTime", () => {
   it("종료 시각이 없거나 시작 시각을 지우면 그대로 둔다", () => {
     expect(shiftedEndTime("08:00", "", "10:00")).toBe("");
     expect(shiftedEndTime("08:00", "09:00", "")).toBe("09:00");
+  });
+});
+
+describe("항목 알림", () => {
+  it("알림 값을 사람이 읽는 말로 적는다", () => {
+    expect([-1, 0, 5, 30, 60, 90, 120, 1440, 2880].map(remindLabel)).toEqual(["안 함", "정시", "5분 전", "30분 전", "1시간 전", "90분 전", "2시간 전", "하루 전", "2일 전"]);
+  });
+  it("직접 설정은 1 이상의 정수, 30일까지만 받는다", () => {
+    expect(customRemind(15, 1)).toBe(15);
+    expect(customRemind(2, 60)).toBe(120);
+    expect(customRemind(30, 1440)).toBe(43200);
+    expect([customRemind(null, 1), customRemind(0, 60), customRemind(1.5, 60), customRemind(31, 1440), customRemind(721, 60)]).toEqual([null, null, null, null, null]);
   });
 });

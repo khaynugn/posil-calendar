@@ -147,7 +147,7 @@ type Notices struct {
 // ServiceStartup 은 Wails 가 프로그램을 띄울 때 부른다.
 func (n *Notices) ServiceStartup(ctx context.Context, options application.ServiceOptions) error {
 	if err := n.inner.ServiceStartup(ctx, options); err != nil {
-		slog.Warn("알림을 쓸 수 없습니다. 기한 알림 없이 계속합니다", "error", err)
+		slog.Warn("알림을 쓸 수 없습니다. 알림 없이 계속합니다", "error", err)
 		return nil
 	}
 	n.inner.OnNotificationResponse(func(notifications.NotificationResult) { n.onClick() })
@@ -157,7 +157,7 @@ func (n *Notices) ServiceStartup(ctx context.Context, options application.Servic
 		// 묻는 창은 프로그램이 뜬 뒤에 나타나므로 기다리지 않는다.
 		go func() {
 			if ok, err := n.inner.RequestNotificationAuthorization(); !ok || err != nil {
-				slog.Warn("알림을 허락받지 못했습니다. 기한 알림이 뜨지 않습니다", "error", err)
+				slog.Warn("알림을 허락받지 못했습니다. 알림이 뜨지 않습니다", "error", err)
 			}
 		}()
 	}

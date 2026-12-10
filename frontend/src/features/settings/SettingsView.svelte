@@ -96,9 +96,9 @@
           <Button onclick={() => (recording = !recording)}>{recording ? "취소" : "변경"}</Button>
         </div>
         <div class="row">
-          <span>기한 알림</span>
-          <span class="value">09:00</span>
-          <Switch label="기한 알림" checked={prefs.settings.dueReminder} onchange={(dueReminder) => prefs.update({ dueReminder })} />
+          <span>아침 요약</span>
+          <span class="value">켤 때</span>
+          <Switch label="아침 요약" checked={prefs.settings.dueReminder} onchange={(dueReminder) => prefs.update({ dueReminder })} />
         </div>
         <div class="row">
           <span>{CLOSE_TO_TRAY}</span>

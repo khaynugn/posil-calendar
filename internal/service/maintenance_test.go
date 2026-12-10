@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"posil-calendar/internal/domain"
 )
@@ -172,15 +173,19 @@ func TestRepeatFlow(t *testing.T) {
 	}
 }
 
-func TestDueReminder(t *testing.T) {
-	w := newWorld(t, at(4, 8, 59)) // 12/4 금요일
+func TestMorningSummary(t *testing.T) {
+	w := newWorld(t, at(4, 4, 59)) // 12/4 금요일
 	ctx := context.Background()
 	for _, in := range []domain.TaskInput{
 		{Title: "오늘 마감", Due: "2026-12-04"},
+		{Title: "고객사 통화", Kind: domain.KindEvent, Start: "2026-12-04", Time: "14:00"},
+		{Title: "팀 회의", Kind: domain.KindEvent, Start: "2026-12-04", Time: "09:00"},
+		{Title: "견적 정리", Start: "2026-12-01", Due: "2026-12-04", DueTime: "18:00"},
+		{Title: "이번 주 업무", Start: "2026-12-02", Due: "2026-12-08"},
 		{Title: "지난 업무", Due: "2026-12-02"},
 		{Title: "더 지난 업무", Due: "2026-12-01"},
-		{Title: "아주 지난 업무", Due: "2026-11-27"},
 		{Title: "다음 주 업무", Due: "2026-12-08"},
+		{Title: "지난 일정", Kind: domain.KindEvent, Due: "2026-12-02"},
 		{Title: "날짜 없는 업무"},
 	} {
 		if _, err := w.tasks.Create(ctx, in); err != nil {
@@ -195,17 +200,26 @@ func TestDueReminder(t *testing.T) {
 
 	w.keeper.Tick(ctx)
 	if len(w.system.notices) != 0 {
-		t.Fatalf("9시 전에는 알리지 않는다: %v", w.system.notices)
+		t.Fatalf("5시 전에는 띄우지 않는다: %v", w.system.notices)
 	}
-	w.clock = at(4, 9, 0)
+	// 밤새 켜 둔 PC: 아무도 없는 05:00 에는 띄우지 않는다.
+	w.system.idle = 8 * time.Hour
+	w.clock = at(4, 5, 0)
+	w.keeper.Tick(ctx)
+	if len(w.system.notices) != 0 {
+		t.Fatalf("자리에 없을 때 띄웠다: %v", w.system.notices)
+	}
+	// 5시 뒤 사용자가 자리에 있는 첫 Tick(그날 처음 켤 때 · 깨울 때 · 처음 만질 때)에 한 번만 띄운다.
+	w.system.idle = 20 * time.Second
+	w.clock = at(4, 10, 30)
 	w.keeper.Tick(ctx)
 	w.keeper.Tick(ctx)
-	want := "오늘 기한 1건 · 기한 지남 3건 | 오늘 마감 / 지난 업무 / 더 지난 업무 / 외 1건"
+	want := "12월 4일 (금) · 할 일 3 · 일정 2 · 기한 지남 2 | 09:00 팀 회의 / 14:00 고객사 통화 / 외 3건 / 기한 지남 · 지난 업무 외 1건"
 	if len(w.system.notices) != 1 || w.system.notices[0] != want {
 		t.Fatalf("알림 = %v", w.system.notices)
 	}
 
-	// 알림을 끄면 다음 날에는 띄우지 않는다.
+	// 끄면 다음 날에는 띄우지 않는다.
 	settings, _ := w.settings.Get(ctx)
 	settings.DueReminder = false
 	if err := w.settings.Set(ctx, settings); err != nil {
@@ -218,24 +232,135 @@ func TestDueReminder(t *testing.T) {
 	}
 }
 
-func TestDueSummaryShortensLongTitles(t *testing.T) {
+func TestMorningSummaryShape(t *testing.T) {
+	isOff := domain.DefaultSettings().IsOffDay
+	today := "2026-12-04"
+	task := func(title, start, due string) domain.Task {
+		return domain.Task{Kind: domain.KindTask, Title: title, Start: start, Due: due, Status: domain.StatusTodo}
+	}
+
+	// 알릴 것이 없으면 띄우지 않는다.
+	if title, _ := morningSummary([]domain.Task{task("다음 주", "2026-12-08", "2026-12-08")}, today, isOff); title != "" {
+		t.Fatalf("빈 날 = %q", title)
+	}
+	// 4줄 안이면 마지막 줄을 쓰지 않는다. 긴 제목은 줄인다.
 	long := strings.Repeat("가", 200)
-	title, body := dueSummary([]domain.Task{{Title: long, Due: "2026-12-04", Status: domain.StatusTodo}}, "2026-12-04", domain.DefaultSettings().IsOffDay)
-	if title != "오늘 기한 1건" || len([]rune(body)) != reminderTitleRunes+1 || !strings.HasSuffix(body, "…") {
-		t.Fatalf("알림 = %q | %d글자", title, len([]rune(body)))
+	title, body := morningSummary([]domain.Task{task(long, today, today), task("둘", today, today)}, today, isOff)
+	lines := strings.Split(body, "\n")
+	if title != "12월 4일 (금) · 할 일 2" || len(lines) != 2 || len([]rune(lines[0])) != summaryTitleRunes+1+len([]rune(" · 오늘 마감")) {
+		t.Fatalf("알림 = %q / %q", title, body)
+	}
+	// 5건이면 3줄 + 「외 2건」.
+	var five []domain.Task
+	for _, name := range []string{"가", "나", "다", "라", "마"} {
+		five = append(five, task(name, today, today))
+	}
+	if _, body := morningSummary(five, today, isOff); body != "가 · 오늘 마감\n나 · 오늘 마감\n다 · 오늘 마감\n외 2건" {
+		t.Fatalf("5건 = %q", body)
+	}
+	// 오늘 6건 + 기한 지남 1건: 「외 N건」은 오늘 것만 센다.
+	six := append(five, task("바", today, today), task("지난 것", "2026-12-01", "2026-12-01"))
+	if _, body := morningSummary(six, today, isOff); body != "가 · 오늘 마감\n나 · 오늘 마감\n외 4건\n기한 지남 · 지난 것" {
+		t.Fatalf("6건 + 기한 지남 = %q", body)
+	}
+	// 기한 지난 것만 있어도 띄운다.
+	if title, body := morningSummary([]domain.Task{task("지난 것", "2026-12-01", "2026-12-01")}, today, isOff); title != "12월 4일 (금) · 기한 지남 1" || body != "기한 지남 · 지난 것" {
+		t.Fatalf("기한 지남만 = %q / %q", title, body)
 	}
 }
 
-func TestDueSummaryCountsRepeatDates(t *testing.T) {
+func TestMorningSummaryCountsRepeatDates(t *testing.T) {
 	isOff := domain.DefaultSettings().IsOffDay
 	tasks := []domain.Task{
 		// 11/20 부터 매주 금요일: 11/20 은 끝낸 예외 건, 11/27 은 놓침, 12/4 는 오늘
-		{ID: 1, Title: "주간보고", Start: "2026-11-20", Due: "2026-11-20", Repeat: domain.RepeatWeekly, Status: domain.StatusTodo},
-		{ID: 2, Title: "주간보고", Start: "2026-11-20", Due: "2026-11-20", SeriesID: 1, SeriesDate: "2026-11-20", Status: domain.StatusDone},
-		// 일정의 반복은 알리지 않는다
-		{ID: 3, Kind: domain.KindEvent, Title: "팀 회의", Start: "2026-11-30", Due: "2026-11-30", Repeat: domain.RepeatDaily, Status: domain.StatusTodo},
+		{ID: 1, Kind: domain.KindTask, Title: "주간보고", Start: "2026-11-20", Due: "2026-11-20", Repeat: domain.RepeatWeekly, Status: domain.StatusTodo},
+		{ID: 2, Kind: domain.KindTask, Title: "주간보고", Start: "2026-11-20", Due: "2026-11-20", SeriesID: 1, SeriesDate: "2026-11-20", Status: domain.StatusDone},
+		// 매일 반복하는 일정은 오늘 것만 센다 (지난 일정은 기한 지남이 아니다)
+		{ID: 3, Kind: domain.KindEvent, Title: "스탠드업", Start: "2026-11-30", Due: "2026-11-30", Time: "09:30", Repeat: domain.RepeatDaily, Status: domain.StatusTodo},
 	}
-	if title, body := dueSummary(tasks, "2026-12-04", isOff); title != "오늘 기한 1건 · 기한 지남 1건" || body != "주간보고\n주간보고" {
+	title, body := morningSummary(tasks, "2026-12-04", isOff)
+	if title != "12월 4일 (금) · 할 일 1 · 일정 1 · 기한 지남 1" || body != "09:30 스탠드업\n주간보고 · 오늘 마감\n기한 지남 · 주간보고" {
 		t.Fatalf("알림 = %q / %q", title, body)
+	}
+}
+
+func TestItemAlarms(t *testing.T) {
+	w := newWorld(t, at(4, 8, 0)) // 12/4 금요일
+	ctx := context.Background()
+	settings, _ := w.settings.Get(ctx)
+	settings.DueReminder = false // 아침 요약은 따로 본다
+	if err := w.settings.Set(ctx, settings); err != nil {
+		t.Fatal(err)
+	}
+	remind := func(in domain.TaskInput, minutes int) domain.Task {
+		task, err := w.tasks.Create(ctx, in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := w.tasks.Update(ctx, task.ID, domain.TaskPatch{Remind: &minutes}); err != nil {
+			t.Fatal(err)
+		}
+		return task
+	}
+	w.keeper.Tick(ctx) // 처음 살피는 때: 이때부터 센다
+
+	remind(domain.TaskInput{Title: "회의", Kind: domain.KindEvent, Start: "2026-12-04", Time: "09:00"}, 30)
+	remind(domain.TaskInput{Title: "제출", Due: "2026-12-04", DueTime: "10:00"}, 60)
+	remind(domain.TaskInput{Title: "정시", Kind: domain.KindEvent, Start: "2026-12-04", Time: "08:45"}, 0)
+	remind(domain.TaskInput{Title: "알림 끔", Kind: domain.KindEvent, Start: "2026-12-04", Time: "08:40"}, domain.RemindOff)
+	remind(domain.TaskInput{Title: "시각 없음", Due: "2026-12-04"}, 30)
+	weekly := remind(domain.TaskInput{Title: "주간 회의", Kind: domain.KindEvent, Start: "2026-12-07", Time: "10:00"}, 24*60)
+	every := domain.RepeatWeekly
+	if err := w.tasks.Update(ctx, weekly.ID, domain.TaskPatch{Repeat: &every}); err != nil {
+		t.Fatal(err)
+	}
+
+	step := func(day, hour, minute int, want ...string) {
+		t.Helper()
+		before := len(w.system.notices)
+		w.clock = at(day, hour, minute)
+		w.keeper.Tick(ctx)
+		if got := w.system.notices[before:]; !slices.Equal(got, want) && (len(got) > 0 || len(want) > 0) {
+			t.Fatalf("%d일 %02d:%02d 알림 = %v, 바란 것 %v", day, hour, minute, got, want)
+		}
+	}
+	step(4, 8, 29)
+	step(4, 8, 30, "회의 | 오늘 09:00 시작 · 30분 뒤")
+	step(4, 8, 31)
+	step(4, 8, 45, "정시 | 오늘 08:45 시작 · 지금")
+	// 꺼져 있던 사이(08:46 ~ 09:30) 지난 것: 09:00 회의는 시작한 지 10분이 넘어 띄우지 않고, 10:00 제출(09:00 알림)은 띄운다.
+	step(4, 9, 30, "제출 | 오늘 10:00 마감 · 30분 뒤")
+	// 시계가 뒤로 가도 이미 띄운 알림을 다시 띄우지 않는다.
+	step(4, 8, 44)
+	step(4, 8, 45)
+	step(4, 9, 31)
+	// 반복은 반복 날짜마다 알린다 (하루 전).
+	step(6, 10, 0, "주간 회의 | 내일 10:00 시작 · 1일 뒤")
+	step(13, 10, 0, "주간 회의 | 내일 10:00 시작 · 1일 뒤")
+}
+
+func TestUntilWord(t *testing.T) {
+	sec := time.Second
+	for _, c := range []struct {
+		left   time.Duration
+		remind int
+		want   string
+	}{
+		// 제때 뜬 것(Tick 이 알림 시각보다 1분 안쪽으로 늦음)은 화면의 알림 이름과 같은 단위
+		{-time.Minute, 30, "지금"},
+		{-20 * sec, 0, "지금"},
+		{30*time.Minute - 42*sec, 30, "30분 뒤"},
+		{90*time.Minute - 59*sec, 90, "90분 뒤"},
+		{36*time.Hour - 18*sec, 36 * 60, "36시간 뒤"},
+		{24*time.Hour - 5*sec, 24 * 60, "1일 뒤"},
+		// 늦게 뜬 것(꺼져 있다 켬)
+		{90 * time.Minute, 24 * 60, "1시간 30분 뒤"},
+		{2 * time.Hour, 24 * 60, "2시간 뒤"},
+		{26 * time.Hour, 30 * 24 * 60, "1일 2시간 뒤"},
+		{3*24*time.Hour + 10*time.Minute, 30 * 24 * 60, "3일 뒤"},
+	} {
+		if got := untilWord(c.left, c.remind); got != c.want {
+			t.Errorf("untilWord(%v, %d) = %q, 바란 것 %q", c.left, c.remind, got, c.want)
+		}
 	}
 }

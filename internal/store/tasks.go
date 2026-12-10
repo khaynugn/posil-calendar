@@ -17,7 +17,7 @@ var ErrNotFound = errors.New("대상을 찾을 수 없습니다")
 // 예전의 3(낮음)도 일반으로 읽는다. 칸을 그대로 쓰는 것은 SQLite 에서 칸을 바꾸려면 표를 다시 만들어야 해서다.
 const taskColumns = `id, kind, title, COALESCE(start_date, ''), COALESCE(due_date, ''), time, due_time,
 	status, priority = 1, hold_reason, repeat, COALESCE(done_at, ''),
-	COALESCE(series_id, 0), COALESCE(series_date, ''), COALESCE(repeat_until, '')`
+	COALESCE(series_id, 0), COALESCE(series_date, ''), COALESCE(repeat_until, ''), remind`
 
 // priorityOf 는 중요 표시를 priority 칸의 값으로 바꾼다 (taskColumns 설명 참고).
 func priorityOf(important bool) int {
@@ -83,10 +83,10 @@ func (s *Store) UpdateTask(ctx context.Context, t domain.Task, statusLog string,
 	err := s.withTx(ctx, func(tx *sql.Tx) error {
 		res, err := tx.ExecContext(ctx,
 			`UPDATE tasks SET kind = ?, title = ?, start_date = ?, due_date = ?, time = ?, due_time = ?, status = ?, priority = ?,
-			        hold_reason = ?, repeat = ?, done_at = ?, repeat_until = ?, updated_at = ?
+			        hold_reason = ?, repeat = ?, done_at = ?, repeat_until = ?, remind = ?, updated_at = ?
 			  WHERE id = ?`,
 			t.Kind, t.Title, nullable(t.Start), nullable(t.Due), t.Time, t.DueTime, t.Status, priorityOf(t.Important),
-			t.HoldReason, t.Repeat, nullable(t.DoneAt), nullable(t.RepeatUntil), stamp(now), t.ID)
+			t.HoldReason, t.Repeat, nullable(t.DoneAt), nullable(t.RepeatUntil), t.Remind, stamp(now), t.ID)
 		if err != nil {
 			return err
 		}
@@ -120,8 +120,8 @@ func (s *Store) UpdateTask(ctx context.Context, t domain.Task, statusLog string,
 // 상태는 대기로, 멈춘 사유 · 완료일은 비운다. 날짜 · 반복 · 원본 연결은 인자로 받은 값으로 적는다. 새 번호를 돌려준다.
 func copySeriesRow(ctx context.Context, tx *sql.Tx, src int64, start, due string, repeat domain.Repeat, seriesID int64, seriesDate string, now time.Time) (int64, error) {
 	res, err := tx.ExecContext(ctx,
-		`INSERT INTO tasks (kind, title, start_date, due_date, time, due_time, status, priority, repeat, series_id, series_date, created_at, updated_at)
-		 SELECT kind, title, ?, ?, time, due_time, 'todo', priority, ?, ?, ?, ?, ? FROM tasks WHERE id = ?`,
+		`INSERT INTO tasks (kind, title, start_date, due_date, time, due_time, remind, status, priority, repeat, series_id, series_date, created_at, updated_at)
+		 SELECT kind, title, ?, ?, time, due_time, remind, 'todo', priority, ?, ?, ?, ?, ? FROM tasks WHERE id = ?`,
 		nullable(start), nullable(due), repeat, nullableID(seriesID), nullable(seriesDate), stamp(now), stamp(now), src)
 	if err != nil {
 		return 0, err
@@ -260,15 +260,15 @@ func (s *Store) DeleteSeries(ctx context.Context, seriesID int64) error {
 }
 
 // DuplicateTask 는 업무의 사본을 만들어 돌려준다. 없으면 ErrNotFound.
-// 종류 · 제목 · 기간 · 시각 · 우선순위 · 칩 · 체크리스트(끝냄 표시까지) · 사용자가 적은 메모를 옮긴다.
+// 종류 · 제목 · 기간 · 시각 · 알림 · 우선순위 · 칩 · 체크리스트(끝냄 표시까지) · 사용자가 적은 메모를 옮긴다.
 // 상태는 대기로 돌아가고 반복 · 원본 연결은 옮기지 않는다 (반복 날짜의 사본도 평범한 업무가 된다).
 // 상태가 바뀐 자동 기록은 원본의 이력이라 옮기지 않는다.
 func (s *Store) DuplicateTask(ctx context.Context, id int64, now time.Time) (domain.Task, error) {
 	var copyID int64
 	err := s.withTx(ctx, func(tx *sql.Tx) error {
 		res, err := tx.ExecContext(ctx,
-			`INSERT INTO tasks (kind, title, start_date, due_date, time, due_time, priority, created_at, updated_at)
-			 SELECT kind, title, start_date, due_date, time, due_time, priority, ?, ? FROM tasks WHERE id = ?`,
+			`INSERT INTO tasks (kind, title, start_date, due_date, time, due_time, remind, priority, created_at, updated_at)
+			 SELECT kind, title, start_date, due_date, time, due_time, remind, priority, ?, ? FROM tasks WHERE id = ?`,
 			stamp(now), stamp(now), id)
 		if err != nil {
 			return err
@@ -345,7 +345,7 @@ func (s *Store) queryTasks(ctx context.Context, cond string, args ...any) ([]dom
 	for rows.Next() {
 		t := domain.Task{ChipIDs: []int64{}, Checks: []domain.Check{}, Logs: []domain.Log{}, Skips: []string{}}
 		if err := rows.Scan(&t.ID, &t.Kind, &t.Title, &t.Start, &t.Due, &t.Time, &t.DueTime,
-			&t.Status, &t.Important, &t.HoldReason, &t.Repeat, &t.DoneAt, &t.SeriesID, &t.SeriesDate, &t.RepeatUntil); err != nil {
+			&t.Status, &t.Important, &t.HoldReason, &t.Repeat, &t.DoneAt, &t.SeriesID, &t.SeriesDate, &t.RepeatUntil, &t.Remind); err != nil {
 			return nil, fmt.Errorf("업무 읽기: %w", err)
 		}
 		tasks = append(tasks, t)

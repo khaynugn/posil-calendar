@@ -10,7 +10,7 @@
   import { onMount } from "svelte";
   import { Kind, Repeat, Status, type Task, type TaskPatch } from "$lib/api";
   import { md, toDate, weekdayName, type ISODate } from "$lib/core/dates";
-  import { checkProgress, editedRange, isEvent, shiftedEndTime, STATUS_LABEL } from "$lib/core/tasks";
+  import { checkProgress, customRemind, editedRange, isEvent, REMIND_OFF, REMIND_PRESETS, REMIND_UNITS, remindLabel, shiftedEndTime, STATUS_LABEL } from "$lib/core/tasks";
   import { actions } from "$lib/state/actions";
   import { clock } from "$lib/state/clock.svelte";
   import { data } from "$lib/state/data.svelte";
@@ -23,6 +23,7 @@
   import IconButton from "$lib/ui/IconButton.svelte";
   import ListMenu from "$lib/ui/ListMenu.svelte";
   import ImportantMark from "$lib/ui/ImportantMark.svelte";
+  import Segmented from "$lib/ui/Segmented.svelte";
   import StatusIcon from "$lib/ui/StatusIcon.svelte";
   import TimePicker from "$lib/ui/TimePicker.svelte";
   import { escapeCloses } from "$lib/ui/escape";
@@ -55,9 +56,13 @@
   let titleInput: HTMLInputElement | undefined = $state();
   let newChip = $state("");
   /** 펼친 목록 · 달력. 한 번에 하나만 연다 */
-  type Open = "status" | "repeat" | "chips" | "start" | "due" | "startTime" | "dueTime";
+  type Open = "status" | "repeat" | "chips" | "start" | "due" | "startTime" | "dueTime" | "remind";
 
   let open = $state<Open | null>(null);
+  /** 알림 직접 설정 칸: 숫자와 단위(분) */
+  let remindAmount = $state<number | null>(null);
+  let remindUnit = $state(1);
+  const customMinutes = $derived(customRemind(remindAmount, remindUnit));
 
   const multiDay = $derived(task.start !== "" && task.start !== task.due);
   // 반복 날짜의 예외 건이면 반복 주기는 원본의 것이다. 바꾸면 Go 가 원본에 적용한다.
@@ -118,6 +123,13 @@
       actions.update(task.id, { time: value, dueTime: multiDay ? task.dueTime : shiftedEndTime(task.time, task.dueTime, value) });
     }
     if (which === "dueTime" && value !== task.dueTime) actions.update(task.id, { dueTime: value });
+  }
+
+  /** 알림 직접 설정을 저장한다. */
+  function setCustomRemind() {
+    if (customMinutes === null) return;
+    pick({ remind: customMinutes }, customMinutes !== task.remind);
+    remindAmount = null;
   }
 
   // 목록 · 달력이 펼쳐져 있을 때의 Esc 는 그것만 접는다 (상세는 닫지 않는다)
@@ -264,6 +276,36 @@
       {@render timePill("startTime", "시간", false)}
       {#if task.time || task.dueTime}{@render timePill("dueTime", "종료", true)}{/if}
       {@render datePill("due", "마감일", true)}
+    {/if}
+    <!-- 알림: 시작 시각(없으면 마감 시각)이 있을 때만. 그 시각 몇 분 전에 Windows 알림을 띄운다 -->
+    {#if task.start && (task.time || task.dueTime)}
+      <span class="break"></span>
+      <span class="anchor" data-popover-anchor>
+        <button type="button" class="pill" class:add={task.remind === REMIND_OFF} class:open={open === "remind"} aria-expanded={open === "remind"} onclick={() => toggle("remind")}>
+          <Icon name="bell" size={15} />{task.remind === REMIND_OFF ? "알림" : remindLabel(task.remind)}
+          {#if task.remind !== REMIND_OFF}<span class="chev"><Icon name="chevronDown" size={13} /></span>{/if}
+        </button>
+        {#if open === "remind"}
+          <ListMenu items={REMIND_PRESETS} isSelected={(m) => m === task.remind} onpick={(m) => pick({ remind: m }, m !== task.remind)}>
+            {#snippet children(m)}{remindLabel(m)}{/snippet}
+            {#snippet footer()}
+              <div class="custom-remind">
+                <input
+                  type="number"
+                  min="1"
+                  step="1"
+                  placeholder="직접"
+                  aria-label="알림 직접 설정"
+                  bind:value={remindAmount}
+                  onkeydown={(e) => e.key === "Enter" && !e.isComposing && setCustomRemind()}
+                />
+                <Segmented options={REMIND_UNITS} value={remindUnit} onchange={(unit) => (remindUnit = unit)} />
+                <button type="button" class="set" disabled={customMinutes === null} onclick={setCustomRemind}>설정</button>
+              </div>
+            {/snippet}
+          </ListMenu>
+        {/if}
+      </span>
     {/if}
   </div>
   {#if open === "start" || open === "due"}{@render datePicker(open)}{/if}
@@ -553,6 +595,46 @@
   }
   .new-chip::placeholder {
     color: var(--tx-3);
+  }
+  /* 알림 직접 설정: 숫자 · 단위 · 설정이 한 줄. 높이는 단위 고르기(Segmented)에 맞춘다 */
+  .custom-remind {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 1px;
+    --segment-pad: 10px;
+  }
+  .custom-remind input {
+    width: 58px;
+    height: 38px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: var(--r-md);
+    outline: 0;
+    background: var(--fill);
+    font-size: 13.5px;
+    appearance: textfield;
+  }
+  .custom-remind input::-webkit-inner-spin-button {
+    appearance: none;
+  }
+  .custom-remind input::placeholder {
+    color: var(--tx-3);
+  }
+  .custom-remind .set {
+    height: 38px;
+    padding: 0 13px;
+    border-radius: var(--r-md);
+    background: var(--ac);
+    color: #fff;
+    font-size: 13.5px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .custom-remind .set:disabled {
+    background: var(--fill);
+    color: var(--tx-3);
+    font-weight: 500;
   }
 
   /* 체크리스트 · 메모의 머리. 위 속성 목록과는 흐린 구분선으로 나눈다 */

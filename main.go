@@ -33,7 +33,7 @@ var appIcon []byte
 const (
 	appID = "com.posilcalendar.app"
 
-	// 기한 알림 · 자동 백업을 살피는 간격
+	// 아침 요약 · 항목 알림 · 자동 백업을 살피는 간격
 	maintenanceEvery = time.Minute
 )
 
@@ -141,7 +141,7 @@ func run() error {
 	return app.Run()
 }
 
-// runMaintenance 는 프로그램이 떠 있는 동안 때가 되면 하는 일(기한 알림 · 자동 백업)을 살핀다.
+// runMaintenance 는 프로그램이 떠 있는 동안 때가 되면 하는 일(아침 요약 · 항목 알림 · 자동 백업)을 살핀다.
 // 켜자마자 한 번 살피고, 그 뒤로는 일정한 간격으로 살핀다.
 func runMaintenance(ctx context.Context, keeper *service.Maintenance) {
 	ticker := time.NewTicker(maintenanceEvery)

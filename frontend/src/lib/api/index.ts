@@ -45,6 +45,7 @@ const NO_CHANGE: RawPatch = {
   holdReason: null,
   repeat: null,
   chipIds: null,
+  remind: null,
 };
 
 const clean = (t: RawTask): Task => ({ ...t, chipIds: t.chipIds ?? [], checks: t.checks ?? [], logs: t.logs ?? [], skips: t.skips ?? [] });
