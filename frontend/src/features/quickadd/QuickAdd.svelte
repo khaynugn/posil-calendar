@@ -23,7 +23,6 @@
   import { toast } from "$lib/state/toast.svelte";
   import DatePicker from "$lib/ui/DatePicker.svelte";
   import Icon from "$lib/ui/Icon.svelte";
-  import ImportantMark from "$lib/ui/ImportantMark.svelte";
   import type { IconName } from "$lib/ui/icons";
   import TimePicker from "$lib/ui/TimePicker.svelte";
   import { escapeCloses } from "$lib/ui/escape";
@@ -349,10 +348,8 @@
           {#if !docked && popover}{@render popup(popover)}{/if}
         </span>
 
-        <!-- 중요 표시: 누를 때마다 켜고 끈다. 켜면 붉은 동그라미 -->
-        <button type="button" class="ghost" class:marked={important} title="중요 표시" aria-pressed={important} onclick={() => (important = !important)}>
-          <ImportantMark on={important} size={15} /><span class="word">중요</span>
-        </button>
+        <!-- 중요 표시: 누를 때마다 켜고 끈다. 켜면 상세의 「중요」 단추처럼 옅은 보라. 아이콘이 없어서 좁은 칸에서도 글자를 숨기지 않는다 -->
+        <button type="button" class="ghost imp" class:marked={important} title="중요 표시" aria-pressed={important} onclick={() => (important = !important)}>중요</button>
 
         {#if docked}
           <button type="button" class="submit" class:ready={parsed.title !== ""} title="추가 (Enter)" aria-disabled={parsed.title === ""} onclick={submit}>추가<kbd>↵</kbd></button>
@@ -513,9 +510,17 @@
   .ghost.set {
     padding: 0 4px;
   }
-  /* 중요를 켜면 글자를 진하게 (동그라미는 ImportantMark 가 붉게 칠한다) */
+  /* 「중요」 단추: 상세의 「중요」 단추와 같은 27px 알약(줄 높이 18px 라야 글자가 위아래 가운데). 켜면 같은 옅은 보라 */
+  .ghost.imp {
+    height: 27px;
+    padding: 0 10px;
+    border-radius: 14px;
+    line-height: 18px;
+  }
   .ghost.marked {
-    color: var(--tx);
+    background: var(--ac-soft);
+    color: var(--ac);
+    font-weight: 600;
   }
   .ghost:focus-visible,
   .zone:focus-visible,

@@ -2,7 +2,7 @@
   달력의 한 주 안에 그리는 막대 하나. 누르면 상세가 열리고, 다른 날짜에 끌어 놓으면 이동 · 복사를 고르고(DropMenu), 양 끝을 끌면 기간이 바뀐다.
   업무 막대는 맨 앞에 상태 동그라미(목록 줄과 같은 StatusIcon)를, 일정 막대는 같은 크기의 일정 아이콘을 둔다. 그래서 제목이 같은 자리에서 시작한다.
   오른쪽 단추로 누르면 메뉴(상태 · 복제 · 삭제)가 뜬다.
-  상태는 맨 앞 동그라미로만 보인다 (완료는 취소선도 긋는다). 테두리는 고른 막대에만 그린다.
+  상태는 맨 앞 동그라미로만 보인다 (완료는 취소선도 긋는다). 중요한 업무는 제목을 굵게 쓴다 (완료하면 평소대로). 테두리는 고른 막대에만 그린다.
   상태를 바꾸는 것은 오른쪽 단추 메뉴, 오른쪽 칸, 상세에서 한다.
   반복 날짜(planned, 원본을 펼친 건)도 평범한 막대처럼 그린다. 열거나 끌어 옮기거나 메뉴를 띄우면 그 날짜의 예외 건이 된다 (actions.realize). 끌어 복사하면 원본에서 사본만 만든다.
   반복 날짜는 끝을 끌어 기간을 바꾸지 못한다 (바꾸려면 열어서 그 날의 날짜를 고친다).
@@ -24,7 +24,6 @@
   import { isEvent, lateDays, STATUS_LABEL } from "$lib/core/tasks";
   import { clock } from "$lib/state/clock.svelte";
   import Icon from "$lib/ui/Icon.svelte";
-  import ImportantMark from "$lib/ui/ImportantMark.svelte";
   import StatusIcon from "$lib/ui/StatusIcon.svelte";
   import type { Piece } from "./weekModel";
 
@@ -39,7 +38,7 @@
   const planned = $derived(isPlanned(task));
   const isDone = $derived(task.status === Status.StatusDone);
   const hue = $derived(data.hueOf(task));
-  const showFlag = $derived(!isDone && task.important);
+  const important = $derived(!isDone && task.important);
   // 가리킴 · 선택은 따로 계산해 두어, 마우스가 옮겨 갈 때 모든 막대가 아니라 바뀐 막대만 다시 그려지게 한다.
   const hovered = $derived(hover.id === task.id);
   const selected = $derived(ui.taskId === task.id);
@@ -79,6 +78,7 @@
   class:hue-soft={hue !== undefined}
   class:task-plain={hue === undefined}
   class:task-done={isDone}
+  class:important
   class:overdue={late > 0}
   class:selected
   class:hovered
@@ -114,7 +114,6 @@
     <!-- 제목은 주마다 다시 적지만, 시작 시각은 시작일이 든 주에만 적는다 -->
     {#if piece.startsHere && task.time}<span class="time">{task.time}</span>{/if}{task.title}
   </span>
-  {#if showFlag}<span class="flag" title="중요"><ImportantMark /></span>{/if}
   {#if showDueTime}<span class="due-time" title="마감 시각">~{task.dueTime}</span>{/if}
   {#if piece.endsHere && !planned}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -185,8 +184,8 @@
     font-variant-numeric: tabular-nums;
     opacity: 0.65;
   }
-  .flag {
-    display: grid;
+  .important .title {
+    font-weight: 700;
   }
   /* 시작 시각(.time)과 같은 흐린 글자 */
   .due-time {

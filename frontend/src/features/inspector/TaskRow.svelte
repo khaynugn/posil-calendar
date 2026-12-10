@@ -1,7 +1,7 @@
 <!--
   오른쪽 칸 목록의 한 줄. 누르면 상세가 열리고, 달력에 끌어다 놓으면 그 날짜로 이동 · 복사를 고른다(DropMenu). 오른쪽 단추로 누르면 메뉴가 뜬다.
   반복 날짜도 평범한 줄과 같다. 열거나 끌어 옮기거나 메뉴를 띄우면 그 날짜의 예외 건이 된다 (actions.realize). 끌어 복사하면 원본에서 사본만 만든다.
-  일정은 끝낼 것이 없어서 상태 단추 자리에 달력 아이콘을 둔다.
+  일정은 끝낼 것이 없어서 상태 단추 자리에 달력 아이콘을 둔다. 중요한 업무는 제목을 굵게 쓴다 (완료하면 평소대로).
 -->
 <script lang="ts">
   import { Status, type Task } from "$lib/api";
@@ -11,7 +11,6 @@
   import { data } from "$lib/state/data.svelte";
   import { drag } from "$lib/state/drag.svelte";
   import Icon from "$lib/ui/Icon.svelte";
-  import ImportantMark from "$lib/ui/ImportantMark.svelte";
   import StatusButton from "$lib/ui/StatusButton.svelte";
 
   interface Props {
@@ -23,7 +22,7 @@
   // 달력 막대와 같은 바탕색: 칩 색, 칩이 없으면 plain, 완료는 흐리게
   const hue = $derived(data.hueOf(task));
   const note = $derived(rowNote(task, clock.today));
-  const showFlag = $derived(!isDone && task.important);
+  const important = $derived(!isDone && task.important);
 
   // 반복 날짜(planned)는 열거나 메뉴를 띄울 때 그 날짜의 예외 건으로 바뀐다 (actions.realize).
   const open = () => actions.open(task);
@@ -47,6 +46,7 @@
   class:hue-soft={hue !== undefined}
   class:task-plain={hue === undefined}
   class:task-done={isDone}
+  class:important
   style:--h={hue}
   title={task.title}
   role="button"
@@ -64,7 +64,6 @@
     <StatusButton status={task.status} size={16} onclick={() => actions.cycleStatus(task)} />
   {/if}
   <span class="title">{#if task.time}<span class="time">{task.time}</span>{/if}{task.title}</span>
-  {#if showFlag}<span class="flag" title="중요"><ImportantMark /></span>{/if}
   {#if note.text}<span class="note" class:late={note.late}>{note.text}</span>{/if}
 </div>
 
@@ -123,9 +122,8 @@
   .task-done .time {
     opacity: 1;
   }
-  .flag {
-    flex: none;
-    display: grid;
+  .important .title {
+    font-weight: 700;
   }
   /* 오른쪽 글(~12/12 · 체크 수 · N일 지남)은 작은 알약. 바탕은 줄 색 위에 반투명 흰색, 기한 지남만 옅은 빨강 */
   .note {

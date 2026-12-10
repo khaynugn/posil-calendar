@@ -158,9 +158,11 @@
     color: var(--tx-3);
     transition: color 0.15s;
   }
+  /* 입력 상자(47px)를 88px 머리 줄 가운데에 그대로 두면 0.5px 자리에 걸려 칩 · 단추의 바탕 끝과 글자가 흐려진다. 아래 여백 1px 로 정수 자리(20px)에 둔다 */
   .add {
     display: flex;
     min-width: 0;
+    margin-bottom: 1px;
   }
 
   /*
