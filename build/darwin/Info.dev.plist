@@ -13,9 +13,9 @@
         <key>CFBundleIdentifier</key>
             <string>com.posilcalendar.app.dev</string>
         <key>CFBundleVersion</key>
-            <string>0.2.0</string>
+            <string>0.3.0</string>
         <key>CFBundleShortVersionString</key>
-            <string>0.2.0</string>
+            <string>0.3.0</string>
         <key>CFBundleGetInfoString</key>
             <string>개인 업무 관리 도구</string>
         <key>CFBundleIconFile</key>
