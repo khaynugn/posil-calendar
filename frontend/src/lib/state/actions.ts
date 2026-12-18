@@ -65,6 +65,26 @@ async function chipIdsFor(names: string[]): Promise<number[]> {
   return ids;
 }
 
+/**
+ * 업무마다 칩 바꾸기를 누른 순서대로 하나씩 저장한다. 다음 것은 앞의 저장이 목록에 다시 읽힌 뒤의 칩에서 계산한다.
+ * 칩은 목록 전체(chipIds)로 저장하므로, 그러지 않으면 칩 두 개를 연달아 눌렀을 때 뒤 요청이 앞 결과를 모른 채 덮어써 앞 칩이 사라진다.
+ */
+const chipEdits = new Map<number, Promise<boolean>>();
+
+function editChips(task: Task, change: (chipIds: number[]) => Promise<number[]> | number[]): Promise<boolean> {
+  const save = async () => {
+    const before = data.tasks.find((t) => t.id === task.id)?.chipIds ?? task.chipIds;
+    const after = await change(before);
+    if (after.length === before.length && after.every((id) => before.includes(id))) return;
+    await api.tasks.update(task.id, { chipIds: after });
+    await data.reloadTasks();
+  };
+  const done = ok((chipEdits.get(task.id) ?? Promise.resolve(true)).then(save));
+  chipEdits.set(task.id, done);
+  done.then(() => chipEdits.get(task.id) === done && chipEdits.delete(task.id));
+  return done;
+}
+
 /** 목록에 그 번호의 업무가 있는지 (data.whenListed 로 기다릴 때) */
 const has = (id: number) => (tasks: Task[]) => tasks.some((t) => t.id === id);
 
@@ -191,21 +211,14 @@ export const actions = {
 
   /** 업무에 칩을 붙이거나 뗀다. */
   toggleChip: (task: Task, chipId: number) =>
-    actions.update(task.id, {
-      chipIds: task.chipIds.includes(chipId) ? task.chipIds.filter((id) => id !== chipId) : [...task.chipIds, chipId],
-    }),
+    editChips(task, (ids) => (ids.includes(chipId) ? ids.filter((id) => id !== chipId) : [...ids, chipId])),
 
   /** 이름으로 칩을 붙인다. 없는 칩이면 만들어서 붙인다. */
-  async attachChip(task: Task, name: string): Promise<boolean> {
-    try {
+  attachChip: (task: Task, name: string) =>
+    editChips(task, async (ids) => {
       const [chipId] = await chipIdsFor([name]);
-      if (chipId !== undefined && !task.chipIds.includes(chipId)) await api.tasks.update(task.id, { chipIds: [...task.chipIds, chipId] });
-      return true;
-    } catch (e) {
-      toast.error(e);
-      return false;
-    }
-  },
+      return chipId === undefined || ids.includes(chipId) ? ids : [...ids, chipId];
+    }),
 
   /** 색을 골라 칩을 만든다. 같은 이름이 있으면 만들지 않고 알려 준다. */
   async createChip(name: string, hue: number): Promise<boolean> {

@@ -139,7 +139,7 @@
     () => open !== null || adding,
     () => {
       open = null;
-      adding = false;
+      if (adding) stopAdding();
     },
   );
 
@@ -174,19 +174,27 @@
   let adding = $state(false);
 
   /**
-   * 앞에 둘 태그(이름 기준). 상세를 열 때 붙어 있던 태그와 여기서 새로 만든 태그다.
+   * 앞에 둘 태그(이름 기준). 맨 앞은 여기서 새로 만든 태그(최근 것부터, 접혀 있어도 보이게), 그다음은 상세를 열 때 붙어 있던 태그다.
    * 누르는 동안에는 순서를 바꾸지 않아 알약이 손 밑에서 움직이지 않는다. 접을 때 지금 붙은 태그로 다시 정한다.
    */
   const attachedKeys = () => new Set(data.chips.filter((chip) => task.chipIds.includes(chip.id)).map((chip) => chipKey(chip.name)));
   let pinned = $state(untrack(attachedKeys));
-  const tags = $derived([...data.chips].sort((a, b) => Number(pinned.has(chipKey(b.name))) - Number(pinned.has(chipKey(a.name)))));
+  let fresh = $state<string[]>([]);
+  const rank = (name: string) => {
+    const key = chipKey(name);
+    const i = fresh.indexOf(key);
+    return i >= 0 ? fresh.length - i + 1 : Number(pinned.has(key));
+  };
+  const tags = $derived([...data.chips].sort((a, b) => rank(b.name) - rank(a.name)));
   const folded = $derived(!expanded && shown < tags.length);
 
   /** 알약 너비로 접을 자리를 다시 잰다. 「+N개」 너비가 N 에 따라 달라져서 값이 멈출 때까지 몇 번 잰다. */
   async function fitTags() {
     for (let i = 0; i < 4 && tagRow && tagTail && !expanded; i++) {
-      const widths = tagButtons.slice(0, tags.length).map((el) => el.offsetWidth);
-      const next = foldedCount(widths, tagRow.clientWidth, PILL_GAP, TAG_ROWS, tagTail.offsetWidth, (moreButton?.offsetWidth ?? 0) + PILL_GAP + tagTail.offsetWidth);
+      // 줄바꿈은 소수 너비로 정해지므로 반올림한 offsetWidth 가 아니라 실제 너비로 잰다
+      const width = (el: Element | undefined) => el?.getBoundingClientRect().width ?? 0;
+      const tail = width(tagTail);
+      const next = foldedCount(tagButtons.slice(0, tags.length).map(width), width(tagRow), PILL_GAP, TAG_ROWS, tail, width(moreButton) + PILL_GAP + tail);
       if (next === shown) return;
       shown = next;
       await tick();
@@ -202,28 +210,61 @@
   $effect(() => {
     if (!tagRow) return;
     const row = tagRow;
-    let width = row.clientWidth;
+    let width = row.getBoundingClientRect().width;
     const observer = new ResizeObserver(() => {
-      if (row.clientWidth === width) return;
-      width = row.clientWidth;
+      const now = row.getBoundingClientRect().width;
+      if (now === width) return;
+      width = now;
       fitTags();
     });
     observer.observe(row);
     return () => observer.disconnect();
   });
 
-  function collapseTags() {
+  /** 누른 단추가 사라지면 포커스가 body 로 빠지므로, 그 단추에 포커스가 있었으면(키보드로 눌렀으면) 다음 자리로 옮긴다. */
+  async function moveFocusFrom(button: HTMLElement, next: () => HTMLElement | undefined) {
+    const had = document.activeElement === button;
+    await tick();
+    if (had) next()?.focus();
+  }
+
+  function expandTags(button: HTMLElement) {
+    const first = shown;
+    expanded = true;
+    moveFocusFrom(button, () => tagButtons[first]);
+  }
+
+  function collapseTags(button: HTMLElement) {
     expanded = false;
     pinned = attachedKeys();
+    moveFocusFrom(button, () => moreButton ?? tagTail);
+  }
+
+  /**
+   * 새 태그 칸이 열린 채 태그 줄의 단추를 누르면 칸이 닫히지 않게 한다.
+   * 닫히면 넓은 칸이 좁은 「+ 새 태그」 단추로 바뀌어 누르던 단추가 밀려나고, 그 누름이 빗나간다.
+   */
+  function keepAdding(e: MouseEvent) {
+    if (adding) e.preventDefault();
+  }
+
+  /** 새 태그 칸을 닫고 치던 글자를 지운 뒤 「+ 새 태그」 단추로 포커스를 돌린다 (Enter 로 만들었거나 Esc 로 닫았을 때). */
+  async function stopAdding() {
+    adding = false;
+    newChip = "";
+    await tick();
+    tagTail?.focus();
   }
 
   async function addChip(e: KeyboardEvent) {
     if (e.key !== "Enter" || e.isComposing || !newChip.trim()) return;
+    // 저장할 것이 없으면(이미 붙은 이름) 바로 끝나 포커스가 「+ 새 태그」로 먼저 옮겨지고, 이 Enter 가 그 단추까지 눌러 칸이 다시 열린다
+    e.preventDefault();
     const name = newChip.trim();
     if (!(await actions.attachChip(task, name))) return;
-    pinned = new Set([...pinned, chipKey(name)]);
+    fresh = [chipKey(name), ...fresh.filter((key) => key !== chipKey(name))];
     newChip = "";
-    adding = false;
+    if (adding) stopAdding();
   }
 
   async function startAdding() {
@@ -415,14 +456,16 @@
         class:folded={folded && i >= shown}
         style:--h={chip.hue}
         aria-pressed={on}
+        title={chip.name}
         bind:this={tagButtons[i]}
+        onmousedown={keepAdding}
         onclick={() => actions.toggleChip(task, chip.id)}
       >
-        <i class="dot hue-dot"></i>{chip.name}
+        <i class="dot hue-dot"></i><span class="name">{chip.name}</span>
       </button>
     {/each}
     {#if folded}
-      <button type="button" class="pill add" bind:this={moreButton} onclick={() => (expanded = true)}>+{tags.length - shown}개</button>
+      <button type="button" class="pill add" aria-expanded="false" bind:this={moreButton} onmousedown={keepAdding} onclick={(e) => expandTags(e.currentTarget)}>+{tags.length - shown}개</button>
     {/if}
     {#if adding}
       <input
@@ -440,7 +483,7 @@
       <button type="button" class="pill add" bind:this={tagTail} onclick={startAdding}><Icon name="plus" size={15} />새 태그</button>
     {/if}
     {#if expanded && shown < tags.length}
-      <button type="button" class="pill add" onclick={collapseTags}>접기</button>
+      <button type="button" class="pill add" aria-expanded="true" onmousedown={keepAdding} onclick={(e) => collapseTags(e.currentTarget)}>접기</button>
     {/if}
   </div>
 
@@ -700,6 +743,15 @@
     border-color: transparent;
     background: oklch(0.93 0.05 var(--h));
     color: oklch(0.36 0.09 var(--h));
+  }
+  /* 긴 이름은 칸 폭에서 말줄임 (전체 이름은 title) */
+  .tag {
+    max-width: 100%;
+  }
+  .tag .name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   /* 접혀서 감춘 태그: 자리는 차지하지 않고 너비는 잴 수 있게 남긴다 */
   .tag.folded {
