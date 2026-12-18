@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { dow, monthWeeks, weekStart, weekdayOrder } from "./dates";
 import { offDayChecker } from "./holidays";
-import { calendarOrder, isActiveOn, laneOrder, layoutWeek, type Span } from "./layout";
+import { calendarOrder, foldedCount, isActiveOn, laneOrder, layoutWeek, type Span } from "./layout";
 import { parseQuick, pickQuickDate, quickSchedule, stripDates } from "./parseQuick";
 
 const T = "2026-12-01"; // 화요일
@@ -78,6 +78,22 @@ describe("주 계산", () => {
     expect(monthWeeks("2026-12-15", 0)).toEqual(["2026-11-29", "2026-12-06", "2026-12-13", "2026-12-20", "2026-12-27"]);
     expect(monthWeeks("2026-11-01", 0)).toHaveLength(5);
     expect(monthWeeks("2026-08-01", 1)).toHaveLength(6);
+  });
+});
+
+describe("foldedCount", () => {
+  // 줄 너비 100, 간격 10: 한 줄에 40짜리 알약이 둘 들어간다
+  it("꼬리까지 다 들어가면 전부 보여 준다", () => {
+    expect(foldedCount([40, 40, 40], 100, 10, 2, 40, 90)).toBe(3);
+    expect(foldedCount([], 100, 10, 2, 40, 90)).toBe(0);
+  });
+  it("넘치면 접힌 꼬리가 마지막 줄 끝에 들어가는 만큼만 보여 준다", () => {
+    expect(foldedCount([40, 40, 40, 40, 40], 100, 10, 2, 40, 40)).toBe(3);
+    expect(foldedCount([40, 40, 40, 40, 40], 100, 10, 2, 40, 90)).toBe(2);
+  });
+  it("줄보다 넓은 알약도 한 줄을 차지한다", () => {
+    expect(foldedCount([150, 40], 100, 10, 2, 40, 90)).toBe(2);
+    expect(foldedCount([150, 40, 40], 100, 10, 2, 40, 90)).toBe(1);
   });
 });
 

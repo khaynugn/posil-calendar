@@ -73,3 +73,26 @@ export function laneOrder<T extends Span>(items: T[], ws: ISODate, key: (t: T) =
 export function isActiveOn(item: Span, d: ISODate): boolean {
   return item.start !== "" && item.start <= d && d <= item.due;
 }
+
+/**
+ * 줄바꿈되는 알약 줄을 rows 줄로 접을 때 앞에서 몇 개를 보여 줄지 센다 (상세의 태그 줄).
+ * 꼬리(tail, 「+ 새 태그」)까지 rows 줄에 다 들어가면 전부, 아니면 접힌 꼬리(foldedTail, 「+N개」 와 「+ 새 태그」)가 마지막 줄 끝에 들어가는 만큼.
+ * widths 는 알약마다의 너비, gap 은 알약 사이 간격, rowWidth 는 줄 너비(px).
+ */
+export function foldedCount(widths: number[], rowWidth: number, gap: number, rows: number, tail: number, foldedTail: number): number {
+  const fits = (n: number, end: number) => {
+    let row = 1;
+    let x = 0;
+    for (const w of [...widths.slice(0, n), end]) {
+      if (x > 0 && x + gap + w > rowWidth) {
+        row++;
+        x = w;
+      } else x += (x > 0 ? gap : 0) + w;
+    }
+    return row <= rows;
+  };
+  if (fits(widths.length, tail)) return widths.length;
+  let n = widths.length - 1;
+  while (n > 0 && !fits(n, foldedTail)) n--;
+  return n;
+}

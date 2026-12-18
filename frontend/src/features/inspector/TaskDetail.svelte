@@ -2,15 +2,18 @@
   업무 한 건의 상세. 칸을 고치면 바로 저장된다 (글 칸은 Enter 를 누르거나 칸을 벗어날 때).
   맨 위의 두 단추로 분류(업무 · 일정)를 고른다. 상태는 업무에만 있어서 일정이면 「상태」 줄을 감춘다.
   중요는 제목 칸 오른쪽 끝의 「중요」 단추로, 누를 때마다 켜고 끈다 (켜면 달력 막대 · 목록 줄의 제목이 굵어진다).
-  속성은 값마다 알약 하나로 놓는다 (상태 / 날짜 / 반복 · 태그 세 묶음). 값이 없는 속성은 점선 알약이고 누르면 정한다.
+  속성은 값마다 알약 하나로 놓는다 (상태 / 날짜 / 반복 / 태그 묶음). 값이 없는 속성은 점선 알약이고 누르면 정한다.
+  태그 묶음은 모든 태그를 늘어놓아 한 번 눌러 붙이고 뗀다. 두 줄을 넘으면 「+N개」로 접는다.
   ▾ 가 붙은 알약은 목록에서 고른다.
   목록 · 시간 목록은 알약이 줄바꿈되어 오른쪽 끝에 있어도 칸 밖으로 잘리지 않게 알약이 아니라 묶음 아래에 띄운다.
   날짜 달력은 칸 너비를 거의 다 써서 날짜 묶음 아래에 펼친다.
 -->
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import { Kind, Repeat, Status, type Task, type TaskPatch } from "$lib/api";
+  import { chipKey } from "$lib/core/chips";
   import { md, toDate, weekdayName, type ISODate } from "$lib/core/dates";
+  import { foldedCount } from "$lib/core/layout";
   import { checkProgress, customRemind, editedRange, isEvent, REMIND_OFF, REMIND_PRESETS, REMIND_UNITS, remindLabel, shiftedEndTime, STATUS_LABEL } from "$lib/core/tasks";
   import { actions } from "$lib/state/actions";
   import { clock } from "$lib/state/clock.svelte";
@@ -56,7 +59,7 @@
   let titleInput: HTMLInputElement | undefined = $state();
   let newChip = $state("");
   /** 펼친 목록 · 달력. 한 번에 하나만 연다 */
-  type Open = "status" | "repeat" | "chips" | "start" | "due" | "startTime" | "dueTime" | "remind";
+  type Open = "status" | "repeat" | "start" | "due" | "startTime" | "dueTime" | "remind";
 
   let open = $state<Open | null>(null);
   /** 알림 직접 설정 칸: 숫자와 단위(분) */
@@ -67,7 +70,6 @@
   const multiDay = $derived(task.start !== "" && task.start !== task.due);
   // 반복 날짜의 예외 건이면 반복 주기는 원본의 것이다. 바꾸면 Go 가 원본에 적용한다.
   const repeat = $derived(data.series.find((s) => s.id === task.seriesId)?.repeat ?? task.repeat);
-  const attached = $derived(data.chips.filter((chip) => task.chipIds.includes(chip.id)));
   const progress = $derived(checkProgress(task));
   // 메모는 최근 것이 위로 온다. 상태 변경처럼 프로그램이 남긴 기록은 여기에 보여 주지 않는다.
   const notes = $derived(task.logs.filter((log) => !log.auto).reverse());
@@ -132,10 +134,13 @@
     remindAmount = null;
   }
 
-  // 목록 · 달력이 펼쳐져 있을 때의 Esc 는 그것만 접는다 (상세는 닫지 않는다)
+  // 목록 · 달력 · 새 태그 칸이 펼쳐져 있을 때의 Esc 는 그것만 접는다 (상세는 닫지 않는다)
   const onWindowKeydown = escapeCloses(
-    () => open !== null,
-    () => (open = null),
+    () => open !== null || adding,
+    () => {
+      open = null;
+      adding = false;
+    },
   );
 
   /** 펼친 목록 · 달력은 그것과 여는 단추(data-popover-anchor) 바깥을 누르면 닫는다. */
@@ -154,9 +159,77 @@
     if (!(await actions.setCheckDone(check.id, input.checked))) input.checked = check.done;
   }
 
+  /** 태그 줄을 접었을 때 보여 주는 줄 수 */
+  const TAG_ROWS = 2;
+  /** .pills 의 알약 사이 간격 */
+  const PILL_GAP = 8;
+  let tagRow: HTMLDivElement | undefined = $state();
+  let moreButton: HTMLButtonElement | undefined = $state();
+  let tagTail: HTMLElement | undefined = $state();
+  const tagButtons: HTMLButtonElement[] = [];
+  /** 접었을 때 앞에서 몇 개를 보여 주는지 (알약 너비를 재서 정한다) */
+  let shown = $state(Infinity);
+  let expanded = $state(false);
+  /** 「+ 새 태그」 자리가 입력 칸으로 바뀌어 있는지 */
+  let adding = $state(false);
+
+  /**
+   * 앞에 둘 태그(이름 기준). 상세를 열 때 붙어 있던 태그와 여기서 새로 만든 태그다.
+   * 누르는 동안에는 순서를 바꾸지 않아 알약이 손 밑에서 움직이지 않는다. 접을 때 지금 붙은 태그로 다시 정한다.
+   */
+  const attachedKeys = () => new Set(data.chips.filter((chip) => task.chipIds.includes(chip.id)).map((chip) => chipKey(chip.name)));
+  let pinned = $state(untrack(attachedKeys));
+  const tags = $derived([...data.chips].sort((a, b) => Number(pinned.has(chipKey(b.name))) - Number(pinned.has(chipKey(a.name)))));
+  const folded = $derived(!expanded && shown < tags.length);
+
+  /** 알약 너비로 접을 자리를 다시 잰다. 「+N개」 너비가 N 에 따라 달라져서 값이 멈출 때까지 몇 번 잰다. */
+  async function fitTags() {
+    for (let i = 0; i < 4 && tagRow && tagTail && !expanded; i++) {
+      const widths = tagButtons.slice(0, tags.length).map((el) => el.offsetWidth);
+      const next = foldedCount(widths, tagRow.clientWidth, PILL_GAP, TAG_ROWS, tagTail.offsetWidth, (moreButton?.offsetWidth ?? 0) + PILL_GAP + tagTail.offsetWidth);
+      if (next === shown) return;
+      shown = next;
+      await tick();
+    }
+  }
+
+  $effect(() => {
+    void [tags, adding, expanded];
+    untrack(fitTags);
+  });
+
+  // 칸 너비가 바뀌면 다시 잰다 (높이만 바뀐 것은 접기 결과라 넘긴다)
+  $effect(() => {
+    if (!tagRow) return;
+    const row = tagRow;
+    let width = row.clientWidth;
+    const observer = new ResizeObserver(() => {
+      if (row.clientWidth === width) return;
+      width = row.clientWidth;
+      fitTags();
+    });
+    observer.observe(row);
+    return () => observer.disconnect();
+  });
+
+  function collapseTags() {
+    expanded = false;
+    pinned = attachedKeys();
+  }
+
   async function addChip(e: KeyboardEvent) {
     if (e.key !== "Enter" || e.isComposing || !newChip.trim()) return;
-    if (await actions.attachChip(task, newChip.trim())) newChip = "";
+    const name = newChip.trim();
+    if (!(await actions.attachChip(task, name))) return;
+    pinned = new Set([...pinned, chipKey(name)]);
+    newChip = "";
+    adding = false;
+  }
+
+  async function startAdding() {
+    adding = true;
+    await tick();
+    tagTail?.focus();
   }
 </script>
 
@@ -311,7 +384,7 @@
   </div>
   {#if open === "start" || open === "due"}{@render datePicker(open)}{/if}
 
-  <div class="group-label">반복 · 태그</div>
+  <div class="group-label">반복</div>
   <div class="pills">
     <span class="anchor" data-popover-anchor>
       <button type="button" class="pill" class:add={repeat === Repeat.RepeatNone} class:open={open === "repeat"} aria-expanded={open === "repeat"} onclick={() => toggle("repeat")}>
@@ -324,23 +397,51 @@
         </ListMenu>
       {/if}
     </span>
-    <!-- 붙은 칩과 점선 「칩」. 어느 것을 눌러도 모든 칩을 켜고 끄는 목록과 새 칩 칸이 뜬다 -->
-    <span class="anchor chips" data-popover-anchor>
-      {#each attached as chip (chip.id)}
-        <button type="button" class="pill" class:open={open === "chips"} onclick={() => toggle("chips")}><i class="dot hue-dot" style:--h={chip.hue}></i>{chip.name}</button>
-      {/each}
-      <button type="button" class="pill add" class:open={open === "chips"} aria-expanded={open === "chips"} onclick={() => toggle("chips")}>
-        <Icon name="plus" size={15} />태그
+  </div>
+
+  <!--
+    태그: 모든 태그를 늘어놓고 누르면 붙이고 다시 누르면 뗀다. 붙은 태그는 그 색의 옅은 바탕, 안 붙은 태그는 점선 · 흐린 글자(색 점은 그대로).
+    두 줄을 넘으면 넘치는 알약은 자리를 차지하지 않게 감추고(너비는 잴 수 있게 남긴다) 「+N개」로 펼친다.
+  -->
+  <div class="group-label">태그</div>
+  <div class="pills" bind:this={tagRow}>
+    {#each tags as chip, i (chip.id)}
+      {@const on = task.chipIds.includes(chip.id)}
+      <button
+        type="button"
+        class="pill tag"
+        class:add={!on}
+        class:on
+        class:folded={folded && i >= shown}
+        style:--h={chip.hue}
+        aria-pressed={on}
+        bind:this={tagButtons[i]}
+        onclick={() => actions.toggleChip(task, chip.id)}
+      >
+        <i class="dot hue-dot"></i>{chip.name}
       </button>
-      {#if open === "chips"}
-        <ListMenu items={data.chips} multiple isSelected={(chip) => task.chipIds.includes(chip.id)} onpick={(chip) => actions.toggleChip(task, chip.id)}>
-          {#snippet children(chip)}<i class="dot hue-dot" style:--h={chip.hue}></i>{chip.name}{/snippet}
-          {#snippet footer()}
-            <input class="new-chip" bind:value={newChip} onkeydown={addChip} placeholder="새 태그 이름 + Enter" autocomplete="off" spellcheck="false" />
-          {/snippet}
-        </ListMenu>
-      {/if}
-    </span>
+    {/each}
+    {#if folded}
+      <button type="button" class="pill add" bind:this={moreButton} onclick={() => (expanded = true)}>+{tags.length - shown}개</button>
+    {/if}
+    {#if adding}
+      <input
+        class="pill new-chip"
+        bind:this={tagTail}
+        bind:value={newChip}
+        onkeydown={addChip}
+        onblur={() => (adding = false)}
+        placeholder="새 태그 이름"
+        aria-label="새 태그 이름"
+        autocomplete="off"
+        spellcheck="false"
+      />
+    {:else}
+      <button type="button" class="pill add" bind:this={tagTail} onclick={startAdding}><Icon name="plus" size={15} />새 태그</button>
+    {/if}
+    {#if expanded && shown < tags.length}
+      <button type="button" class="pill add" onclick={collapseTags}>접기</button>
+    {/if}
   </div>
 
   <div class="section">
@@ -593,10 +694,19 @@
     }
   }
 
-  /* 칩 목록은 묶음의 오른쪽 끝에 맞춰 왼쪽으로 펼친다 (칩이 많으면 「칩」 알약이 오른쪽에 있다) */
-  .chips :global(.list-menu) {
-    left: auto;
-    right: 0;
+  /* 붙은 태그: 그 태그 색의 옅은 바탕 (tokens.css 의 .hue-soft 와 같은 색. 알약 바탕 규칙이 더 구체적이라 여기서 다시 적는다) */
+  .tag.on,
+  .tag.on:hover {
+    border-color: transparent;
+    background: oklch(0.93 0.05 var(--h));
+    color: oklch(0.36 0.09 var(--h));
+  }
+  /* 접혀서 감춘 태그: 자리는 차지하지 않고 너비는 잴 수 있게 남긴다 */
+  .tag.folded {
+    position: absolute;
+    top: 0;
+    left: 0;
+    visibility: hidden;
   }
   .dot {
     flex: none;
@@ -604,19 +714,20 @@
     height: 9px;
     border-radius: 50%;
   }
-  /* 입력 칸의 기본 너비가 목록을 넓히지 않게, 너비는 목록(칩 이름들)을 따른다 */
+  /* 새 태그 이름 칸: 알약 모양 그대로, 고치는 중이라 보라 테두리 */
+  .new-chip,
+  .new-chip:hover {
+    background: var(--surface);
+  }
   .new-chip {
-    flex: none;
-    width: 0;
-    min-width: calc(100% - 2px);
-    height: 32px;
-    margin: 0 1px;
-    padding: 0 9px;
-    border: 0;
-    border-radius: var(--r-sm);
+    width: 128px;
+    padding: 0 12px;
+    border-color: var(--ac);
     outline: 0;
-    background: var(--fill);
-    font-size: 13px;
+    color: var(--tx);
+  }
+  .new-chip:focus-visible {
+    outline: 0;
   }
   .new-chip::placeholder {
     color: var(--tx-3);
